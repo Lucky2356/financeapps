@@ -6,7 +6,7 @@ import { id, routeOf, toFormObject } from "@/lib/api/local/helpers";
 import { isUsableLot, parsePurchaseLots, sortLots, summarizeLots } from "@/lib/investments/lots";
 import type { MarketAlert } from "@/lib/market/alerts";
 import { buildAssetKindStructure, buildSectorStructure } from "@/lib/data/derive";
-import { convert, isSupportedCurrency, type CurrencyRates } from "@/lib/currency";
+import { convert, isSupportedCurrency, rateFor, type CurrencyRates } from "@/lib/currency";
 import { percent, roundMoney } from "@/lib/utils";
 import { translate } from "@/lib/i18n/catalog";
 import { getClientLocale } from "@/lib/i18n/client-locale";
@@ -308,6 +308,14 @@ export function addRealizedEvent(state: LocalState, body: unknown): RealizedInve
     fee: Math.max(Number(input.fee ?? 0), 0),
     currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency
   };
+  if (event.type === "SELL") {
+    if (!Number.isFinite(event.quantity) || event.quantity < 0.000001)
+      throw new Error(apiText("api.inv.quantityPositive"));
+    if (
+      event.sellPrice <= 0 ||
+      ![event.fee, event.buyPrice, event.quantity * event.sellPrice].every(Number.isFinite)
+    ) throw new Error(apiText("api.inv.salePrice"));
+  }
   state.realizedInvestmentEvents = [event, ...(state.realizedInvestmentEvents ?? [])];
   if (event.type === "SELL") applySale(state, event, input.accountId);
   return event;
@@ -738,6 +746,7 @@ export function buildInvestmentsPage(state: LocalState, market: InvestmentMarket
   return {
     source: "database",
     currency: state.currency,
+    rubPerUnit: rateFor(state.currency, ratesOf(state)),
     riskProfile: translate(getClientLocale(), `riskProfile.${state.riskProfileCode}`),
     securities,
     watchlist,

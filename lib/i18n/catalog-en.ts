@@ -1082,6 +1082,8 @@ export const en: Messages = {
   "ai.recognise": "Recognize",
   "ai.receipt": "Receipt photo",
   "ai.selectCategory": "Select a category",
+  "ai.currencyCheck":
+    "The draft uses {from}. Enter the amount in {to} or choose another account. I confirm {amount} {to} without automatic conversion.",
   "ai.selectAccount": "Select an account",
   "ai.footer":
     "The description (or receipt photo) is sent to your selected AI provider's external service for recognition. Check the fields before saving.",

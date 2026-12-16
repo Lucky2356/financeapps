@@ -27,6 +27,20 @@ async function withPosition() {
 }
 
 describe("recording a sale", () => {
+  it.each([
+    ["0", "300"],
+    ["10", "0"],
+    ["10", "NaN"],
+    ["-1", "300"]
+  ])("rejects quantity %s and price %s before touching lots", async (quantity, sellPrice) => {
+    const { api, accountId } = await withPosition();
+    const sale = { type: "SELL", ticker: "SBER", accountId, quantity, sellPrice };
+    await expect(api.post("/investments/events", sale)).rejects.toThrow();
+    expect((await api.get("/investments/events")).events).toEqual([]);
+    expect((await api.get("/backup")).investments.portfolio[0].quantity).toBe(100);
+    expect((await api.get("/accounts")).totalBalance).toBe(0);
+  });
+
   it("takes the shares out of the portfolio, oldest purchases first", async () => {
     const { api } = await withPosition();
 

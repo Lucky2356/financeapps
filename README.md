@@ -7,7 +7,6 @@
 [![CI](https://github.com/Lucky2356/financeapps/actions/workflows/ci.yml/badge.svg)](https://github.com/Lucky2356/financeapps/actions/workflows/ci.yml)
 [![Release](https://github.com/Lucky2356/financeapps/actions/workflows/desktop-release.yml/badge.svg)](https://github.com/Lucky2356/financeapps/actions/workflows/desktop-release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![Tests](https://img.shields.io/badge/tests-1464%20unit%20%2B%2085%20server%20%2B%20290%20e2e-success)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Android-blue)
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)](https://nextjs.org/)
@@ -263,12 +262,14 @@ Android проверяет наличие новой версии и предл�
 |---|---|---|
 | Типы | `npm run typecheck` | `tsc --noEmit`, строгий режим |
 | Стиль | `npm run lint` | ESLint с `--max-warnings=0` |
-| Модульные | `npm run test` | **1464** проверки в 207 файлах (Vitest + Testing Library): деньги, миграции, шифрование, слияние, фильтры, сервисы, компоненты |
-| Служба | `npm run test:server` | **85** проверок службы синхронизации, в том числе безопасности |
+| Модульные | `npm run test` | Vitest и Testing Library проверяют деньги, миграции, шифрование, слияние, фильтры, сервисы, компоненты |
+| Служба | `npm run test:server` | Синхронизация и безопасность службы |
 | Сборка | `npm run build:static` | статический экспорт — общий бандл обеих оболочек |
-| E2E | `npm run test:e2e` | **290** проверок в 59 файлах сценариев (Playwright) против **собранного статического приложения**, а не дев-сервера |
+| E2E | `npm run test:e2e` | Playwright проверяет сценарии в собранном статическом приложении |
 
-E2E гоняются по реальному пути данных: сценарий засеивает встроенный пример через кнопку самого
+Результаты проверок доступны в [GitHub Actions](https://github.com/Lucky2356/financeapps/actions/workflows/ci.yml).
+
+В E2E сценарий засеивает встроенный пример через кнопку самого
 приложения и дальше работает с IndexedDB так же, как пользователь. Отдельно есть «камера»
 (`e2e/shots.spec.ts`, запускается вручную с `SHOTS=1`) — она не проверяет ничего, а снимает экраны
 релиза, чтобы их можно было оценить глазами.

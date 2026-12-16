@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.8.6] — 2026-12-16
+
+The forecast includes manual debt payments. Merging profiles with different base currencies now asks for confirmation.
+
+### Fixed
+- **Debt payments.** A scheduled manual payment appears in the forecast without an automatic debit. Restoring a payment keeps the original amount applied to the debt and prevents another payment that month.
+- **Currencies.** Check the Central Bank rate before merging. Imports and transfers flag currency conflicts. Savings interest and unusual expenses are shown in the base currency.
+- **Goals and investments.** Goal history keeps more than 2,000 movements. The tax estimate uses the rouble threshold in other currencies too. A sale requires a positive price and quantity.
+- **Transaction entry.** AI drafts show the account currency and ask for confirmation when it differs from the original amount.
+
 ## [2.8.5] — 2026-12-16
 
 Two separate purchases for the same amount now both count after syncing.

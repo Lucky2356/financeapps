@@ -23,6 +23,11 @@ describe("sellGain", () => {
 });
 
 describe("buildRealizedTaxReport", () => {
+  it("converts the RUB threshold into the report currency", () => {
+    const report = buildRealizedTaxReport([dividend("2026-03-01", 3_400_000)], (n) => n / 100, 100);
+    expect(report.totalTax).toBe(4620);
+  });
+
   it("groups by year and taxes gains + dividends at 13% under the threshold", () => {
     const report = buildRealizedTaxReport([
       sell("2026-02-01", 10, 300, 250), // gain 500

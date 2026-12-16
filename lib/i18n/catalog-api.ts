@@ -77,6 +77,8 @@ export const ru: Messages = {
   "api.debt.rateRange": "Ставка по долгу — от 0 до 1000 %.",
   // Инвестиции
   "api.inv.lotPositive": "Введите количество и цену больше нуля.",
+  "api.inv.salePrice": "Введите цену продажи больше нуля.",
+  "api.ledger.currencyChanged": "Валюта счёта изменилась. Проверьте сумму заново.",
   "api.inv.quantityPositive": "Введите количество больше нуля.",
   "api.inv.pricePositive": "Введите среднюю цену больше нуля.",
   "api.inv.sellTooMuch": "В портфеле {quantity} {ticker}, продать больше нельзя.",

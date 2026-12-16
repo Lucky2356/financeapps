@@ -14,7 +14,7 @@ const context: AiParseContext = {
     { id: "cat-salary", label: "Зарплата", kind: "INCOME" }
   ],
   accounts: [
-    { id: "acc-card", name: "Карта" },
+    { id: "acc-card", name: "Карта", currency: "USD" },
     { id: "acc-cash", name: "Наличные" }
   ]
 };
@@ -23,7 +23,7 @@ describe("buildParsePrompt", () => {
   it("includes category and account ids and the current date", () => {
     const { system, user } = buildParsePrompt("  потратил 1200 на кофе  ", context);
     expect(system).toContain("cat-food");
-    expect(system).toContain("acc-card");
+    expect(system).toContain("acc-card | Карта | USD");
     expect(system).toContain("2026-06-21");
     expect(user).toBe("потратил 1200 на кофе");
   });
@@ -92,6 +92,14 @@ describe("parseTransactionDraft", () => {
 
   it("throws on a non-JSON reply", () => {
     expect(() => parseTransactionDraft("извините, не понял", context)).toThrow();
+  });
+
+  it("keeps the original currency even if the picked card is in dollars", () => {
+    const draft = parseTransactionDraft(
+      '{"amount": 20, "currency": "eur", "type": "EXPENSE", "accountId": "acc-card"}',
+      context
+    );
+    expect(draft).toMatchObject({ amount: 20, currency: "EUR", accountId: "acc-card" });
   });
 
   it("rejects a non-positive amount", () => {

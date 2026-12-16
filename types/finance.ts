@@ -505,6 +505,7 @@ export type PlanFactPageData = {
 
 export type InvestmentData = {
   source: DataSource;
+  rubPerUnit?: number;
   currency: string;
   riskProfile: string;
   securities: WatchlistRow[];

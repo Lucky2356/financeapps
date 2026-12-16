@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.8.6",
+    "date": "2026-12-16",
+    "summary": "The forecast includes manual debt payments. Merging profiles with different base currencies now asks for confirmation.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Debt payments.",
+            "text": "A scheduled manual payment appears in the forecast without an automatic debit. Restoring a payment keeps the original amount applied to the debt and prevents another payment that month."
+          },
+          {
+            "lead": "Currencies.",
+            "text": "Check the Central Bank rate before merging. Imports and transfers flag currency conflicts. Savings interest and unusual expenses are shown in the base currency."
+          },
+          {
+            "lead": "Goals and investments.",
+            "text": "Goal history keeps more than 2,000 movements. The tax estimate uses the rouble threshold in other currencies too. A sale requires a positive price and quantity."
+          },
+          {
+            "lead": "Transaction entry.",
+            "text": "AI drafts show the account currency and ask for confirmation when it differs from the original amount."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.8.5",
     "date": "2026-12-16",
     "summary": "Two separate purchases for the same amount now both count after syncing.",
@@ -778,68 +807,6 @@
           {
             "lead": "",
             "text": "Sync service: a non-object request body gave 500 instead of 400, and the book limit could be bypassed by adding “receiptPhoto_” to the name."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.2",
-    "date": "2026-10-08",
-    "summary": "🖥️ A window that fits your screen — from a laptop to 4K, saving on a large book 4–6 times faster, and eleven fixes.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Saving on a large book is 4–6 times faster.",
-            "text": "The book is encrypted as a whole on every save, and the ciphertext was converted to text one character per byte — with twenty thousand transactions that was ~0.7 s on every save, longer than the encryption itself. Now one save on such a book takes ~0.1 s, and with fifty thousand ~0.45 s instead of 2.6 s."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "The app window didn't fit a laptop screen.",
-            "text": "The window opened at 1280×820 on any monitor, and a 1920×1080 laptop at 125–150 % scaling or a 1366×768 screen has less room — the bottom of the window with its buttons went under the taskbar. Now the window checks the screen at launch: on a small one it opens maximized, on a medium one it shrinks and centres, on a large one it stays as before. The remembered size is checked too: a window stretched on a 4K monitor no longer spills over the edges on a laptop, and a window left on a disconnected monitor comes back onto the screen. On a screen smaller than the minimum window size, the minimum shrinks to the screen. The window no longer flashes at its old size — it appears already in place."
-          },
-          {
-            "lead": "On Full HD and wider monitors the Overview tiles took two thirds of the row.",
-            "text": "From a 1536 px window the tile grid became six columns, while every screen has four tiles — two columns on the right stood empty. Now it is four in a row on any monitor."
-          },
-          {
-            "lead": "Table columns were jammed together.",
-            "text": "In an amount breakdown (Plan vs actual and other screens) a long account name merged with the description next to it: “Larisa Groceries”. Columns now have spacing — in all tables in the desktop layout."
-          },
-          {
-            "lead": "Transactions on a foreign-currency account showed a ₽ sign",
-            "text": "— “100 ₽ (9 000 ₽)” instead of “$100 (9 000 ₽)”. The currency was taken from the page's empty placeholder rather than the loaded data."
-          },
-          {
-            "lead": "A month note in Plan vs actual could overwrite a newer one.",
-            "text": "If the note was changed on another device, the field showed the old one, and a tap without editing wrote it over the new one. On a phone, deleting the open month took you to the first month instead of the current one."
-          },
-          {
-            "lead": "A few more places didn't refresh after changes:",
-            "text": "“Compare with Transactions” and the actual amount in a cell's row in the Sheet, the account list for “Default account” in Settings, goal and dividend milestones in the forecast calendar, and detected recurring charges in Subscriptions."
-          },
-          {
-            "lead": "The Sheet in the English interface:",
-            "text": "the cell dialog on a phone wrote numbers the Russian way, and a new goal got a Russian name."
-          },
-          {
-            "lead": "“Create” in the new account dialog (and any other save) could hang for seconds right after launch.",
-            "text": "The net worth snapshot the app takes on every load waited for the Moscow Exchange inside the write queue — and all writes stood behind it until the exchange answered. Now quotes for the snapshot are fetched before the queue, and inside it the snapshot is only calculated and saved."
-          },
-          {
-            "lead": "Some cards didn't refresh after sync or your own edits",
-            "text": "— until you switched screens: dividends, the sales and tax log, security signals (Investments), the rates update date (Accounts), the AI assistant switch, and the theme and density chosen on another device. Now they reread the data whenever it changes. For example, “Received” in upcoming payouts shows up in the dividends card right away."
-          },
-          {
-            "lead": "Debts: the “Auto-pay category” list had items without names.",
-            "text": "The dialog asked the category directory for a field it doesn't return."
           }
         ]
       }

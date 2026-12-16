@@ -109,7 +109,11 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
           <DividendTracker />
           <RealizedTaxReport />
           {data.portfolio.length > 0 && (
-            <TaxEstimateCard positions={data.portfolio} currency={data.currency} />
+            <TaxEstimateCard
+              positions={data.portfolio}
+              currency={data.currency}
+              rubPerUnit={data.rubPerUnit}
+            />
           )}
         </div>
       ) : null}

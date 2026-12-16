@@ -8,7 +8,7 @@ import { apiClient } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { buildRealizedTaxReport } from "@/services/InvestmentTaxReportService";
-import { convert, DEFAULT_CURRENCY_RATES } from "@/lib/currency";
+import { convert, DEFAULT_CURRENCY_RATES, rateFor } from "@/lib/currency";
 import type { RealizedInvestmentEvent } from "@/types/finance";
 import type { AccountsPageData } from "@/lib/data";
 import { Button } from "@/components/ui/button";
@@ -99,8 +99,10 @@ export function RealizedTaxReport() {
 
   // Events keep the currency they were booked in; the report is read in the
   // app's, and the rouble threshold in the tax scale only means anything there.
-  const report = buildRealizedTaxReport(events, (amount, from) =>
-    convert(amount, from ?? currency, currency, rates)
+  const report = buildRealizedTaxReport(
+    events,
+    (amount, from) => convert(amount, from ?? currency, currency, rates),
+    rateFor(currency, rates)
   );
 
   return (
@@ -132,11 +134,11 @@ export function RealizedTaxReport() {
             <>
               <div className="space-y-1">
                 <Label htmlFor="rt-qty">{t("inv.rt.qty")}</Label>
-                <Input id="rt-qty" name="quantity" type="number" step="any" min="0" required />
+                <Input id="rt-qty" name="quantity" type="number" step="any" min="0.000001" required />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="rt-sell">{t("inv.rt.sellPrice")}</Label>
-                <Input id="rt-sell" name="sellPrice" type="number" step="any" min="0" required />
+                <Input id="rt-sell" name="sellPrice" type="number" step="any" min="0.000001" required />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="rt-buy">{t("inv.rt.buyPrice")}</Label>

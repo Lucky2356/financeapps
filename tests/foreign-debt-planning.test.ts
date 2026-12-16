@@ -88,6 +88,20 @@ describe("долги и шаблоны в другой валюте — в пл�
     expect(page.summary.monthlyPlannedExpense).toBe((100 + 500) * USD_RATE);
   });
 
+  it("проценты показаны в рублях, сам вклад остаётся в долларах", async () => {
+    const client = await ledgerWithDollarObligations();
+    const deposit = await client.post("/accounts", {
+      type: "SAVINGS",
+      currency: "USD",
+      name: "Вклад",
+      balance: "1000",
+      interestRate: "12"
+    });
+    const data = await client.get("/recurring");
+    expect(data.interestAccruals[0].amount).toBe(10 * USD_RATE);
+    expect(data.accounts.find((row) => row.id === deposit.id)?.balance).toBe(1000);
+  });
+
   it("страница долгов по-прежнему показывает долг в его валюте", async () => {
     const client = await ledgerWithDollarObligations();
     const debts = await client.get("/debts");

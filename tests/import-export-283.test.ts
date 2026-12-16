@@ -67,6 +67,23 @@ const importMapping = {
   accountColumn: "account"
 };
 
+it("отмена большого импорта оставляет прежние операции и баланс", () => {
+  const state = createInitialState();
+  account(state, "Wallet");
+  const rows = Array.from({ length: 2500 }, (_, i) => ({
+    date: "2026-10-05",
+    description: String(i),
+    amount: "-0.01",
+    account: "Wallet"
+  }));
+  importCsvRows(state, { ...importMapping, rows: JSON.stringify(rows.slice(0, 1)) });
+  const first = state.transactions[0];
+  importCsvRows(state, { ...importMapping, rows: JSON.stringify(rows) });
+  expect(undoLastImport(state).removed).toBe(2499);
+  expect(state.transactions).toEqual([first]);
+  expect(state.accounts[0].balance).toBe(-0.01);
+});
+
 describe("1. фильтр повторов различает знак и счёт", () => {
   it("поступление +5000 на карту B не повтор траты 5000 с карты A", () => {
     const existing = [txRow({})];

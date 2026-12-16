@@ -139,6 +139,9 @@ export function upsertTransaction(
   const category = state.categories.find((item) => item.id === input.categoryId);
   if (!account || !category) throw new Error(apiText("api.ledger.pickAccountCategory"));
 
+  if (input.expectedCurrency && input.expectedCurrency !== account.currency)
+    throw new Error(apiText("api.ledger.currencyChanged"));
+
   if (method === "PUT" && input.id) deleteTransaction(state, input.id);
 
   const amount = Number(input.amount);

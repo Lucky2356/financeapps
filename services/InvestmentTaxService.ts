@@ -1,3 +1,4 @@
+import { rateFor } from "@/lib/currency";
 import { roundMoney } from "@/lib/utils";
 
 // Estimates the personal income tax (НДФЛ) on the portfolio's UNREALIZED gains
@@ -15,10 +16,11 @@ const RATE_HIGH = 0.15;
 // RU progressive personal-income tax on an investment base: 13% up to 2.4M ₽,
 // 15% on the excess. Shared by the "if sold now" estimate and the realized
 // (year-by-year) tax report.
-export function progressiveInvestmentTax(base: number): number {
+export function progressiveInvestmentTax(base: number, rubPerUnit = 1): number {
   if (!(base > 0)) return 0;
-  const lower = Math.min(base, THRESHOLD_RUB);
-  const upper = Math.max(base - THRESHOLD_RUB, 0);
+  const threshold = THRESHOLD_RUB / rubPerUnit;
+  const lower = Math.min(base, threshold);
+  const upper = Math.max(base - threshold, 0);
   return lower * RATE_LOW + upper * RATE_HIGH;
 }
 
@@ -34,7 +36,8 @@ export type InvestmentTaxEstimate = {
 
 export function computeInvestmentTaxEstimate(
   positions: Array<{ pnl: number }>,
-  currency = "RUB"
+  currency = "RUB",
+  rubPerUnit = rateFor(currency)
 ): InvestmentTaxEstimate {
   let totalGain = 0;
   let totalLoss = 0;
@@ -45,7 +48,7 @@ export function computeInvestmentTaxEstimate(
   }
 
   const taxableBase = Math.max(totalGain - totalLoss, 0);
-  const estimatedTax = progressiveInvestmentTax(taxableBase);
+  const estimatedTax = progressiveInvestmentTax(taxableBase, rubPerUnit);
 
   return {
     totalGain: roundMoney(totalGain),
