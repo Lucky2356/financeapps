@@ -339,7 +339,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
   private readonly applied = new Map<SlotName, { body: SealedBook; base: SealedBook | null }>();
 
   /**
-   * Книга в том виде, в каком приложение прочитало её последний раз.
+   * Последняя версия, которую прочитало или записало приложение.
    *
    * Именно она — основа для «поздней записи»: приложение изменяет то, что
    * прочитало, а не то, что лежало на диске когда-то давно. Брать основой
@@ -385,12 +385,18 @@ export class SyncingStorageAdapter implements StorageAdapter {
         const pending = this.applied.get(key);
         if (pending && this.merge) {
           const merged = await this.merge(key, value, pending.body, pending.base);
-          this.applied.delete(key);
           await this.inner.setItem(key, merged.body);
+          // До перечитывания клиент держит в кэше отправленную им книгу.
+          // Следующая быстрая запись вырастет из value, а на диске уже
+          // merged.body. Защищаем все такие записи, а не только первую.
+          this.applied.set(key, { body: merged.body, base: value });
           mixed = true;
         } else {
           await this.inner.setItem(key, value);
+          this.applied.delete(key);
         }
+        // После сохранения клиент работает с собственной новой версией.
+        this.lastRead.set(key, value);
       } finally {
         // И вторая отметка — по окончании: приём, взявший отметку посреди
         // записи, иначе счёл бы, что ничего не изменилось.
@@ -423,6 +429,8 @@ export class SyncingStorageAdapter implements StorageAdapter {
    */
   async removeItem(key: string): Promise<void> {
     await this.inner.removeItem(key);
+    this.applied.delete(key);
+    this.lastRead.delete(key);
     // Основа без книги — мусор, который при следующем слиянии выдал бы себя за
     // общего предка книги, которой здесь уже нет.
     if (syncableKey(key)) await this.inner.removeItem(baseKey(key));
@@ -437,6 +445,8 @@ export class SyncingStorageAdapter implements StorageAdapter {
 
   async clear(): Promise<void> {
     await this.inner.clear();
+    this.applied.clear();
+    this.lastRead.clear();
     this.outbox.clear();
     this.inbox.clear();
     this.dirty.clear();
