@@ -119,8 +119,10 @@ describe("остаток счёта равен тому, что по нему п
     for (let seed = 1; seed <= 30; seed++) {
       let next = seed * 7919;
       const rand = (max: number) => {
-        next = (next * 1103515245 + 12345) % 2147483648;
-        return next % max;
+        // Целочисленное умножение и старшие биты: младший бит после
+        // умножения в double почти всегда выбирал компьютер.
+        next = (Math.imul(next, 1664525) + 1013904223) >>> 0;
+        return Math.floor((next / 2 ** 32) * max);
       };
 
       const server = new FakeSyncServer();
@@ -142,14 +144,15 @@ describe("остаток счёта равен тому, что по нему п
 
       const both = [pc, phone];
       for (let step = 0; step < 12; step++) {
-        const who = both[rand(2)];
-        if (rand(3) === 0) {
+        // До первого обмена оба устройства обязательно что-нибудь запишут.
+        const who = both[step < 2 ? step : rand(2)];
+        if (step >= 2 && rand(3) === 0) {
           await who.sync.flush();
           continue;
         }
         await who.app.post("/transactions", {
           type: "EXPENSE",
-          amount: 100 + rand(2000),
+          amount: step < 2 ? 500 : 100 + rand(2000),
           description: `трата-${step}`,
           categoryId: spend.id,
           accountId: card.id,
