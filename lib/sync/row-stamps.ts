@@ -297,10 +297,11 @@ export function trackDeletions<T extends Record<string, unknown>>(
     }
   }
 
+  const markedCollections = new Set(Array.from(kept.values(), (mark) => mark.collection));
   for (const [collection, identify] of STAMPED) {
     if (unchangedRows(previous?.[collection], next[collection])) {
       // Удаления в других таблицах не требуют индекса всего журнала.
-      if (![...kept.values()].some((mark) => mark.collection === collection)) continue;
+      if (!markedCollections.has(collection)) continue;
       for (const key of indexRows(next[collection], identify).keys()) {
         kept.delete(tombstoneId(collection, key));
       }

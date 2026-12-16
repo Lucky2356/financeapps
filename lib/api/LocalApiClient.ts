@@ -442,7 +442,7 @@ export class LocalApiClient implements ApiClient {
           "elsewhere"
         );
       }
-      return migrated;
+      return structuredClone(migrated);
     }
     // Nothing below may overwrite what is stored: the only reason we are here
     // is that this build cannot read it, and "cannot read" is not "may erase".
@@ -453,7 +453,7 @@ export class LocalApiClient implements ApiClient {
       const initial = createInitialState();
       await this.storage.setItem(key, initial);
       this.stateCache = { key, state: freezeLedgerOutsideProduction(structuredClone(initial)) };
-      return initial;
+      return structuredClone(initial);
     }
 
     const storedVersion = (existing as { schemaVersion?: unknown })?.schemaVersion;
