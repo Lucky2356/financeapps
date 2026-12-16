@@ -438,16 +438,12 @@ async function main() {
     //
     // Пишется тот же ключ, что и настройками приложения, и страница
     // перечитывается — ровно то, что делает человек, выбрав язык.
-    const already = await run("return document.documentElement.lang");
-    if (already !== "ru") {
-      await run("try { localStorage.setItem('app-locale', 'ru'); } catch {}");
+    // До гидратации lang="ru" даже на английской Windows. Смотрим
+    // на сохранённый выбор, а саму форму ждём в firstRun.
+    const saved = await run("return localStorage.getItem('app-locale')");
+    if (saved !== "ru") {
+      await run("localStorage.setItem('app-locale', 'ru')");
       await inSession("POST", "/refresh");
-      await until(
-        "русский на экране",
-        async () => (await run("return document.documentElement.lang").catch(() => "")) === "ru",
-        30_000
-      );
-      console.log(`Язык закреплён: был «${already}», стал «ru».`);
     }
 
     console.log(`  ${await snapshot()}`);

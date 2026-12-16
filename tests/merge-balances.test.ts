@@ -65,7 +65,8 @@ describe("сверка остатков с движениями при слия�
     });
     const merged = mergeBooks(base, income("a"), income("b")).state;
     expect(merged.accounts).toEqual([{ ...card, balance: 10000.58 }]);
-    expect(mergeBooks(merged, income("a"), income("a")).state.accounts).toEqual(income("a").accounts);
+    const afterDelete = mergeBooks(merged, income("a"), income("a"));
+    expect(afterDelete.state.accounts).toEqual(income("a").accounts);
   });
 
   it("одинаковая ручная правка остатка без операций не удваивается", () => {
