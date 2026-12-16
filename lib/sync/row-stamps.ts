@@ -171,21 +171,13 @@ function decide(
   return restored;
 }
 
-/**
- * Возвращает книгу, в которой изменившиеся и новые строки отмечены временем
- * `now`, а нетронутые сохранили прежнюю отметку — включая её отсутствие.
- *
- * Исходную книгу не меняет: собирает новые массивы только там, где что-то
- * действительно изменилось, и оставляет прежний массив как есть, если не
- * изменилось ничего. На нетронутых разделах это обходится в одно сравнение
- * на строку и ноль выделений памяти.
- *
- * Чего это стоит, измерено, а не предположено: на книге в 10 000 операций —
- * около 21 мс на сохранение, при том что structuredClone, который сохранение
- * делало и до этого, стоит там же 24 мс. То есть цена сохранения выросла
- * примерно в полтора раза и осталась незаметной; 10 000 операций — это лет
- * тринадцать по две записи в день.
- */
+// Копия для записи сохраняет ссылки на строки без изменений.
+export function unchangedRows(before: unknown, after: unknown): boolean {
+  return Array.isArray(before) && Array.isArray(after) &&
+    before.length === after.length && after.every((row, i) => row === before[i]);
+}
+
+/** Сохранить прежние отметки у нетронутых строк и поставить время правки остальным. */
 export function stampRows<T extends Record<string, unknown>>(
   next: T,
   previous: Record<string, unknown> | null,
@@ -197,6 +189,7 @@ export function stampRows<T extends Record<string, unknown>>(
     const rows = next[collection];
     if (!Array.isArray(rows)) continue;
 
+    if (unchangedRows(previous?.[collection], rows)) continue;
     const before = indexRows(previous?.[collection], identify);
     let changed = false;
     const stamped = rows.map((row) => {
@@ -304,11 +297,22 @@ export function trackDeletions<T extends Record<string, unknown>>(
     }
   }
 
+  const markedCollections = new Set(Array.from(kept.values(), (mark) => mark.collection));
   for (const [collection, identify] of STAMPED) {
+    if (unchangedRows(previous?.[collection], next[collection])) {
+      // Удаления в других таблицах не требуют индекса всего журнала.
+      if (!markedCollections.has(collection)) continue;
+      for (const key of indexRows(next[collection], identify).keys()) {
+        kept.delete(tombstoneId(collection, key));
+      }
+      continue;
+    }
     const after = indexRows(next[collection], identify);
 
     // Вернулось — след снимаем.
-    for (const key of after.keys()) kept.delete(tombstoneId(collection, key));
+    if (kept.size) {
+      for (const key of after.keys()) kept.delete(tombstoneId(collection, key));
+    }
 
     if (!previous) continue;
     for (const key of indexRows(previous[collection], identify).keys()) {

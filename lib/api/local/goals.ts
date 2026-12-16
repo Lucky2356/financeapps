@@ -146,6 +146,8 @@ export function applyGoalMovement(
   sides: { accountDelta: number; goalDelta: number },
   memberId?: unknown
 ) {
+  if (!isUsableMoney(Math.abs(sides.accountDelta)) || !isUsableMoney(Math.abs(sides.goalDelta)))
+    throw new Error(moneyRangeText());
   applyBalance(state, account.id, sides.accountDelta);
   // Кто из семьи пополнил или снял — для совместных целей (lib/family/goal-shares).
   const member =
@@ -158,11 +160,13 @@ export function applyGoalMovement(
       goalId: goal.id,
       accountId: account.id,
       amount: sides.goalDelta,
+      accountDelta: sides.accountDelta,
+      accountCurrency: account.currency,
       date: storedTransactionDate(new Date()),
       ...(member ? { memberId: member } : {})
     },
     ...(state.goalMovements ?? [])
-  ].slice(0, 2000);
+  ];
   // Spread the goal rather than rebuilding it from five fields: the funding
   // account and the planned contribution live on it too, and listing the
   // fields by hand erased both on every top-up.

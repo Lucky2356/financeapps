@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterForecastEvents, forecastFilterOptions } from "@/lib/forecast-filter";
+import { availableForecastFilter, filterForecastEvents, forecastFilterOptions } from "@/lib/forecast-filter";
 import type { ForecastEvent } from "@/types/finance";
 
 const events: ForecastEvent[] = [
@@ -61,4 +61,12 @@ describe("filterForecastEvents", () => {
     expect(filterForecastEvents(events, { account: "Карта", category: "Еда" })).toHaveLength(0);
     expect(filterForecastEvents(events, { account: "Карта", category: "Жильё" })).toHaveLength(1);
   });
+});
+
+it("сбрасывает только исчезнувший фильтр после обновления", () => {
+  const filter = availableForecastFilter(
+    { account: "Закрыт", category: "Еда" }, forecastFilterOptions(events)
+  );
+  expect(filter).toEqual({ account: "", category: "Еда" });
+  expect(filterForecastEvents(events, filter)).toEqual([events[2]]);
 });

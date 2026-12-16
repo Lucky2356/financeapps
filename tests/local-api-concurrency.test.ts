@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { LocalApiClient } from "@/lib/api/LocalApiClient";
 import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
@@ -82,4 +82,15 @@ describe("LocalApiClient under concurrent writes", () => {
     const accounts = await client.get("/accounts");
     expect(accounts.accounts.length).toBeGreaterThan(0);
   });
+});
+
+it("не передаёт неизменённую книгу на шифрование, но сохраняет следующую правку", async () => {
+  const disk = new MemoryStorageAdapter();
+  const client = new LocalApiClient(disk);
+  await client.put("/settings", { theme: "light" });
+  const writes = vi.spyOn(disk, "setItem");
+  await client.put("/settings", { theme: "light" });
+  expect(writes.mock.calls.filter(([key]) => key.startsWith("localFinanceState_"))).toHaveLength(0);
+  await client.put("/settings", { theme: "dark" });
+  expect((await new LocalApiClient(disk).get("/settings")).theme).toBe("dark");
 });

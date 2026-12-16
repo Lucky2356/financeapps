@@ -73,6 +73,8 @@ const ON_DEMAND: Record<string, string> = {
     "котировки с биржи, а не книга; портфель приходит от подписанного экрана",
   "components/investments/rebalance-panel.tsx":
     "форма целевых долей: перечитывание на каждую запись стирало бы набранное",
+  "components/transactions/transaction-manager/use-bulk-actions.ts":
+    "спрашивает связанные строки по нажатию «Удалить» и сверяет их при подтверждении",
   "components/transactions/transaction-manager/use-row-actions.ts":
     "читает фото удаляемой операции по нажатию «Удалить», чтобы «Отменить» вернуло и его",
   "components/goals/goal-manager.tsx":

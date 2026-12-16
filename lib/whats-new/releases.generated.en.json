@@ -1,5 +1,109 @@
 [
   {
+    "version": "2.9.0",
+    "date": "2026-12-16",
+    "summary": "This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Storage.",
+            "text": "Unchanged edits skip encryption. Sync skips redundant reads of known books and receipt photos."
+          },
+          {
+            "lead": "Recovery.",
+            "text": "A failed profile check stops restoration before any book is replaced. Copies created in the same millisecond keep distinct IDs."
+          },
+          {
+            "lead": "Forecast.",
+            "text": "The chart counts each payment once and includes the last day. Rounding no longer triggers false overdraft alerts. Filters and long names fit narrow screens."
+          },
+          {
+            "lead": "Reports.",
+            "text": "Comparisons use equal periods regardless of which side holds the current month. Comparing a month to itself shows zero change."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.8.7",
+    "date": "2026-12-16",
+    "summary": "Bulk actions now save the book once. Account history keeps the original amounts of new foreign-currency goal deposits.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Ledger.",
+            "text": "Category changes, rules and AI suggestions preserve other edits. The delete dialog counts both sides of transfers and all parts of a split purchase. Restoring one part brings the purchase back together."
+          },
+          {
+            "lead": "Large books.",
+            "text": "Startup checks skip redundant writes. Matching transfers in an imported statement updates the ledger in one pass."
+          },
+          {
+            "lead": "Currencies.",
+            "text": "A new goal deposit keeps the amount in the account currency across rate updates, merging and sync. Debt payments no longer fall back to another account when the selected account is unavailable."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Net worth, portfolio totals and sale costs use the display currency. Market prices are shown in roubles. A fee cannot silently consume an entire payout to an account."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.8.6",
+    "date": "2026-12-16",
+    "summary": "The forecast includes manual debt payments. Merging profiles with different base currencies now asks for confirmation.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Debt payments.",
+            "text": "A scheduled manual payment appears in the forecast without an automatic debit. Restoring a payment keeps the original amount applied to the debt and prevents another payment that month."
+          },
+          {
+            "lead": "Currencies.",
+            "text": "Check the Central Bank rate before merging. Imports and transfers flag currency conflicts. Savings interest and unusual expenses are shown in the base currency."
+          },
+          {
+            "lead": "Goals and investments.",
+            "text": "Goal history keeps more than 2,000 movements. The tax estimate uses the rouble threshold in other currencies too. A sale requires a positive price and quantity."
+          },
+          {
+            "lead": "Transaction entry.",
+            "text": "AI drafts show the account currency and ask for confirmation when it differs from the original amount."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.8.5",
+    "date": "2026-12-16",
+    "summary": "Two separate purchases for the same amount now both count after syncing.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Balances after offline changes.",
+            "text": "When both devices reach the same balance, the app checks which transactions they have in common. Syncing again does not count the same purchase twice."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.8.4",
     "date": "2026-10-31",
     "summary": "🔐 Backups can be locked with a password, the app now has exactly the permissions it needs, and plan vs actual no longer counts transfers.",
@@ -592,262 +696,6 @@
           {
             "lead": "The Filters panel near the bottom of a phone screen",
             "text": "opened downwards — under the bottom navigation bar. Now, if there is no room below, it opens upwards."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.4",
-    "date": "2026-10-15",
-    "summary": "📱 Transactions on a phone is more compact and no longer slides sideways, “Safe to spend” remembers last month, “Until payday” supports several paydays, the Sheet gets a chart and templates — and seven fixes, including password changes on the service and cp1251 statements.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Added",
-        "items": [
-          {
-            "lead": "“Until payday” — several paydays.",
-            "text": "You can pick several days of the month (advance and salary, “last day of the month”), a day of the week or “every day”. The forecast runs to the nearest payday. From your history the app guesses both the advance and the salary if they arrive regularly. The old setting — a single day — keeps working."
-          },
-          {
-            "lead": "Sheet:",
-            "text": "a “Total by month” chart above the table (tapping a bar takes you to that month); highlighting of spending above usual (“34% above usual” — against the median of past months); templates for a new sheet — “Family budget”, “Renovation”, “Holiday”, “From scratch”."
-          }
-        ]
-      },
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "“Safe to spend today” takes last month's result into account.",
-            "text": "What was left over is added to this month's budget, and an overspend is subtracted; in “How it adds up” it is a separate line."
-          },
-          {
-            "lead": "Transactions on a phone:",
-            "text": "filters and search are the first card on the screen, in an even grid with one right edge; the button for rarely used settings is in the heading row. Transaction cards are almost half as tall: the paperclip and bin sit in one row with the amount, and the date is not repeated under the day heading. The day heading is brighter and sticks to the top while you scroll through that day."
-          },
-          {
-            "lead": "Sheet:",
-            "text": "help opens by itself only the first time; months are abbreviated consistently (Jan … Nov Dec); the month result is called “Total” everywhere; a negative Total is red digits with a red line; the floating “+” on desktop no longer covers the Total column."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "The screen slid sideways on a phone",
-            "text": "as your finger moved: the window stretched to the widest content. Now the shell clips it."
-          },
-          {
-            "lead": "Password changes and resets did not reach the sync service",
-            "text": "— the old password still let a new device in. Now the new password goes to the service right away or, without a connection, at the first opportunity."
-          },
-          {
-            "lead": "Restoring the service from a backup",
-            "text": "is now noticed by the device even if other devices have written further: fresh records are not lost."
-          },
-          {
-            "lead": "A debt payment restored from the trash together with its account",
-            "text": "did not reduce the debt; a debt and a payment restored one after the other were deducted twice. Now the result is the same in any order."
-          },
-          {
-            "lead": "cp1251 statements in the Windows and Android apps",
-            "text": "came out as gibberish — now they read the same as in the browser."
-          },
-          {
-            "lead": "Words with numbers:",
-            "text": "“1 days” and wrong Russian plural forms — now “1 day” and the right form for every number across the app."
-          },
-          {
-            "lead": "English mode:",
-            "text": "dates, amounts and percentages were formatted the Russian way, and currency and sector names were in Russian."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.3",
-    "date": "2026-10-12",
-    "summary": "📊 A friendlier Sheet — “Total” always in view, pasting from Excel without losses — and seventeen fixes: sync, foreign-currency debts, dates and statement import.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "“Total” in the Sheet is always in view.",
-            "text": "In a 1280 px window the items filled the whole width, and Total — the reason you keep the sheet at all — slid off the right edge. Now it is pinned to the edge, and the items scroll under it."
-          },
-          {
-            "lead": "",
-            "text": "The Sheet is shorter at the top: the “Large / Compact” switch moved under “More” and no longer takes a row of its own."
-          },
-          {
-            "lead": "",
-            "text": "Column labels don't repeat the name: “To savings” under “To savings” and “Income” under “Income” are gone. Balance and the opening cushion have no “Total” and “Average” — adding up balances across months makes no sense."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Pasting from Excel into the Sheet overwrote neighbouring cells.",
-            "text": "A single cell “1500,50” was split at the comma: 1500 into the cell, 50 into the next column over whatever was there. A block from Excel wiped the cell below it (Excel adds a line break at the end), and an empty cell in the middle of a column shifted every number below it a month earlier. The same in a free sheet."
-          },
-          {
-            "lead": "Bringing a table over from Excel:",
-            "text": "amounts like “1 234,00р.” and “500 руб.” ended up in the notes; a table with the latest month on top gave false mismatches with the file's Total; a comma-separated file fell apart if a comment contained “;”; the date “15.13.2026” created month 13, and “01.08.26” wasn't understood."
-          },
-          {
-            "lead": "Formulas:",
-            "text": "“=SUM(1, 2)” gave 1.2 instead of 3; half a kopeck was rounded differently from Excel (1.005 → 1.00, −0.125 → −0.12)."
-          },
-          {
-            "lead": "A free sheet calculated phone numbers and dates:",
-            "text": "“+7 912 345-67-89” showed up as the number 7 912 189, “2026-08-01” as 2017. Now they are text."
-          },
-          {
-            "lead": "Sheet export to Excel:",
-            "text": "an item with “;” in its name shifted all columns to the right, and a note starting with “=” ran in Excel as a formula."
-          },
-          {
-            "lead": "",
-            "text": "Sheet wizard: two items with the same name wrote both amounts into one column. In the help, the “current month” was always “Sep 2026”."
-          },
-          {
-            "lead": "Restoring the sync service from an old backup erased fresh records on all devices.",
-            "text": "Now the device notices the rollback and sends its data back. Restoring from a backup file is no longer rolled back by the very first sync, and a deleted profile doesn't come back from the server."
-          },
-          {
-            "lead": "Connecting to an account on a device where the book was started before the lock erased it.",
-            "text": "Now you are asked what to do with your records instead."
-          },
-          {
-            "lead": "Debts and templates in another currency",
-            "text": "were counted as roubles in the forecast, “Until payday”, “Safe to spend today” and the weekly amount: a $500 payment counted as 500 ₽. Now the exchange rate is applied."
-          },
-          {
-            "lead": "Deleting a debt overpayment",
-            "text": "gave the debt back the whole payment, not the part that was taken off, and the debt grew. A transfer is restored from the trash entirely or not at all — half a transfer no longer loses money."
-          },
-          {
-            "lead": "“Safe to spend today”",
-            "text": "counted this month's income recorded ahead of time, but not expenses: rent recorded for the 25th didn't make it into the budget."
-          },
-          {
-            "lead": "Dates west of Moscow:",
-            "text": "a template's next run and a goal's deadline shifted a day earlier (a salary could be posted twice), and a transaction's day was shown and re-saved as the previous date."
-          },
-          {
-            "lead": "Statement import:",
-            "text": "dates with a time (“01.08.2026 14:35”) mixed up day and month or were lost, “01.08.26” gave the year 1926, amounts in parentheses “(1 200,00)” were read as income, and cp1251 files came out as gibberish. The duplicate filter dropped genuinely identical purchases and ignored kopecks."
-          },
-          {
-            "lead": "Quick add:",
-            "text": "in “5.09 1200 coffee” the wrong amount was picked."
-          },
-          {
-            "lead": "The tax refund file:",
-            "text": "a category with “;” shifted the columns, text with “=” ran as a formula, and the header was in Russian even in English mode."
-          },
-          {
-            "lead": "",
-            "text": "Zero is no longer shown as “-0 ₽”."
-          },
-          {
-            "lead": "",
-            "text": "Sync service: a non-object request body gave 500 instead of 400, and the book limit could be bypassed by adding “receiptPhoto_” to the name."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.2",
-    "date": "2026-10-08",
-    "summary": "🖥️ A window that fits your screen — from a laptop to 4K, saving on a large book 4–6 times faster, and eleven fixes.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Saving on a large book is 4–6 times faster.",
-            "text": "The book is encrypted as a whole on every save, and the ciphertext was converted to text one character per byte — with twenty thousand transactions that was ~0.7 s on every save, longer than the encryption itself. Now one save on such a book takes ~0.1 s, and with fifty thousand ~0.45 s instead of 2.6 s."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "The app window didn't fit a laptop screen.",
-            "text": "The window opened at 1280×820 on any monitor, and a 1920×1080 laptop at 125–150 % scaling or a 1366×768 screen has less room — the bottom of the window with its buttons went under the taskbar. Now the window checks the screen at launch: on a small one it opens maximized, on a medium one it shrinks and centres, on a large one it stays as before. The remembered size is checked too: a window stretched on a 4K monitor no longer spills over the edges on a laptop, and a window left on a disconnected monitor comes back onto the screen. On a screen smaller than the minimum window size, the minimum shrinks to the screen. The window no longer flashes at its old size — it appears already in place."
-          },
-          {
-            "lead": "On Full HD and wider monitors the Overview tiles took two thirds of the row.",
-            "text": "From a 1536 px window the tile grid became six columns, while every screen has four tiles — two columns on the right stood empty. Now it is four in a row on any monitor."
-          },
-          {
-            "lead": "Table columns were jammed together.",
-            "text": "In an amount breakdown (Plan vs actual and other screens) a long account name merged with the description next to it: “Larisa Groceries”. Columns now have spacing — in all tables in the desktop layout."
-          },
-          {
-            "lead": "Transactions on a foreign-currency account showed a ₽ sign",
-            "text": "— “100 ₽ (9 000 ₽)” instead of “$100 (9 000 ₽)”. The currency was taken from the page's empty placeholder rather than the loaded data."
-          },
-          {
-            "lead": "A month note in Plan vs actual could overwrite a newer one.",
-            "text": "If the note was changed on another device, the field showed the old one, and a tap without editing wrote it over the new one. On a phone, deleting the open month took you to the first month instead of the current one."
-          },
-          {
-            "lead": "A few more places didn't refresh after changes:",
-            "text": "“Compare with Transactions” and the actual amount in a cell's row in the Sheet, the account list for “Default account” in Settings, goal and dividend milestones in the forecast calendar, and detected recurring charges in Subscriptions."
-          },
-          {
-            "lead": "The Sheet in the English interface:",
-            "text": "the cell dialog on a phone wrote numbers the Russian way, and a new goal got a Russian name."
-          },
-          {
-            "lead": "“Create” in the new account dialog (and any other save) could hang for seconds right after launch.",
-            "text": "The net worth snapshot the app takes on every load waited for the Moscow Exchange inside the write queue — and all writes stood behind it until the exchange answered. Now quotes for the snapshot are fetched before the queue, and inside it the snapshot is only calculated and saved."
-          },
-          {
-            "lead": "Some cards didn't refresh after sync or your own edits",
-            "text": "— until you switched screens: dividends, the sales and tax log, security signals (Investments), the rates update date (Accounts), the AI assistant switch, and the theme and density chosen on another device. Now they reread the data whenever it changes. For example, “Received” in upcoming payouts shows up in the dividends card right away."
-          },
-          {
-            "lead": "Debts: the “Auto-pay category” list had items without names.",
-            "text": "The dialog asked the category directory for a field it doesn't return."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.1",
-    "date": "2026-10-04",
-    "summary": "🐞 Switches in Settings switch again.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "The “Loli voice assistant”, “Expenses from bank notifications” and “Evening reminder to log spending” switches didn't change on screen:",
-            "text": "the tap was saved, but the switch stayed where it was — it looked as if it didn't work. Now the settings section redraws on any change, and no switch will “stick” again."
-          },
-          {
-            "lead": "Loli:",
-            "text": "if she isn't installed or is signed with someone else's key, the switch is greyed out with the reason next to it (and whose signature was found). Once the link is on, the summary for Loli and the expenses she sends refresh right away, not after the next edit in Transactions."
-          },
-          {
-            "lead": "",
-            "text": "A month without income: Loli no longer says “budget used up” — the assistant simply has nothing to calculate “safe to spend today” from."
           }
         ]
       }

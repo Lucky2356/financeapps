@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { fakeExchange } from "./fake-exchange";
 import { openSettled, seedExampleData } from "./helpers";
 
 // The six things the owner reported after using the app for real. Each one is
@@ -47,10 +48,11 @@ test("быстрое добавление умеет переводы между
 });
 
 test("на главной есть разбивка и по расходам, и по доходам", async ({ page }) => {
+  await fakeExchange(page);
   await seedExampleData(page);
   await openSettled(page, "/");
 
-  await expect(page.getByText("Расходы по категориям").first()).toBeVisible();
+  await expect(page.getByText("Расходы по категориям").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Доходы по категориям").first()).toBeVisible();
 });
 

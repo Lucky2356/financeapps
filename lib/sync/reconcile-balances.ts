@@ -1,0 +1,91 @@
+// Два устройства могут получить один остаток как после одной общей покупки,
+// так и после двух разных. Список операций уже слит по id. Сверяем с ним
+// только те изменения, которые полностью объясняются движениями обеих сторон.
+// Ручные остатки, неизвестный курс и старые книги оставляем обычному слиянию.
+import { byId, indexRows, sameRow } from "@/lib/sync/row-stamps";
+
+type Book = Record<string, unknown>;
+type Row = Record<string, unknown>;
+
+function cents(amount: unknown): number {
+  return typeof amount === "number" ? Math.round(amount * 100) : NaN;
+}
+
+function changes(base: Book, book: Book) {
+  const accounts = new Map<string, number>();
+  const goals = new Map<string, number>();
+  const liabilities = new Map<string, number>();
+  function add(map: Map<string, number>, id: unknown, delta: number) {
+    if (typeof id === "string") map.set(id, (map.get(id) ?? 0) + delta);
+  }
+
+  // Считаем только разницу. Так старый платёж без debtApplied или валютное
+  // пополнение до последнего обмена не мешают сверить новые движения.
+  function compare(field: string, post: (row: Row, sign: number) => void) {
+    const earlier = indexRows(base[field], byId);
+    const later = indexRows(book[field], byId);
+    for (const [id, row] of earlier) {
+      const current = later.get(id);
+      if (current && sameRow(row, current)) continue;
+      post(row, -1);
+      if (current) post(current, 1);
+    }
+    for (const [id, row] of later) if (!earlier.has(id)) post(row, 1);
+  }
+
+  compare("transactions", (tx, sign) => {
+    const amount = sign * cents(tx.amount);
+    const expense = tx.type === "EXPENSE";
+    const account = tx.account as Row | undefined;
+    add(accounts, account?.id, expense ? -amount : tx.type === "INCOME" ? amount : NaN);
+    if (expense && tx.liabilityId) add(liabilities, tx.liabilityId, -sign * cents(tx.debtApplied));
+  });
+
+  const cards = indexRows(book.accounts, byId);
+  compare("goalMovements", (move, sign) => {
+    const amount = sign * cents(move.amount);
+    add(goals, move.goalId, amount);
+    if (typeof move.accountId !== "string") return;
+    const currency = cards.get(move.accountId)?.currency;
+    if (move.accountCurrency === currency && typeof move.accountDelta === "number") {
+      add(accounts, move.accountId, sign * cents(move.accountDelta));
+      return;
+    }
+    // Для старых книг исторический курс неизвестен.
+    add(accounts, move.accountId, currency === book.currency ? -amount : NaN);
+  });
+  return { accounts, goals, liabilities };
+}
+
+export function reconcileBalances(base: Book, mine: Book, theirs: Book, merged: Book) {
+  const books = [base, mine, theirs, merged];
+  let flows: ReturnType<typeof changes>[] | undefined;
+
+  for (const name of ["accounts", "goals", "liabilities"] as const) {
+    const rows = merged[name];
+    if (!Array.isArray(rows) || !rows.length) continue;
+    const field = name === "goals" ? "currentAmount" : "balance";
+    const [before, local, remote] = books.slice(0, 3).map((book) => indexRows(book[name], byId));
+    merged[name] = rows.map((row: Row) => {
+      if (typeof row.id !== "string") return row;
+      const id = row.id;
+      const start = before.get(id);
+      const here = local.get(id);
+      const there = remote.get(id);
+      if (!start || !here || !there) return row;
+      if (start[field] === here[field] || start[field] === there[field]) return row;
+      if (start.currency !== here.currency || start.currency !== there.currency) return row;
+      if (name === "goals" && books.some((book) => book.currency !== base.currency)) return row;
+
+      flows ??= [mine, theirs, merged].map((book) => changes(base, book));
+      const [left, right, result] = flows.map((flow) => flow[name].get(id) ?? 0);
+      const opening = cents(start[field]);
+      if (opening + left !== cents(here[field]) || opening + right !== cents(there[field])) {
+        return row;
+      }
+      const value = opening + result;
+      if (!Number.isSafeInteger(value) || (name !== "accounts" && value < 0)) return row;
+      return value / 100 === row[field] ? row : { ...row, [field]: value / 100 };
+    });
+  }
+}

@@ -6,6 +6,7 @@ import { convert, isSupportedCurrency, type CurrencyRates } from "@/lib/currency
 import { APP_VERSION, RISK_PROFILE_LABELS } from "@/lib/constants";
 import type { LocalState } from "@/lib/api/local/state";
 import { ratesOf } from "@/lib/api/local/money";
+import { apiText } from "@/lib/i18n/api-text";
 import { roundMoney } from "@/lib/utils";
 
 /**
@@ -127,8 +128,7 @@ export function updateSettings(state: LocalState, body: unknown) {
  * возвращало на рублёвый счёт девять миллионов. Теперь всё это пересчитывается
  * по текущему курсу вместе со сменой.
  */
-function rebaseAmounts(state: LocalState, from: string, to: string) {
-  const rates = ratesOf(state);
+export function rebaseAmounts(state: LocalState, from: string, to: string, rates = ratesOf(state)) {
   const move = (amount: number) => roundMoney(convert(amount, from, to, rates));
   state.goals = state.goals.map((goal) => ({
     ...goal,
@@ -140,6 +140,10 @@ function rebaseAmounts(state: LocalState, from: string, to: string) {
   state.goalMovements = (state.goalMovements ?? []).map((movement) => ({
     ...movement,
     amount: move(movement.amount)
+  }));
+  state.familySettlements = (state.familySettlements ?? []).map((row) => ({
+    ...row,
+    amount: move(row.amount)
   }));
   state.budgets = state.budgets.map((budget) => ({
     ...budget,
@@ -163,11 +167,16 @@ export function updateFxRates(
 ): { updatedAt: string; rates: CurrencyRates } {
   const incoming = (body as { rates?: Record<string, unknown> } | undefined)?.rates ?? {};
   const next: CurrencyRates = { ...ratesOf(state), RUB: 1 };
+  let accepted = false;
   for (const [code, value] of Object.entries(incoming)) {
     if (!isSupportedCurrency(code) || code === "RUB") continue;
+    if (typeof value !== "number" && typeof value !== "string") continue;
     const rate = Number(value);
-    if (Number.isFinite(rate) && rate > 0) next[code] = rate;
+    if (!Number.isFinite(rate) || rate <= 0) continue;
+    next[code] = rate;
+    accepted = true;
   }
+  if (!accepted) throw new Error(apiText("api.fx.empty"));
   state.currencyRates = next;
   state.currencyRatesUpdatedAt = new Date().toISOString();
   return { updatedAt: state.currencyRatesUpdatedAt, rates: next };

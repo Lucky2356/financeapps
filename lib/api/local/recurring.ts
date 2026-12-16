@@ -296,11 +296,14 @@ export function recurringPage(state: LocalState): RecurringTransactionsPageData 
   );
   // Savings interest is the mirror image: money the plan will ADD, on dates
   // that follow from the rate and the capitalisation period.
-  const interestAccruals = upcomingInterest(accountsPage(state).accounts);
+  const { accounts } = accountsPage(state);
+  const interestAccruals = upcomingInterest(
+    accounts.map((account) => ({ ...account, balance: account.baseBalance ?? account.balance }))
+  );
   return {
     source: "database",
     recurringTransactions: rows,
-    accounts: accountsPage(state).accounts,
+    accounts,
     categories: [...state.categories],
     budgetHints: budgetRows(state)
       .filter((budget) => budget.limitAmount > 0)

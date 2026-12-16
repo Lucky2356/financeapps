@@ -204,8 +204,7 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
 
   for (const id of ids) {
     const key = profileStateKey(id);
-    const existing = await ctx.storage.getItem<unknown>(key);
-    await ctx.storage.setItem(key, createBlankState(standardCategoriesFrom(existing)));
+    await ctx.storage.setItem(key, createBlankState(standardCategoriesFrom(states[id])));
   }
   // Книги профилей, которых в списке уже нет. Так выглядит профиль, удалённый
   // прежней версией: та убирала его только с устройства, служба держала
@@ -268,6 +267,21 @@ export async function beforeClearCopy(ctx: StoreContext): Promise<BeforeClearCop
   return { savedAt: stored.savedAt, until: until.toISOString() };
 }
 
+// Проверяем все профили до первой записи и до ротации резервных копий.
+function prepareProfiles(stored: LocalCopyStored) {
+  if (!Array.isArray(stored.list?.profiles) ||
+      !stored.list.profiles.some((profile) => profile.id === stored.list.activeProfileId) ||
+      !stored.states || typeof stored.states !== "object" || Array.isArray(stored.states)) {
+    throw new Error(apiText("api.copy.partlyUnreadable"));
+  }
+  const ids = new Set([...stored.list.profiles.map((profile) => profile.id), DEFAULT_PROFILE.id]);
+  return Object.entries(stored.states).map(([profileId, raw]) => {
+    const readable = readableState(raw);
+    if (!ids.has(profileId) || !readable) throw new Error(apiText("api.copy.partlyUnreadable"));
+    return { profileId, state: migrateLocalState(readable) };
+  });
+}
+
 /**
  * «Вернуть» — всё, как было до очистки. Каждая тетрадка записывается как
  * правка поверх пустой: так возвращённое уезжает на другие устройства тем
@@ -278,27 +292,17 @@ export async function undoClear(ctx: StoreContext): Promise<void> {
     throw new Error(apiText("api.clear.noCopy"));
   }
   const stored = (await ctx.storage.getItem<BeforeClearStored>(BEFORE_CLEAR_KEY))!;
-  // Раньше профиль, не прошедший строгую проверку, молча пропускался, копия
-  // стиралась, а экран говорил «вернули». Одна кривая строка — и все
-  // записи профиля пропадали насовсем. Теперь кривое отбрасывается, а
-  // если профиль не читается вовсе, копия остаётся и об этом сказано.
-  let unreadable = 0;
-  for (const [profileId, raw] of Object.entries(stored.states)) {
-    const readable = readableState(raw);
-    if (!readable) {
-      unreadable += 1;
-      continue;
-    }
+  const profiles = prepareProfiles(stored);
+  for (const { profileId, state } of profiles) {
     await ctx.storage.setItem(PROFILE_LIST_KEY, {
       ...stored.list,
       activeProfileId: profileId
     } satisfies ProfileList);
     ctx.invalidateStateCache();
-    await ctx.save(migrateLocalState(readable), { stamp: false });
+    await ctx.save(state, { stamp: false });
   }
   await ctx.storage.setItem(PROFILE_LIST_KEY, stored.list);
   ctx.invalidateStateCache();
-  if (unreadable > 0) throw new Error(apiText("api.copy.partlyUnreadable"));
   await ctx.storage.removeItem(BEFORE_CLEAR_KEY);
 }
 
@@ -330,9 +334,13 @@ export async function takeLocalCopy(
     if (Array.isArray(rows)) operations += rows.length;
   }
 
+  const copies = await localCopies(ctx);
   const now = new Date();
+  const used = new Set(copies.map((item) => item.id));
+  let stamp = now.getTime();
+  while (used.has(String(stamp))) stamp += 1;
   const copy: LocalCopy = {
-    id: `${now.getTime()}`,
+    id: String(stamp),
     savedAt: now.toISOString(),
     reason,
     operations
@@ -343,11 +351,11 @@ export async function takeLocalCopy(
     states
   });
 
-  const kept = [copy, ...(await localCopies(ctx))];
+  const kept = [copy, ...copies];
+  await ctx.storage.setItem(LOCAL_COPY_INDEX_KEY, kept.slice(0, LOCAL_COPIES_KEEP));
   for (const stale of kept.slice(LOCAL_COPIES_KEEP)) {
     await ctx.storage.removeItem(localCopyKey(stale.id));
   }
-  await ctx.storage.setItem(LOCAL_COPY_INDEX_KEY, kept.slice(0, LOCAL_COPIES_KEEP));
   // Ушли старые копии — с ними, может быть, и нужда в отложенных фото.
   if (kept.length > LOCAL_COPIES_KEEP) await pruneKeptPhotos(ctx);
   return copy;
@@ -373,15 +381,9 @@ export async function dailyLocalCopy(ctx: StoreContext): Promise<LocalCopy | nul
 export async function restoreLocalCopy(ctx: StoreContext, id: string): Promise<void> {
   const stored = await ctx.storage.getItem<LocalCopyStored>(localCopyKey(id));
   if (!stored?.states) throw new Error(apiText("api.backup.noSuchCopy"));
+  const profiles = prepareProfiles(stored);
   await takeLocalCopy(ctx, "before-restore");
-  let unreadable = 0;
-  for (const [profileId, raw] of Object.entries(stored.states)) {
-    // Как и отмена очистки: кривое отбрасывается, а не весь профиль.
-    const readable = readableState(raw);
-    if (!readable) {
-      unreadable += 1;
-      continue;
-    }
+  for (const { profileId, state } of profiles) {
     await ctx.storage.setItem(PROFILE_LIST_KEY, {
       ...stored.list,
       activeProfileId: profileId
@@ -389,11 +391,10 @@ export async function restoreLocalCopy(ctx: StoreContext, id: string): Promise<v
     ctx.invalidateStateCache();
     // С новой отметкой: возвращённое — это правка, сделанная сейчас, и на
     // других устройствах она обязана перевесить то, что было после копии.
-    await ctx.save(migrateLocalState(readable));
+    await ctx.save(state);
   }
   await ctx.storage.setItem(PROFILE_LIST_KEY, stored.list);
   ctx.invalidateStateCache();
-  if (unreadable > 0) throw new Error(apiText("api.copy.partlyUnreadable"));
 }
 
 /**

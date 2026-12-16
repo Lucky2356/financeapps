@@ -186,12 +186,8 @@ async function closeDialogs() {
  * в IndexedDB. Погасни любое из трёх — дальше первого шага не уйти.
  */
 async function firstRun() {
-  // Первый запуск начинается с выбора, откуда взять данные, и следом — нужен ли
-  // пароль. Швы проверяются по ветке «с нуля, с паролем»: она проходит через
-  // WebCrypto и запись в IndexedDB целиком, то есть через всё, что политика
-  // WebView2 может погасить.
-  await press("Начать с нуля");
-  await press("Задать пароль");
+  // «Начать с нуля» теперь сразу открывает книгу без пароля.
+  await press("Хотите сразу защитить данные паролем?");
 
   await type(await waitFor("#vault-password"), PASSWORD);
   await type(await find("#vault-repeat"), PASSWORD);
@@ -250,6 +246,9 @@ async function strangerAddress() {
   // С 1.46.0 настройки открываются одним разделом, «Основными»; служба — в
   // «Синхронизации».
   await press("Синхронизация");
+  // В сборке со встроенной службой выбор адреса скрыт под «Дополнительно».
+  const details = await waitFor("details:has(#server-login) > summary");
+  if (!(await find("details[open] #server-login"))) await click(details);
   await press("У меня своя служба");
   await type(await waitFor("#server-base"), STRANGER);
   await type(await find("#server-login"), "прогон");
@@ -439,16 +438,12 @@ async function main() {
     //
     // Пишется тот же ключ, что и настройками приложения, и страница
     // перечитывается — ровно то, что делает человек, выбрав язык.
-    const already = await run("return document.documentElement.lang");
-    if (already !== "ru") {
-      await run("try { localStorage.setItem('app-locale', 'ru'); } catch {}");
+    // До гидратации lang="ru" даже на английской Windows. Смотрим
+    // на сохранённый выбор, а саму форму ждём в firstRun.
+    const saved = await run("return localStorage.getItem('app-locale')");
+    if (saved !== "ru") {
+      await run("localStorage.setItem('app-locale', 'ru')");
       await inSession("POST", "/refresh");
-      await until(
-        "русский на экране",
-        async () => (await run("return document.documentElement.lang").catch(() => "")) === "ru",
-        30_000
-      );
-      console.log(`Язык закреплён: был «${already}», стал «ru».`);
     }
 
     console.log(`  ${await snapshot()}`);

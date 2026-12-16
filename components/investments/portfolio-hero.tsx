@@ -15,12 +15,14 @@ import type { InvestmentData } from "@/types/finance";
 export function PortfolioHero({
   portfolio,
   currency,
+  rubPerUnit = 1,
   dayChangeByTicker,
   totals,
   history
 }: {
   portfolio: InvestmentData["portfolio"];
   currency: string;
+  rubPerUnit?: number;
   dayChangeByTicker: Map<string, number>;
   totals?: InvestmentData["totals"];
   history?: InvestmentData["history"];
@@ -53,7 +55,7 @@ export function PortfolioHero({
     <>
       <HeroCard
         label={t("inv.hero.value")}
-        value={formatCurrency(value, currency)}
+        value={formatCurrency(value / rubPerUnit, currency)}
         caption={t("inv.hero.caption", { count: portfolio.length })}
         changePercent={dayBase > 0 ? dayPct : null}
         // Спарклайн — из снимков по дням. Раньше сюда шли стоимости позиций
@@ -64,7 +66,7 @@ export function PortfolioHero({
         <StatTile
           label={t("inv.pnlLabel")}
           hint="tip.inv.pnlLabel"
-          value={`${pnl >= 0 ? "+" : ""}${formatCurrency(pnl, currency)}`}
+          value={`${pnl >= 0 ? "+" : ""}${formatCurrency(pnl / rubPerUnit, currency)}`}
           caption={t("inv.tile.pnlPct", {
             pct: `${pnl >= 0 ? "+" : ""}${formatDecimal(returnPct, 1)}`
           })}
@@ -74,7 +76,7 @@ export function PortfolioHero({
         <StatTile
           label={t("inv.invested")}
           hint="tip.inv.invested"
-          value={formatCurrency(cost, currency)}
+          value={formatCurrency(cost / rubPerUnit, currency)}
           caption={t("inv.tile.investedCaption")}
           icon={Coins}
         />
@@ -91,7 +93,7 @@ export function PortfolioHero({
         <StatTile
           label={t("inv.tile.today")}
           hint="tip.inv.tile.today"
-          value={dayBase > 0 ? `${dayAbs >= 0 ? "+" : ""}${formatCurrency(dayAbs, currency)}` : "—"}
+          value={dayBase > 0 ? `${dayAbs >= 0 ? "+" : ""}${formatCurrency(dayAbs / rubPerUnit, currency)}` : "—"}
           caption={
             dayBase > 0
               ? `${dayPct >= 0 ? "+" : ""}${formatDecimal(dayPct, 2)}%`

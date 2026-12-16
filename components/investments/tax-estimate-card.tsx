@@ -12,13 +12,17 @@ import { CollapsibleCard } from "@/components/ui/collapsible-card";
 // only when there is a positive gain to tax. Clearly labelled as an estimate.
 export function TaxEstimateCard({
   positions,
+  rubPerUnit = 1,
   currency
 }: {
   positions: InvestmentData["portfolio"];
   currency: string;
+  rubPerUnit?: number;
 }) {
   const { t } = useI18n();
-  const est = computeInvestmentTaxEstimate(positions, currency);
+  // Биржа даёт прибыль в рублях. База и порог должны быть в одной валюте.
+  const converted = positions.map(({ pnl }) => ({ pnl: pnl / rubPerUnit }));
+  const est = computeInvestmentTaxEstimate(converted, currency, rubPerUnit);
   if (!est.hasGains) return null;
 
   const rows: Array<{ label: string; value: string; strong?: boolean }> = [

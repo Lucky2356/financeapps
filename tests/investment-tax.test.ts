@@ -19,6 +19,10 @@ describe("computeInvestmentTaxEstimate", () => {
     expect(est.estimatedTax).toBe(462_000);
   });
 
+  it("uses the same threshold for the equivalent gain in dollars", () => {
+    expect(computeInvestmentTaxEstimate([{ pnl: 34000 }], "USD", 100).estimatedTax).toBe(4620);
+  });
+
   it("reports no gains when the portfolio is underwater", () => {
     const est = computeInvestmentTaxEstimate([{ pnl: -5000 }]);
     expect(est.hasGains).toBe(false);

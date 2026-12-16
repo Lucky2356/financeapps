@@ -13,7 +13,7 @@
 //
 // Здесь только чистые функции; хранит и зовёт их lib/api/local/trash-store.ts.
 
-import { indexRows, STAMPED, type Identity } from "@/lib/sync/row-stamps";
+import { indexRows, STAMPED, unchangedRows, type Identity } from "@/lib/sync/row-stamps";
 
 /** Сколько лежит в корзине. */
 export const TRASH_DAYS = 30;
@@ -72,6 +72,7 @@ export function vanishedRows(
   for (const collection of TRASHED_COLLECTIONS) {
     const identify = IDENTITY.get(collection);
     if (!identify) continue;
+    if (unchangedRows(before[collection], after[collection])) continue;
     const now = indexRows(after[collection], identify);
     for (const [key, row] of indexRows(before[collection], identify)) {
       if (!now.has(key)) gone.push({ collection, key, row });

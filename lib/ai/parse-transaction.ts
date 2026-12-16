@@ -9,7 +9,7 @@ import { extractJsonObject } from "@/lib/ai/extract-json";
 // and app/api/ai/parse/route.ts (web proxy).
 
 export type AiCategoryContext = { id: string; label: string; kind: "INCOME" | "EXPENSE" };
-export type AiAccountContext = { id: string; name: string };
+export type AiAccountContext = { id: string; name: string; currency?: string };
 
 // The minimal data slice sent to the model — only what it needs to pick a
 // category/account and resolve a relative date. No transaction history, no
@@ -22,6 +22,7 @@ export type AiParseContext = {
 };
 
 export type AiTransactionDraft = {
+  currency?: string;
   amount: number;
   type: "INCOME" | "EXPENSE";
   date: string; // YYYY-MM-DD
@@ -34,6 +35,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // What we accept back from the model before resolving ids against the context.
 const rawDraftSchema = z.object({
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).nullish(),
   amount: z.coerce.number().finite().positive(),
   type: z.enum(["INCOME", "EXPENSE"]),
   date: z.string().optional().nullable(),
@@ -49,13 +51,16 @@ export function buildParsePrompt(
   const categoryLines = context.categories
     .map((c) => `- ${c.id} | ${c.label} | ${c.kind === "INCOME" ? "доход" : "расход"}`)
     .join("\n");
-  const accountLines = context.accounts.map((a) => `- ${a.id} | ${a.name}`).join("\n");
+  const accountLines = context.accounts
+    .map((a) => `- ${a.id} | ${a.name} | ${a.currency ?? context.currency}`)
+    .join("\n");
 
   const system = [
     "Ты помощник для ввода финансовых операций на русском языке.",
     "По короткому описанию пользователя выдели одну операцию и верни ТОЛЬКО JSON-объект,",
     "без markdown, без пояснений, без обёртки в ```.",
     "Поля JSON:",
+    '- "currency": код валюты суммы из текста или чека (ISO 4217), иначе валюта по умолчанию. Не пересчитывай сумму.',
     '- "amount": число больше 0 (сумма операции),',
     '- "type": "EXPENSE" для траты или "INCOME" для дохода,',
     '- "date": дата в формате YYYY-MM-DD (если не указана — сегодняшняя),',
@@ -68,7 +73,7 @@ export function buildParsePrompt(
     "Категории (id | название | тип):",
     categoryLines || "(нет категорий)",
     "",
-    "Счета (id | название):",
+    "Счета (id | название | валюта):",
     accountLines || "(нет счетов)"
   ].join("\n");
 
@@ -106,6 +111,7 @@ export function parseTransactionDraft(
   const description = draft.description?.trim();
 
   return {
+    ...(draft.currency ? { currency: draft.currency } : {}),
     amount: Math.round(draft.amount * 100) / 100,
     type: draft.type,
     date,

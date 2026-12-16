@@ -6,6 +6,43 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.9.0] — 2026-12-16
+
+This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.
+
+### Fixed
+- **Storage.** Unchanged edits skip encryption. Sync skips redundant reads of known books and receipt photos.
+- **Recovery.** A failed profile check stops restoration before any book is replaced. Copies created in the same millisecond keep distinct IDs.
+- **Forecast.** The chart counts each payment once and includes the last day. Rounding no longer triggers false overdraft alerts. Filters and long names fit narrow screens.
+- **Reports.** Comparisons use equal periods regardless of which side holds the current month. Comparing a month to itself shows zero change.
+
+## [2.8.7] — 2026-12-16
+
+Bulk actions now save the book once. Account history keeps the original amounts of new foreign-currency goal deposits.
+
+### Fixed
+- **Ledger.** Category changes, rules and AI suggestions preserve other edits. The delete dialog counts both sides of transfers and all parts of a split purchase. Restoring one part brings the purchase back together.
+- **Large books.** Startup checks skip redundant writes. Matching transfers in an imported statement updates the ledger in one pass.
+- **Currencies.** A new goal deposit keeps the amount in the account currency across rate updates, merging and sync. Debt payments no longer fall back to another account when the selected account is unavailable.
+- **Investments.** Net worth, portfolio totals and sale costs use the display currency. Market prices are shown in roubles. A fee cannot silently consume an entire payout to an account.
+
+## [2.8.6] — 2026-12-16
+
+The forecast includes manual debt payments. Merging profiles with different base currencies now asks for confirmation.
+
+### Fixed
+- **Debt payments.** A scheduled manual payment appears in the forecast without an automatic debit. Restoring a payment keeps the original amount applied to the debt and prevents another payment that month.
+- **Currencies.** Check the Central Bank rate before merging. Imports and transfers flag currency conflicts. Savings interest and unusual expenses are shown in the base currency.
+- **Goals and investments.** Goal history keeps more than 2,000 movements. The tax estimate uses the rouble threshold in other currencies too. A sale requires a positive price and quantity.
+- **Transaction entry.** AI drafts show the account currency and ask for confirmation when it differs from the original amount.
+
+## [2.8.5] — 2026-12-16
+
+Two separate purchases for the same amount now both count after syncing.
+
+### Fixed
+- **Balances after offline changes.** When both devices reach the same balance, the app checks which transactions they have in common. Syncing again does not count the same purchase twice.
+
 ## [2.8.4] — 2026-10-31
 
 🔐 Backups can be locked with a password, the app now has exactly the permissions it needs, and plan vs actual no longer counts transfers.

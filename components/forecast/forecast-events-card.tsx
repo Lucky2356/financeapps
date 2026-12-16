@@ -14,6 +14,7 @@ import {
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import {
+  availableForecastFilter,
   EMPTY_FORECAST_FILTER,
   filterForecastEvents,
   forecastFilterOptions
@@ -31,22 +32,24 @@ export function ForecastEventsCard({
   currency: string;
 }) {
   const { t } = useI18n();
-  const [filter, setFilter] = useState(EMPTY_FORECAST_FILTER);
-  const { accounts, categories } = useMemo(() => forecastFilterOptions(events), [events]);
+  const [selection, setFilter] = useState(EMPTY_FORECAST_FILTER);
+  const options = useMemo(() => forecastFilterOptions(events), [events]);
+  const { accounts, categories } = options;
+  const filter = useMemo(() => availableForecastFilter(selection, options), [selection, options]);
   const filtered = useMemo(() => filterForecastEvents(events, filter), [events, filter]);
 
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle>{t("fc.events")}</CardTitle>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2">
           <Select
             value={filter.account || ALL_OPTION}
             onValueChange={(value) =>
-              setFilter((prev) => ({ ...prev, account: value === ALL_OPTION ? "" : value }))
+              setFilter({ ...filter, account: value === ALL_OPTION ? "" : value })
             }
           >
-            <SelectTrigger className="h-9 w-44" aria-label={t("fc.filterAccount")}>
+            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-44 [&>span]:truncate" aria-label={t("fc.filterAccount")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -61,10 +64,10 @@ export function ForecastEventsCard({
           <Select
             value={filter.category || ALL_OPTION}
             onValueChange={(value) =>
-              setFilter((prev) => ({ ...prev, category: value === ALL_OPTION ? "" : value }))
+              setFilter({ ...filter, category: value === ALL_OPTION ? "" : value })
             }
           >
-            <SelectTrigger className="h-9 w-44" aria-label={t("fc.filterCategory")}>
+            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-44 [&>span]:truncate" aria-label={t("fc.filterCategory")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -86,7 +89,7 @@ export function ForecastEventsCard({
             {filtered.map((event) => (
               <div
                 key={event.id}
-                className="flex items-start justify-between gap-3 rounded-lg border bg-muted/20 p-3"
+                className="flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere] sm:flex-row sm:items-start sm:justify-between sm:gap-3 rounded-lg border bg-muted/20 p-3"
               >
                 <div className="min-w-0">
                   <p className="font-medium">{event.title}</p>
@@ -97,8 +100,8 @@ export function ForecastEventsCard({
                 <p
                   className={
                     event.type === "INCOME"
-                      ? "shrink-0 font-semibold text-success"
-                      : "shrink-0 font-semibold text-destructive"
+                      ? "min-w-0 max-w-full font-semibold tabular-nums sm:shrink-0 text-success"
+                      : "min-w-0 max-w-full font-semibold tabular-nums sm:shrink-0 text-destructive"
                   }
                 >
                   {event.type === "INCOME" ? "+" : "-"}

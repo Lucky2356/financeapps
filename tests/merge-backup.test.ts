@@ -32,6 +32,32 @@ async function device(account: string, category: string, spent: string) {
 }
 
 describe("объединение записей", () => {
+  it("ждёт подтверждения курса и пересчитывает планы ровно один раз", async () => {
+    const source = await device("Card", "Tea", "10");
+    const target = await device("Карта", "Кофе", "100");
+    const original = await source.get("/backup");
+    const categoryId = original.transactions[0].category.id;
+    const backup = {
+      ...original,
+      currency: "USD",
+      plans: [{ month: "2026-09", categoryId, amount: 50 }]
+    };
+    const preview = await target.post("/backup/merge", { backup });
+    expect(preview.merged).toBe(0);
+    expect((await target.get("/accounts")).accounts).toHaveLength(1);
+    const conversions = "conversions" in preview ? preview.conversions : [];
+    expect(conversions).toMatchObject([{ from: "USD", to: "RUB" }]);
+    const approval = { conversions, rates: { USD: 92 }, quotedAt: Date.now() };
+    await target.post("/backup/merge", { backup, approval: { ...approval, rates: {} } });
+    expect((await target.get("/accounts")).accounts).toHaveLength(1);
+    await target.post("/backup/merge", { backup, approval });
+    await target.post("/backup/merge", { backup, approval });
+    const merged = await target.get("/backup");
+    expect(merged.plans).toContainEqual(expect.objectContaining({ amount: 4600 }));
+    expect(merged.accounts.find((a) => a.name === "Card")?.balance).toBe(990);
+    expect(merged.transactions).toHaveLength(2);
+  });
+
   it("добавляет чужое к своему: категории склеивает, счета различает", async () => {
     const laptop = await device("Карта", "Кофе", "150");
     const phone = await device("Карта", "Кофе", "300");

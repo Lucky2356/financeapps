@@ -32,6 +32,7 @@ import {
 import { convert } from "@/lib/currency";
 import { roundMoney } from "@/lib/utils";
 import { transferKeyOf } from "@/lib/transactions/transfers";
+import { baseAmountContext, baseAmountOf, toBaseRows } from "@/lib/transactions/base-amount";
 import { unusualFor } from "@/lib/analytics/watchdog";
 import { STANDARD_CATEGORY_IDS, type LocalState } from "@/lib/api/local/state";
 import { applyBalance, ratesOf } from "@/lib/api/local/money";
@@ -49,6 +50,7 @@ import {
   upsertTransaction,
   watchRows
 } from "@/lib/api/local/ledger";
+import { deleteRows, categorizeRows } from "@/lib/api/local/bulk";
 import { budgetWarningFor, upsertBudget } from "@/lib/api/local/budgets";
 import { depositToGoal, goalAccount, upsertGoal, withdrawFromGoal } from "@/lib/api/local/goals";
 import { autoPayDebts, payDebt, reopenPaidMonth, upsertLiability } from "@/lib/api/local/debts";
@@ -76,7 +78,7 @@ import { savePlan } from "@/lib/api/local/plan";
 import { recordNetWorthSnapshot } from "@/lib/api/local/overview";
 import { updateFxRates, updateSettings } from "@/lib/api/local/settings";
 import { FAMILY_ACTIONS, unknownFamilyAction } from "@/lib/api/local/family";
-import { apiCount, apiText } from "@/lib/i18n/api-text";
+import { apiCount, apiText, moneyRangeText } from "@/lib/i18n/api-text";
 
 /** Что получает обработчик записи. */
 export type WriteRequest = {
@@ -162,17 +164,24 @@ function fromTable<
 }
 
 function saveTransaction({ state, body, method }: WriteRequest) {
+  const before = method === "PUT" ? state.transactions : [];
   const tx = upsertTransaction(state, body, method);
+  const previous = before.find((row) => row.id === tx.id);
+  if (previous?.liabilityId) reopenPaidMonth(state, previous);
   const budgetWarning = budgetWarningFor(state, tx);
   // Сторож: трата втрое больше обычной для категории — «это верно?».
-  const usual =
-    tx.type === "EXPENSE" && method === "POST"
-      ? unusualFor(
-          { amount: tx.amount, categoryId: tx.category.id, date: tx.date },
-          watchRows(state).filter((row) => row.id !== tx.id)
-        )
-      : null;
-  return { ...tx, budgetWarning, ...(usual !== null ? { unusual: { usual } } : {}) };
+  const currency = state.currency;
+  if (tx.type === "EXPENSE" && method === "POST") {
+    const context = baseAmountContext(state.accounts, ratesOf(state), currency);
+    const amount = baseAmountOf(tx, context);
+    const transactions = state.transactions.filter(
+      (row) => row.id !== tx.id && row.category.id === tx.category.id && row.type === "EXPENSE"
+    );
+    const history = watchRows({ ...state, transactions: toBaseRows(transactions, context) });
+    const usual = unusualFor({ amount, categoryId: tx.category.id, date: tx.date }, history);
+    if (usual !== null) return { ...tx, budgetWarning, unusual: { usual, amount, currency } };
+  }
+  return { ...tx, budgetWarning, unusual: undefined };
 }
 
 function inputOf(body: unknown): Record<string, unknown> {
@@ -213,6 +222,8 @@ function importSheets({ state, body }: WriteRequest) {
 
 /** Записи, которые меняют только документ; сохраняет его клиент. */
 export const STATE_WRITES = {
+  "/transactions/categories": ({ state, body }: WriteRequest) => categorizeRows(state, body),
+  "/transactions/delete": ({ state, body }: WriteRequest) => deleteRows(state, body),
   "/accounts": byAction(
     { reconcile: ({ state, body }: WriteRequest) => reconcileAccount(state, body) },
     ({ state, body, method }: WriteRequest) => upsertAccount(state, body, method)
@@ -380,13 +391,15 @@ export const STATE_DELETES = {
       const writeOff = searchParams.get("writeOff") === "1";
       const accountId = searchParams.get("accountId") || goal.linkedAccountId;
       let returnedTo = WRITTEN_OFF;
+      let refund: { accountDelta: number; accountCurrency: string } | undefined;
       if (!writeOff) {
         const account = goalAccount(state, accountId);
-        applyBalance(
-          state,
-          account.id,
-          roundMoney(convert(goal.currentAmount, state.currency, account.currency, ratesOf(state)))
+        const accountDelta = roundMoney(
+          convert(goal.currentAmount, state.currency, account.currency, ratesOf(state))
         );
+        if (accountDelta <= 0) throw new Error(moneyRangeText());
+        refund = { accountDelta, accountCurrency: account.currency };
+        applyBalance(state, account.id, accountDelta);
         returnedTo = account.id;
       }
       state.goalMovements = [
@@ -394,6 +407,7 @@ export const STATE_DELETES = {
           id: id("goalmove"),
           goalId: goal.id,
           accountId: returnedTo,
+          ...refund,
           amount: -goal.currentAmount,
           date: storedTransactionDate(new Date())
         },

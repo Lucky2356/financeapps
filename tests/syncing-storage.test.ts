@@ -502,7 +502,21 @@ describe("синхронизирующее хранилище", () => {
       expect(await device.getItem(SLOT)).toEqual(box("а+б+в+д"));
     });
 
-    it("приём с сервера не затирается поздней записью, которая ещё сливается", async () => {
+    it("две записи подряд до перечитывания сохраняют чужую строку", async () => {
+      await storage.start(server, glue);
+      await storage.setItem(SLOT, box("а"));
+      await storage.flush();
+      server.seed(SLOT, box("а+б"));
+      await storage.flush();
+
+      await storage.setItem(SLOT, box("а+в"));
+      await storage.setItem(SLOT, box("а+в+г"));
+      await storage.flush();
+      expect(await device.getItem(SLOT)).toEqual(box("а+б+в+г"));
+      expect(server.peek(SLOT)?.body).toEqual(box("а+б+в+г"));
+    });
+
+  it("приём с сервера не затирается поздней записью, которая ещё сливается", async () => {
       // Поздняя запись приложения (поверх уже применённого слияния) сама идёт
       // через долгое слияние. Прежде счётчик записей рос только ПОСЛЕ него, и
       // приём, пришедший в этот промежуток, не видел ничего: клал на диск
@@ -808,4 +822,15 @@ describe("синхронизирующее хранилище", () => {
       expect(push).not.toHaveBeenCalled();
     });
   });
+});
+
+it("удаляет из очереди снятую до первой отправки запись", async () => {
+  const disk = new MemoryStorageAdapter();
+  const storage = new SyncingStorageAdapter(disk);
+  await storage.start(new FakeSyncServer(), glue);
+  await storage.flush();
+  storage.stop();
+  await storage.setItem(SLOT, box("draft"));
+  await storage.removeItem(SLOT);
+  expect((await disk.getItem<{ dirty: string[] }>(SYNC_STATE_KEY))?.dirty).toEqual([]);
 });

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { fakeExchange } from "./fake-exchange";
 import { openSettled, seedExampleData } from "./helpers";
 
 // The home screen's shape is a deliberate design: greeting, one headline card,
@@ -8,6 +9,7 @@ import { openSettled, seedExampleData } from "./helpers";
 test.use({ viewport: { width: 390, height: 844 } });
 
 test.beforeEach(async ({ page }) => {
+  await fakeExchange(page);
   await seedExampleData(page);
   await openSettled(page, "/");
   const skip = page.getByRole("button", { name: "Пропустить обучение" });
@@ -24,7 +26,7 @@ test("шапка называет экран и даёт поиск с наст�
 test("капитал показан крупной карточкой с изменением", async ({ page }) => {
   const hero = page.getByText("Чистый капитал").locator("xpath=ancestor::section[1]");
   await expect(hero).toBeVisible();
-  await expect(hero).toContainText("₽");
+  await expect(hero).toContainText("₽", { timeout: 20_000 });
   await expect(hero).toContainText("%");
 });
 

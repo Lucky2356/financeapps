@@ -26,6 +26,7 @@
 // удалили, слияние оставляет строку и заносит случай в спорные. Лишняя строка
 // видна, и её удалят второй раз за секунду; пропавшая правка не видна никак.
 
+import { reconcileBalances } from "@/lib/sync/reconcile-balances";
 import {
   DELETIONS_FIELD,
   indexRows,
@@ -392,6 +393,7 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
     );
   }
 
+  if (base) reconcileBalances(base, mine, theirs, state);
   Object.assign(state, mergeNested(base, mine, theirs));
 
   for (const field of UNIONS) {

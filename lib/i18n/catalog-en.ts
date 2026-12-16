@@ -771,6 +771,7 @@ export const en: Messages = {
   "tx.delete.splitAll":
     "This is part of a purchase on {date} split by category. All its parts will be deleted.",
   "tx.delete.desc": "{category} — {amount} on {date}. This cannot be undone.",
+  "tx.bulk.changed": "Linked rows changed. Refresh and confirm again.",
   "tx.bulk.deleted": "Transactions deleted: {count}",
   "tx.bulk.categorized": "Updated: {applied}, skipped: {skipped}",
   "tx.bulk.rulesApplied": "Rules applied to transactions: {count}",
@@ -1082,6 +1083,8 @@ export const en: Messages = {
   "ai.recognise": "Recognize",
   "ai.receipt": "Receipt photo",
   "ai.selectCategory": "Select a category",
+  "ai.currencyCheck":
+    "The draft uses {from}. Enter the amount in {to} or choose another account. I confirm {amount} {to} without automatic conversion.",
   "ai.selectAccount": "Select an account",
   "ai.footer":
     "The description (or receipt photo) is sent to your selected AI provider's external service for recognition. Check the fields before saving.",
@@ -2858,6 +2861,9 @@ export const en: Messages = {
   "sync2.replace.merge": "Merge with the other device's data",
   "sync2.replace.withBackup": "Save a copy and replace",
   "sync2.replace.without": "Replace without a copy",
+  "sync2.merge.convert": "Convert and merge",
+  "sync2.merge.offer":
+    "Convert goals, budgets, plans and other base amounts at the CBR rates below? Account currencies stay the same.",
   "sync2.merge.failed":
     "Connected, but your records have not been added to the shared data yet. They exist only in this window's memory — do not close the app: retry or save them to a file.",
   "sync2.merge.save": "Save my records to a file",

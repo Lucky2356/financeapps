@@ -47,7 +47,8 @@ export function sellGain(event: RealizedEvent): number {
  */
 export function buildRealizedTaxReport(
   events: RealizedEvent[],
-  toBase: (amount: number, currency: string | undefined) => number = (amount) => amount
+  toBase: (amount: number, currency: string | undefined) => number = (amount) => amount,
+  rubPerUnit = 1
 ): RealizedTaxReport {
   const byYear = new Map<number, { gain: number; dividends: number }>();
 
@@ -68,7 +69,7 @@ export function buildRealizedTaxReport(
         realizedGain: roundMoney(gain),
         dividends: roundMoney(dividends),
         taxableBase: roundMoney(taxableBase),
-        estimatedTax: roundMoney(progressiveInvestmentTax(taxableBase))
+        estimatedTax: roundMoney(progressiveInvestmentTax(taxableBase, rubPerUnit))
       };
     })
     .sort((a, b) => b.year - a.year);

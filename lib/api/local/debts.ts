@@ -49,7 +49,8 @@ function debtRate(raw: string | undefined): number {
 
 export function upsertLiability(state: LocalState, body: unknown, method: "POST" | "PUT") {
   const input = toFormObject(body);
-  const kindInput = input.kind ?? "";
+  const existing = method === "PUT" ? state.liabilities.find((row) => row.id === input.id) : undefined;
+  const kindInput = input.kind ?? existing?.kind ?? "";
   const kind = (
     ["CREDIT_CARD", "LOAN", "MORTGAGE", "INSTALLMENT", "OTHER"].includes(kindInput)
       ? kindInput
@@ -69,7 +70,7 @@ export function upsertLiability(state: LocalState, body: unknown, method: "POST"
     ...(Number.isInteger(dueDayRaw) && dueDayRaw >= 1 && dueDayRaw <= 31
       ? { dueDay: dueDayRaw }
       : {}),
-    currency: isSupportedCurrency(input.currency ?? "") ? input.currency : state.currency,
+    currency: isSupportedCurrency(input.currency ?? "") ? input.currency : existing?.currency ?? state.currency,
     // Auto-payment settings (v5). Keep lastPaidMonth from the existing record
     // so editing a liability never re-opens an already posted month.
     // FormData sends the checkbox value as the string "true" when ticked.
@@ -126,9 +127,8 @@ export function payDebt(state: LocalState, body: unknown) {
       .replace(",", ".")
   );
   if (!isUsableMoney(amount)) throw new Error(moneyRangeText());
-  const account =
-    state.accounts.find((item) => item.id === input.accountId && !item.isArchived) ??
-    state.accounts.find((item) => item.id === liability.paymentAccountId && !item.isArchived);
+  const requested = input.accountId || liability.paymentAccountId;
+  const account = state.accounts.find((item) => item.id === requested && !item.isArchived);
   if (!account) throw new Error(apiText("api.debt.pickAccount"));
   const category =
     state.categories.find(
@@ -238,6 +238,8 @@ export function autoPayDebts(state: LocalState) {
       convert(amount, liability.currency, currency ?? liability.currency, ratesOf(state))
     );
 
+    // Сумма меньше минимальной единицы счёта не должна отменять остальные платежи.
+    if (!isUsableMoney(spent)) continue;
     const tx = upsertTransaction(
       state,
       {

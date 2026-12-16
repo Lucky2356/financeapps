@@ -45,6 +45,7 @@ export function OverviewTab({
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
+        rubPerUnit={data.rubPerUnit}
         dayChangeByTicker={dayChangeByTicker}
         totals={data.totals}
         history={data.history}
@@ -75,6 +76,7 @@ export function OverviewTab({
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
+        rubPerUnit={data.rubPerUnit}
         dayChangeByTicker={dayChangeByTicker}
         totals={data.totals}
         history={data.history}
@@ -82,7 +84,7 @@ export function OverviewTab({
       <PortfolioValueChart
         portfolio={data.portfolio}
         history={data.history}
-        currency={data.currency}
+        currency="RUB"
       />
       <AllocationBar data={data.structure} />
 
@@ -108,7 +110,7 @@ export function OverviewTab({
           <div className="hidden md:block">
             <HoldingsTable
               portfolio={data.portfolio}
-              currency={data.currency}
+              currency="RUB"
               dayChangeByTicker={dayChangeByTicker}
               expandedTicker={expandedTicker}
               onToggle={onToggle}
@@ -121,7 +123,7 @@ export function OverviewTab({
               <HoldingCard
                 key={position.ticker}
                 position={position}
-                currency={data.currency}
+                currency="RUB"
                 dayChange={dayChangeByTicker.get(position.ticker)}
                 expanded={expandedTicker === position.ticker}
                 onToggle={() => onToggle(position.ticker)}

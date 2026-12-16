@@ -111,11 +111,10 @@ export function computeNetWorthValue(state: LocalState, prices: MarketPrices): n
 // load via the automation runner so the capital trend reflects real values.
 export function recordNetWorthSnapshot(state: LocalState, prices: MarketPrices) {
   const value = computeNetWorthValue(state, prices);
-  state.netWorthSnapshots = recordSnapshot(
-    state.netWorthSnapshots ?? [],
-    isoDay(new Date()),
-    value
-  );
+  const date = isoDay(new Date());
+  const last = state.netWorthSnapshots?.at(-1);
+  if (last?.date !== date || last.value !== value)
+    state.netWorthSnapshots = recordSnapshot(state.netWorthSnapshots ?? [], date, value);
   return { recorded: true, value };
 }
 

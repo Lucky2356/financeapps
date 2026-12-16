@@ -75,7 +75,20 @@ describe("переводы и архив", () => {
     });
     const [expense, income] = transfer.transactions;
 
-    // Поступление «стало» тратой: B −1000 вместо +1000, а пара осталась
+    const usd = await client.post("/accounts", { name: "USD", currency: "USD", balance: "0" });
+  await expect(
+    client.put("/transactions", {
+      id: income.id,
+      amount: "1000",
+      type: "INCOME",
+      accountId: usd.id,
+      categoryId: income.category.id,
+      date: "2026-10-10"
+    })
+  ).rejects.toThrow(/валюте/i);
+  expect(await balanceOf(client, usd.id)).toBe(0);
+
+  // Поступление «стало» тратой: B −1000 вместо +1000, а пара осталась
     // переводом — итоги его не видят, капитал сдвинулся из ниоткуда.
     await expect(
       client.put("/transactions", {

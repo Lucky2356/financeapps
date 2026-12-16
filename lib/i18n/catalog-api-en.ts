@@ -28,6 +28,10 @@ export const en: Messages = {
   "api.transfer.alreadyLinked": "This transaction is already part of a transfer.",
   "api.import.undoTransfer":
     "Can't undo the import: {count} {n:transaction|transactions} from it {n:is|are} already linked into a transfer with a transaction entered by hand. Delete {n:that transfer|those transfers} in Transactions, or keep the import as it is.",
+  "api.fx.empty": "No usable exchange rates received. Previous rates kept.",
+  "api.import.currency":
+    "Row {row} uses {currency}, but the account uses {target}. Import cancelled.",
+  "api.transfer.currencyLocked": "Choose an account in the original currency or recreate the transfer.",
   "api.transfer.sameAccount": "A transfer is between two different accounts.",
   "api.transfer.amountMismatch": "The charge and deposit amounts don't match.",
   "api.transfer.pickAccounts": "Choose existing active accounts for the transfer.",
@@ -69,6 +73,10 @@ export const en: Messages = {
   "api.debt.rateRange": "The interest rate must be from 0 to 1000%.",
   // Инвестиции
   "api.inv.lotPositive": "Enter a quantity and price greater than zero.",
+  "api.inv.saleCosts":
+    "Check the purchase price and fee. Net proceeds to an account must be positive.",
+  "api.inv.salePrice": "Enter a valid sale price greater than zero.",
+  "api.ledger.currencyChanged": "Account currency changed. Check the amount again.",
   "api.inv.quantityPositive": "Enter a quantity greater than zero.",
   "api.inv.pricePositive": "Enter an average price greater than zero.",
   "api.inv.sellTooMuch": "The portfolio holds {quantity} {ticker}; you can't sell more.",
@@ -119,6 +127,8 @@ export const en: Messages = {
     "Couldn't read the saved data. It hasn't been touched and a copy was set aside — restore from a backup in Settings.",
   "api.data.noCollection": "There's no such section in the data: {name}",
   "api.merge.unreadableProfile": "Couldn't read the entries of the profile “{name}” to merge.",
+  "api.merge.currencyConflict":
+    "Currencies conflict for the same record. Save a separate copy before continuing.",
   "api.merge.unreadable": "Couldn't read the entries to merge.",
   // Фото чеков
   "api.photo.unreadable": "Couldn't read the photo.",
@@ -298,7 +308,7 @@ export const en: Messages = {
   "api.server.request_answered":
     "This code has already been answered. Show a new one on the new device.",
   "api.copy.partlyUnreadable":
-    "Part of the copy could not be read, so those profiles were not restored. The copy is still there — please report this without deleting anything.",
+    "Could not read all profiles. Restoration was cancelled. The copy is still available.",
   "api.save.rejected":
     "Not saved: a value is not allowed (too long, empty or out of range) — field {where}. Correct it and save again.",
   "api.ai.noKey": "No API key is set for the selected AI provider.",

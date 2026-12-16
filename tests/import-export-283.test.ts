@@ -67,6 +67,23 @@ const importMapping = {
   accountColumn: "account"
 };
 
+it("отмена большого импорта оставляет прежние операции и баланс", () => {
+  const state = createInitialState();
+  account(state, "Wallet");
+  const rows = Array.from({ length: 2500 }, (_, i) => ({
+    date: "2026-10-05",
+    description: String(i),
+    amount: "-0.01",
+    account: "Wallet"
+  }));
+  importCsvRows(state, { ...importMapping, rows: JSON.stringify(rows.slice(0, 1)) });
+  const first = state.transactions[0];
+  importCsvRows(state, { ...importMapping, rows: JSON.stringify(rows) });
+  expect(undoLastImport(state).removed).toBe(2499);
+  expect(state.transactions).toEqual([first]);
+  expect(state.accounts[0].balance).toBe(-0.01);
+});
+
 describe("1. фильтр повторов различает знак и счёт", () => {
   it("поступление +5000 на карту B не повтор траты 5000 с карты A", () => {
     const existing = [txRow({})];
@@ -188,6 +205,16 @@ describe("6. суммы с тремя и больше знаками после 
 });
 
 describe("7. валюта из своей же выгрузки", () => {
+  it("не записывает доллары как рубли на одноимённый счёт", () => {
+    const state = createInitialState();
+    account(state, "Wallet");
+    const rows = [{ date: "2026-10-05", amount: "-10", currency: "USD", account: "Wallet" }];
+    expect(() => importCsvRows(state, { ...importMapping, rows: JSON.stringify(rows) })).toThrow(
+      /USD.*RUB/
+    );
+    expect(state.transactions).toHaveLength(0);
+  });
+
   it("новый счёт заводится в валюте из столбца currency", () => {
     const state = createInitialState();
     const fields = ["date", "amount", "currency", "type", "category", "account", "description"];

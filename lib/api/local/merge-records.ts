@@ -149,8 +149,12 @@ export function mergeRecords(state: LocalState, incoming: LocalState): number {
   for (const account of incoming.accounts) {
     if (accountIds.has(account.id)) continue;
     let name = account.name;
-    for (let n = 2; names.has(name.trim().toLowerCase()); n += 1) name = `${account.name} (${n})`;
+    for (let n = 2; names.has(name.trim().toLowerCase()); n += 1) {
+      const suffix = ` (${n})`;
+      name = account.name.slice(0, 100 - suffix.length).trimEnd() + suffix;
+    }
     names.add(name.trim().toLowerCase());
+    accountIds.add(account.id);
     accounts.push({ ...account, name });
     tally.added += 1;
   }
@@ -158,8 +162,9 @@ export function mergeRecords(state: LocalState, incoming: LocalState): number {
   // Подпись счёта в операции и шаблоне — под новое имя. Раньше сюда писалось
   // поле `name`, которого у подписи нет (у неё `label`): разбор схемой его
   // срезал, и операции «Карты (2)» оставались подписаны просто «Карта».
+  const accountById = new Map(accounts.map((account) => [account.id, account]));
   const renamed = <T extends { account: { id: string; label: string } }>(row: T): T => {
-    const account = accounts.find((item) => item.id === row.account.id);
+    const account = accountById.get(row.account.id);
     return account && account.name !== row.account.label
       ? { ...row, account: { ...row.account, label: account.name } }
       : row;
@@ -389,7 +394,9 @@ function postOntoHere(
       applyBalance(
         state,
         account.id,
-        -roundMoney(convert(move.amount, incoming.currency, account.currency, rates))
+        move.accountCurrency === account.currency && move.accountDelta !== undefined
+          ? move.accountDelta
+          : -roundMoney(convert(move.amount, incoming.currency, account.currency, rates))
       );
     }
   }

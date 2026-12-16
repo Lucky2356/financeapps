@@ -13,7 +13,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function ledgerWithDollarObligations() {
+async function ledgerWithDollarObligations(autoPay = "true") {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 9, 12, 12));
   const client = new LocalApiClient(new MemoryStorageAdapter());
@@ -46,7 +46,7 @@ async function ledgerWithDollarObligations() {
     minPayment: "500",
     dueDay: "16",
     currency: "USD",
-    autoPay: "true",
+    autoPay,
     paymentAccountId: roubles.id,
     paymentCategoryId: "cat-food"
   });
@@ -54,6 +54,16 @@ async function ledgerWithDollarObligations() {
 }
 
 describe("долги и шаблоны в другой валюте — в планах в основной", () => {
+  it("ручной платёж входит в прогноз, но не списывается даже в день срока", async () => {
+    const client = await ledgerWithDollarObligations("false");
+    vi.setSystemTime(new Date(2026, 9, 16, 12));
+    const before = await client.get("/accounts");
+    const { events } = await client.get("/forecast");
+    expect(events.find((event) => event.id.startsWith("debt-"))?.amount).toBe(500 * USD_RATE);
+    expect((await client.post("/debts/auto-pay", {})).posted).toBe(0);
+    expect(await client.get("/accounts")).toEqual(before);
+  });
+
   it("прогноз ставит платёж по долларовому кредиту в рублях", async () => {
     const client = await ledgerWithDollarObligations();
     const forecast = await client.get("/forecast");
@@ -76,6 +86,20 @@ describe("долги и шаблоны в другой валюте — в пл�
     expect(page.debtPayments[0].amount).toBe(500 * USD_RATE);
     expect(page.summary.nextSevenDaysAmount).toBe((100 + 500) * USD_RATE);
     expect(page.summary.monthlyPlannedExpense).toBe((100 + 500) * USD_RATE);
+  });
+
+  it("проценты показаны в рублях, сам вклад остаётся в долларах", async () => {
+    const client = await ledgerWithDollarObligations();
+    const deposit = await client.post("/accounts", {
+      type: "SAVINGS",
+      currency: "USD",
+      name: "Вклад",
+      balance: "1000",
+      interestRate: "12"
+    });
+    const data = await client.get("/recurring");
+    expect(data.interestAccruals[0].amount).toBe(10 * USD_RATE);
+    expect(data.accounts.find((row) => row.id === deposit.id)?.balance).toBe(1000);
   });
 
   it("страница долгов по-прежнему показывает долг в его валюте", async () => {

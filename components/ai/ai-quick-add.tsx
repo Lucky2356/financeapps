@@ -35,6 +35,7 @@ export function AiQuickAdd() {
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<AiTransactionDraft | null>(null);
+  const [checked, setChecked] = useState<AiTransactionDraft | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -55,7 +56,6 @@ export function AiQuickAdd() {
   if (!settings?.aiEnabled) return null;
 
   async function loadRefs(): Promise<ImportPageData | null> {
-    if (refs) return refs;
     try {
       const data = await apiClient.get("/import");
       setRefs(data);
@@ -72,7 +72,7 @@ export function AiQuickAdd() {
       categories: data.categories.map((c) => ({ id: c.id, label: c.label, kind: c.kind })),
       accounts: data.accounts
         .filter((a) => !(a as { isArchived?: boolean }).isArchived)
-        .map((a) => ({ id: a.id, name: a.name }))
+        .map((a) => ({ id: a.id, name: a.name, currency: a.currency }))
     };
   }
 
@@ -150,7 +150,8 @@ export function AiQuickAdd() {
 
   async function save() {
     if (!draft) return;
-    if (!draft.accountId) return toast.error(t("ai.selectAccount"));
+    if (mismatch && checked !== draft) return;
+    if (!draft.accountId || !accountCurrency) return toast.error(t("ai.selectAccount"));
     if (!draft.categoryId) return toast.error(t("ai.selectCategory"));
     try {
       setSaving(true);
@@ -158,6 +159,7 @@ export function AiQuickAdd() {
         amount: String(draft.amount),
         type: draft.type,
         accountId: draft.accountId,
+        expectedCurrency: accountCurrency,
         categoryId: draft.categoryId,
         date: draft.date,
         description: draft.description ?? "",
@@ -178,6 +180,10 @@ export function AiQuickAdd() {
   const activeAccounts = (refs?.accounts ?? []).filter(
     (a) => !(a as { isArchived?: boolean }).isArchived
   );
+
+  const accountCurrency = activeAccounts.find((a) => a.id === draft?.accountId)?.currency;
+  const sourceCurrency = draft?.currency ?? settings.currency;
+  const mismatch = accountCurrency && sourceCurrency !== accountCurrency;
 
   return (
     // Folded by default: the point of this screen is the list of operations,
@@ -254,7 +260,7 @@ export function AiQuickAdd() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">{t("common.amount")}</Label>
+              <Label className="text-xs">{t("common.amount")} · {accountCurrency ?? sourceCurrency}</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -294,7 +300,7 @@ export function AiQuickAdd() {
                 <SelectContent>
                   {activeAccounts.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
-                      {a.name}
+                      {a.name} · {a.currency}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -318,11 +324,25 @@ export function AiQuickAdd() {
                 className="h-9"
               />
             </div>
+            {mismatch && (
+              <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={checked === draft}
+                  onChange={(event) => setChecked(event.target.checked ? draft : null)}
+                />
+                {t("ai.currencyCheck", {
+                  from: sourceCurrency,
+                  to: accountCurrency,
+                  amount: draft.amount
+                })}
+              </label>
+            )}
             <div className="flex justify-end gap-2 sm:col-span-2">
               <Button type="button" variant="outline" onClick={() => setDraft(null)}>
                 {t("tx.dialog.cancel")}
               </Button>
-              <Button type="button" onClick={() => void save()} disabled={saving}>
+              <Button type="button" onClick={() => void save()} disabled={saving || (!!mismatch && checked !== draft)}>
                 {saving ? t("tx.dialog.saving") : t("common.save")}
               </Button>
             </div>

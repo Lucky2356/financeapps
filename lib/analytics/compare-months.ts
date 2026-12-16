@@ -1,7 +1,7 @@
 // «Сравнение месяцев»: два месяца бок о бок по каждой статье.
 //
 // Что выросло, что упало и на сколько — в рублях и процентах, крупные
-// изменения первыми. Если первый месяц ещё идёт, оба берутся до сегодняшнего
+// изменения первыми. Если один месяц ещё идёт, оба берутся до сегодняшнего
 // числа: иначе 5-го числа любой месяц «тратит меньше прошлого» просто потому,
 // что не кончился. Режется и сам идущий месяц — записанная заранее аренда на
 // 25-е иначе попадала в него, но не в прошлый, и 12-го «расходы выросли в
@@ -33,7 +33,7 @@ export type CompareLine = {
 export type MonthComparison = {
   a: string;
   b: string;
-  /** Первый месяц ещё идёт — оба взяты до этого числа. */
+  /** Один из месяцев ещё идёт — оба взяты до этого числа. */
   asOfDay: number | null;
   expense: CompareLine[];
   income: CompareLine[];
@@ -64,6 +64,7 @@ function lines(
       percent: null
     };
     line[side] += row.amount;
+    if (a === b) line.b = line.a;
     map.set(row.categoryId, line);
   }
   return [...map.values()]
@@ -87,7 +88,9 @@ export function compareMonths(input: {
   b: string;
   today: string;
 }): MonthComparison {
-  const asOfDay = input.a === input.today.slice(0, 7) ? Number(input.today.slice(8, 10)) : null;
+  const asOfDay = [input.a, input.b].includes(input.today.slice(0, 7))
+    ? Number(input.today.slice(8, 10))
+    : null;
   // Одно окно на обе стороны: до сегодняшнего числа — и в идущем месяце, и в прошлом.
   const inWindow = (row: CompareRow) =>
     asOfDay === null || Number(row.date.slice(8, 10)) <= asOfDay;
