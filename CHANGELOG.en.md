@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.8.7] — 2026-12-16
+
+Bulk actions now save the book once. Account history keeps the original amounts of new foreign-currency goal deposits.
+
+### Fixed
+- **Ledger.** Category changes, rules and AI suggestions preserve other edits. The delete dialog counts both sides of transfers and all parts of a split purchase. Restoring one part brings the purchase back together.
+- **Large books.** Startup checks skip redundant writes. Matching transfers in an imported statement updates the ledger in one pass.
+- **Currencies.** A new goal deposit keeps the amount in the account currency across rate updates, merging and sync. Debt payments no longer fall back to another account when the selected account is unavailable.
+- **Investments.** Net worth, portfolio totals and sale costs use the display currency. Market prices are shown in roubles. A fee cannot silently consume an entire payout to an account.
+
 ## [2.8.6] — 2026-12-16
 
 The forecast includes manual debt payments. Merging profiles with different base currencies now asks for confirmation.

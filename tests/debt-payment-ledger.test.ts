@@ -99,6 +99,21 @@ describe("платёж по долгу и долг", () => {
     expect((await ledger())[0].liabilityId).toBe(id);
   });
 
+  it("недоступный выбранный счёт не подменяется счётом автоплатежа", async () => {
+    const { client, account, debt, cash } = await setup();
+    const current = await debt();
+    await client.put("/debts", {
+      ...current,
+      balance: "30000",
+      paymentAccountId: account.id
+    });
+    await expect(
+      client.post("/debts/pay", { id: current.id, amount: "300", accountId: "gone" })
+    ).rejects.toThrow();
+    expect((await debt()).balance).toBe(30000);
+    expect(await cash()).toBe(50000);
+  });
+
   it("обычная трата долг не трогает", async () => {
     const { client, account, debt, ledger } = await setup();
     const { id } = await debt();

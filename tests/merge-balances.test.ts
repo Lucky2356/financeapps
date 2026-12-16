@@ -11,6 +11,20 @@ const spend = (...ids: string[]) => ({
 });
 
 describe("сверка остатков с движениями при слиянии", () => {
+  it("валютные взносы на двух устройствах сохраняют обе стороны движения", () => {
+    const book = (id?: string) => ({
+      currency: "RUB",
+      accounts: [{ ...card, currency: "USD", balance: id ? 90 : 100 }],
+      goals: [{ id: "g", currentAmount: id ? 900 : 0 }],
+      goalMovements: id
+        ? [{ id, goalId: "g", accountId: "card", amount: 900, accountDelta: -10, accountCurrency: "USD" }]
+        : []
+    });
+    const merged = mergeBooks(book(), book("a"), book("b")).state;
+    expect(merged.accounts).toEqual([{ ...card, currency: "USD", balance: 80 }]);
+    expect(merged.goals).toEqual([{ id: "g", currentAmount: 1800 }]);
+  });
+
   it("две разные траты по 500 и повторный обмен", () => {
     const pc = spend("a");
     const phone = spend("b");

@@ -41,6 +41,32 @@ describe("recording a sale", () => {
     expect((await api.get("/accounts")).totalBalance).toBe(0);
   });
 
+  it("does not remove shares when the fee consumes the full payout", async () => {
+    const { api, accountId } = await withPosition();
+    const sale = { type: "SELL", ticker: "SBER", accountId, quantity: 1, sellPrice: 300, fee: 300 };
+    await expect(api.post("/investments/events", sale)).rejects.toThrow();
+    expect((await api.get("/backup")).investments.portfolio[0].quantity).toBe(100);
+    expect((await api.get("/investments/events")).events).toEqual([]);
+  });
+
+  it("converts FIFO cost and portfolio totals when the base is USD", async () => {
+    const { api, accountId } = await withPosition();
+    await api.post("/fx", { rates: { USD: 100 } });
+    await api.put("/settings", { currency: "USD" });
+    const sale = await api.post("/investments/events", {
+      type: "SELL",
+      ticker: "SBER",
+      accountId,
+      quantity: 10,
+      sellPrice: 3
+    });
+    expect(sale.buyPrice).toBe(2);
+    expect((await api.get("/accounts")).accounts[0].balance).toBe(3000);
+    const page = await api.get("/investments");
+    expect(page.totals?.realized).toBe(10);
+    expect(page.totals?.invested).toBeCloseTo(230, 2);
+  });
+
   it("takes the shares out of the portfolio, oldest purchases first", async () => {
     const { api } = await withPosition();
 
