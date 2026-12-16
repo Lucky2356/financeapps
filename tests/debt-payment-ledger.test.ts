@@ -51,6 +51,36 @@ describe("платёж по долгу и долг", () => {
     expect((await debt()).balance).toBe(25000);
   });
 
+  it("после возврата платежа и смены курса долг и оплаченный месяц сохранены", async () => {
+    const { client, account, debt, ledger, cash } = await setup({
+      currency: "USD",
+      autoPay: "true"
+    });
+    const { id } = await debt();
+    await client.post("/debts/pay", { id, amount: "100", accountId: account.id });
+    const [row] = await ledger();
+    const remaining = (await debt()).balance;
+    const paid = await cash();
+    await client.post("/fx", { rates: { USD: 120 } });
+    await client.put("/transactions", {
+      id: row.id,
+      type: "EXPENSE",
+      amount: String(row.amount),
+      accountId: account.id,
+      categoryId: row.category.id,
+      date: row.date,
+      description: "Платёж"
+    });
+    expect((await debt()).balance).toBe(remaining);
+    await client.delete(`/transactions?id=${row.id}`);
+    expect((await debt()).balance).toBe(30000);
+    const trash = await client.get("/trash");
+    await client.post("/trash", { action: "restore", ids: trash.entries.map((e) => e.id) });
+    expect((await client.post("/debts/auto-pay", {})).posted).toBe(0);
+    expect((await debt()).balance).toBe(remaining);
+    expect(await cash()).toBe(paid);
+  });
+
   it("поправили сумму платежа — долг на разницу", async () => {
     const { client, account, debt, ledger, cash } = await setup();
     const { id } = await debt();

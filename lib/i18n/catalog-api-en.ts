@@ -28,6 +28,10 @@ export const en: Messages = {
   "api.transfer.alreadyLinked": "This transaction is already part of a transfer.",
   "api.import.undoTransfer":
     "Can't undo the import: {count} {n:transaction|transactions} from it {n:is|are} already linked into a transfer with a transaction entered by hand. Delete {n:that transfer|those transfers} in Transactions, or keep the import as it is.",
+  "api.fx.empty": "No usable exchange rates received. Previous rates kept.",
+  "api.import.currency":
+    "Row {row} uses {currency}, but the account uses {target}. Import cancelled.",
+  "api.transfer.currencyLocked": "Choose an account in the original currency or recreate the transfer.",
   "api.transfer.sameAccount": "A transfer is between two different accounts.",
   "api.transfer.amountMismatch": "The charge and deposit amounts don't match.",
   "api.transfer.pickAccounts": "Choose existing active accounts for the transfer.",

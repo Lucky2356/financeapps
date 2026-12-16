@@ -10,6 +10,27 @@ import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
 // the same unit. 100 $ at the default rate is 9 000 ₽.
 const USD_RATE = 90;
 
+it("пустой ответ не обновляет дату курсов", async () => {
+  const client = new LocalApiClient(new MemoryStorageAdapter());
+  const before = await client.get("/settings");
+  await expect(client.post("/fx", { rates: { RUB: 1, USD: 0, EUR: -1 } })).rejects.toThrow();
+  expect((await client.get("/settings")).currencyRatesUpdatedAt).toBe(before.currencyRatesUpdatedAt);
+});
+
+it("необычная трата сравнивается с историей в основной валюте", async () => {
+  const { client, food, dollars } = await ledgerInTwoCurrencies();
+  const expense = { type: "EXPENSE", accountId: dollars.id, categoryId: food?.id };
+  for (let day = 10; day < 15; day++) {
+    await client.post("/transactions", { ...expense, amount: "10", date: `2025-01-${day}` });
+  }
+  const row = await client.post("/transactions", {
+    ...expense,
+    amount: "40",
+    date: "2025-01-20"
+  });
+  expect(row.unusual).toEqual({ amount: 3600, usual: 900, currency: "RUB" });
+});
+
 async function ledgerInTwoCurrencies() {
   const client = new LocalApiClient(new MemoryStorageAdapter());
   const roubles = await client.post("/accounts", {

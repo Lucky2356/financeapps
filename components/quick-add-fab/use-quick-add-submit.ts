@@ -90,8 +90,8 @@ export function useQuickAddSubmit({
       if (result?.unusual) {
         toast.warning(
           t("watch.unusualNow", {
-            amount: formatCurrency(toNumber(amount)),
-            usual: formatCurrency(result.unusual.usual)
+            amount: formatCurrency(result.unusual.amount, result.unusual.currency),
+            usual: formatCurrency(result.unusual.usual, result.unusual.currency)
           }),
           { duration: 10_000 }
         );

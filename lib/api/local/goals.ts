@@ -162,7 +162,7 @@ export function applyGoalMovement(
       ...(member ? { memberId: member } : {})
     },
     ...(state.goalMovements ?? [])
-  ].slice(0, 2000);
+  ];
   // Spread the goal rather than rebuilding it from five fields: the funding
   // account and the planned contribution live on it too, and listing the
   // fields by hand erased both on every top-up.

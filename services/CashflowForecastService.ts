@@ -23,12 +23,7 @@ export type CashflowForecastInput = {
   accounts: AccountRow[];
   recurringTransactions: RecurringTransactionRow[];
   goals: GoalRow[];
-  /**
-   * Debts with automatic payment. They leave the account on a known day for a
-   * known amount — planned spending in every sense — and were simply missing:
-   * a 40 000 ₽ monthly obligation left the 90-day balance ~120 000 ₽ too high,
-   * with no warning that it goes negative.
-   */
+  /** Scheduled debt payments, including those entered manually. */
   liabilities?: LiabilityRow[];
   horizonDays?: number;
   today?: Date;
@@ -173,11 +168,7 @@ export class CashflowForecastService {
     }));
   }
 
-  /**
-   * Every automatic debt payment falling inside the horizon. The app posts them
-   * itself on the due day, so a forecast that ignores them is planning with
-   * money already spoken for.
-   */
+  /** Forecasting a payment never posts it to an account. */
   private buildDebtEvents(
     liabilities: LiabilityRow[],
     today: Date,
@@ -188,7 +179,7 @@ export class CashflowForecastService {
     const events: ForecastEvent[] = [];
 
     for (const liability of liabilities) {
-      if (!liability.autoPay || !liability.dueDay || isSettledDebt(liability)) continue;
+      if (!liability.dueDay || !(liability.minPayment > 0) || isSettledDebt(liability)) continue;
 
       // What is still owed caps the payments: a debt with two payments left
       // does not keep taking money for the rest of the horizon.

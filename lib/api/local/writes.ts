@@ -32,6 +32,7 @@ import {
 import { convert } from "@/lib/currency";
 import { roundMoney } from "@/lib/utils";
 import { transferKeyOf } from "@/lib/transactions/transfers";
+import { baseAmountContext, baseAmountOf, toBaseRows } from "@/lib/transactions/base-amount";
 import { unusualFor } from "@/lib/analytics/watchdog";
 import { STANDARD_CATEGORY_IDS, type LocalState } from "@/lib/api/local/state";
 import { applyBalance, ratesOf } from "@/lib/api/local/money";
@@ -162,17 +163,24 @@ function fromTable<
 }
 
 function saveTransaction({ state, body, method }: WriteRequest) {
+  const before = method === "PUT" ? state.transactions : [];
   const tx = upsertTransaction(state, body, method);
+  const previous = before.find((row) => row.id === tx.id);
+  if (previous?.liabilityId) reopenPaidMonth(state, previous);
   const budgetWarning = budgetWarningFor(state, tx);
   // Сторож: трата втрое больше обычной для категории — «это верно?».
-  const usual =
-    tx.type === "EXPENSE" && method === "POST"
-      ? unusualFor(
-          { amount: tx.amount, categoryId: tx.category.id, date: tx.date },
-          watchRows(state).filter((row) => row.id !== tx.id)
-        )
-      : null;
-  return { ...tx, budgetWarning, ...(usual !== null ? { unusual: { usual } } : {}) };
+  const currency = state.currency;
+  if (tx.type === "EXPENSE" && method === "POST") {
+    const context = baseAmountContext(state.accounts, ratesOf(state), currency);
+    const amount = baseAmountOf(tx, context);
+    const transactions = state.transactions.filter(
+      (row) => row.id !== tx.id && row.category.id === tx.category.id && row.type === "EXPENSE"
+    );
+    const history = watchRows({ ...state, transactions: toBaseRows(transactions, context) });
+    const usual = unusualFor({ amount, categoryId: tx.category.id, date: tx.date }, history);
+    if (usual !== null) return { ...tx, budgetWarning, unusual: { usual, amount, currency } };
+  }
+  return { ...tx, budgetWarning, unusual: undefined };
 }
 
 function inputOf(body: unknown): Record<string, unknown> {

@@ -2,7 +2,7 @@
 // выписки. Чтение страниц «Счета» и «Учёт» и все записи, которые двигают баланс.
 
 import type { AccountsPageData, ImportPageData, TransactionsPageData } from "@/lib/data";
-import { id, toFormObject } from "@/lib/api/local/helpers";
+import { id, monthKeyOf, toFormObject } from "@/lib/api/local/helpers";
 import { tripTagFor } from "@/lib/api/local/extras";
 import { transactionRowSchema } from "@/lib/api/local/schemas";
 import { criteriaFromParams, matchesCriteria } from "@/lib/transactions/filter";
@@ -195,6 +195,14 @@ export function upsertTransaction(
     },
     ...(linkedRecurringId ? { recurringId: linkedRecurringId } : {}),
     ...(linkedLiabilityId ? { liabilityId: linkedLiabilityId } : {}),
+    ...(previous?.autoPaid ? { autoPaid: true } : {}),
+    ...(previous?.debtApplied !== undefined &&
+    previous.liabilityId === linkedLiabilityId &&
+    previous.account.id === account.id &&
+    previous.amount === amount &&
+    previous.type === type
+      ? { debtApplied: previous.debtApplied }
+      : {}),
     ...(tags.length ? { tags } : {}),
     // Правка одной части разделённой покупки оставляет её частью покупки:
     // форма правки группу не присылает, и без этого часть отрывалась —
@@ -267,6 +275,10 @@ function checkTransferEdit(
   const partner = halves.find((row) => row.id !== previous.id);
   if (partner && partner.account.id === input.accountId)
     throw new Error(apiText("api.transfer.sameAccount"));
+  const from = state.accounts.find((account) => account.id === previous.account.id);
+  const to = state.accounts.find((account) => account.id === input.accountId);
+  if (from && to && from.currency !== to.currency)
+    throw new Error(apiText("api.transfer.currencyLocked"));
 }
 
 /**
@@ -649,13 +661,17 @@ export function releaseTrashedPayments(
 export function deleteTransaction(state: LocalState, transactionId: string) {
   const existing = state.transactions.find((item) => item.id === transactionId);
   if (!existing) return;
+  reverseTransaction(state, existing);
+  state.transactions = state.transactions.filter((item) => item.id !== transactionId);
+}
+
+function reverseTransaction(state: LocalState, existing: TransactionRow) {
   applyBalance(
     state,
     existing.account.id,
     existing.type === "INCOME" ? -existing.amount : existing.amount
   );
   applyDebtPayment(state, existing, 1);
-  state.transactions = state.transactions.filter((item) => item.id !== transactionId);
 }
 
 /**
@@ -672,7 +688,7 @@ export function deleteTransaction(state: LocalState, transactionId: string) {
  */
 export function applyDebtPayment(
   state: LocalState,
-  row: Pick<TransactionRow, "id" | "amount" | "type" | "account" | "liabilityId" | "debtApplied">,
+  row: Pick<TransactionRow, "id" | "amount" | "type" | "account" | "liabilityId" | "debtApplied" | "date">,
   sign: 1 | -1
 ) {
   if (!row.liabilityId || row.type !== "EXPENSE") return;
@@ -680,7 +696,15 @@ export function applyDebtPayment(
   if (!liability) return;
   const setBalance = (balance: number) => {
     state.liabilities = state.liabilities.map((item) =>
-      item.id === liability.id ? { ...item, balance: Math.max(0, roundMoney(balance)) } : item
+      item.id === liability.id
+        ? {
+            ...item,
+            balance: Math.max(0, roundMoney(balance)),
+            ...(sign === -1 && row.date.slice(0, 7) === monthKeyOf(new Date())
+              ? { lastPaidMonth: row.date.slice(0, 7) }
+              : {})
+          }
+        : item
     );
   };
 
@@ -699,7 +723,10 @@ export function applyDebtPayment(
   }
 
   const applied = roundMoney(
-    Math.min(debtCurrencyAmount(state, row, liability.currency), Math.max(liability.balance, 0))
+    Math.min(
+      row.debtApplied ?? debtCurrencyAmount(state, row, liability.currency),
+      Math.max(liability.balance, 0)
+    )
   );
   setBalance(liability.balance - applied);
   recordDebtApplied(state, row.id, applied);
@@ -780,7 +807,7 @@ export function importCsvRows(state: LocalState, body: unknown) {
     return suggester;
   };
   try {
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       const rawAmount = parseImportedAmount(row[input.amountColumn]);
       const date = parseImportedDate(row[input.dateColumn]);
       if (rawAmount === null || rawAmount === 0 || !date) {
@@ -815,9 +842,15 @@ export function importCsvRows(state: LocalState, body: unknown) {
           continue;
         }
       }
+      const currency = String(row[currencyColumn] ?? "").trim().toUpperCase();
       const account = accountName
-        ? findOrCreateAccount(state, accountName, [], String(row[currencyColumn] ?? ""))
+        ? findOrCreateAccount(state, accountName, [], currency)
         : (fallbackAccount ?? findOrCreateAppAccount(state, DEFAULT_IMPORT_ACCOUNT_KEY));
+      if (currency && currency !== account.currency) {
+        throw new Error(
+          apiText("api.import.currency", { row: index + 2, currency, target: account.currency })
+        );
+      }
       // Rows without an account of their own follow the first one there is —
       // including one this import has just made.
       fallbackAccount = fallbackAccount ?? account;
@@ -962,12 +995,16 @@ export function undoLastImport(state: LocalState) {
   }).length;
   if (linked > 0)
     throw new Error(apiText("api.import.undoTransfer", { n: linked, count: apiCount(linked) }));
+  // Сохраняем порядок округления, но обходим всю книгу только один раз.
+  const byId = new Map(state.transactions.map((row) => [row.id, row]));
   let removed = 0;
-  for (const transactionId of batch.transactionIds) {
-    const before = state.transactions.length;
-    deleteTransaction(state, transactionId);
-    if (state.transactions.length < before) removed += 1;
+  for (const transactionId of inBatch) {
+    const row = byId.get(transactionId);
+    if (!row) continue;
+    reverseTransaction(state, row);
+    removed += 1;
   }
+  state.transactions = state.transactions.filter((row) => !inBatch.has(row.id));
   state.importBatches = rest;
   return { removed, importBatchId: batch.id };
 }
