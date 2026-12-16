@@ -186,12 +186,8 @@ async function closeDialogs() {
  * в IndexedDB. Погасни любое из трёх — дальше первого шага не уйти.
  */
 async function firstRun() {
-  // Первый запуск начинается с выбора, откуда взять данные, и следом — нужен ли
-  // пароль. Швы проверяются по ветке «с нуля, с паролем»: она проходит через
-  // WebCrypto и запись в IndexedDB целиком, то есть через всё, что политика
-  // WebView2 может погасить.
-  await press("Начать с нуля");
-  await press("Задать пароль");
+  // «Начать с нуля» теперь сразу открывает книгу без пароля.
+  await press("Хотите сразу защитить данные паролем?");
 
   await type(await waitFor("#vault-password"), PASSWORD);
   await type(await find("#vault-repeat"), PASSWORD);
@@ -250,6 +246,9 @@ async function strangerAddress() {
   // С 1.46.0 настройки открываются одним разделом, «Основными»; служба — в
   // «Синхронизации».
   await press("Синхронизация");
+  // В сборке со встроенной службой выбор адреса скрыт под «Дополнительно».
+  const details = await waitFor("details:has(#server-login) > summary");
+  if (!(await find("details[open] #server-login"))) await click(details);
   await press("У меня своя служба");
   await type(await waitFor("#server-base"), STRANGER);
   await type(await find("#server-login"), "прогон");

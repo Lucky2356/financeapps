@@ -6,6 +6,13 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.8.5] — 2026-12-16
+
+Two separate purchases for the same amount now both count after syncing.
+
+### Fixed
+- **Balances after offline changes.** When both devices reach the same balance, the app checks which transactions they have in common. Syncing again does not count the same purchase twice.
+
 ## [2.8.4] — 2026-10-31
 
 🔐 Backups can be locked with a password, the app now has exactly the permissions it needs, and plan vs actual no longer counts transfers.

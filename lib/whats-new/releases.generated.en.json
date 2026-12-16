@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.8.5",
+    "date": "2026-12-16",
+    "summary": "Two separate purchases for the same amount now both count after syncing.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Balances after offline changes.",
+            "text": "When both devices reach the same balance, the app checks which transactions they have in common. Syncing again does not count the same purchase twice."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.8.4",
     "date": "2026-10-31",
     "summary": "🔐 Backups can be locked with a password, the app now has exactly the permissions it needs, and plan vs actual no longer counts transfers.",
@@ -823,31 +840,6 @@
           {
             "lead": "Debts: the “Auto-pay category” list had items without names.",
             "text": "The dialog asked the category directory for a field it doesn't return."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.1",
-    "date": "2026-10-04",
-    "summary": "🐞 Switches in Settings switch again.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "The “Loli voice assistant”, “Expenses from bank notifications” and “Evening reminder to log spending” switches didn't change on screen:",
-            "text": "the tap was saved, but the switch stayed where it was — it looked as if it didn't work. Now the settings section redraws on any change, and no switch will “stick” again."
-          },
-          {
-            "lead": "Loli:",
-            "text": "if she isn't installed or is signed with someone else's key, the switch is greyed out with the reason next to it (and whose signature was found). Once the link is on, the summary for Loli and the expenses she sends refresh right away, not after the next edit in Transactions."
-          },
-          {
-            "lead": "",
-            "text": "A month without income: Loli no longer says “budget used up” — the assistant simply has nothing to calculate “safe to spend today” from."
           }
         ]
       }
