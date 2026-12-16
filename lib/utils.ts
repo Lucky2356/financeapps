@@ -58,7 +58,9 @@ export function isUsableMoney(value: number): boolean {
 export function roundMoney(value: number) {
   if (!Number.isFinite(value)) return value;
   const sign = value < 0 ? -1 : 1;
-  return (sign * Math.round(Number((Math.abs(value) * 100).toPrecision(15)))) / 100;
+  const cents = Math.round(Number((Math.abs(value) * 100).toPrecision(15)));
+  // Не показываем −0,00 при погрешности вычитания долей единицы.
+  return cents === 0 ? 0 : (sign * cents) / 100;
 }
 
 export function toNumber(value: unknown) {
