@@ -65,7 +65,11 @@ export function deletionIds(state: LocalState, selected: readonly string[]) {
 export function deleteRows(state: LocalState, body: unknown) {
   const { selected, confirmed } = body as { selected: string[]; confirmed: string[] };
   const ids = new Set(deletionIds(state, selected));
-  if (ids.size !== confirmed.length || confirmed.some((id) => !ids.has(id)))
+  if (
+    ids.size !== confirmed.length ||
+    ids.size !== new Set(confirmed).size ||
+    confirmed.some((id) => !ids.has(id))
+  )
     throw new Error(apiText("tx.bulk.changed"));
   const archived = new Set(state.accounts.filter((a) => a.isArchived).map((a) => a.id));
   const rows = state.transactions.filter((row) => ids.has(row.id));

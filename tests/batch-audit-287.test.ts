@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_PROFILE, profileStateKey } from "@/lib/api/local/profiles";
+import { TRASH_SUFFIX } from "@/lib/storage/SyncingStorageAdapter";
 import { LocalApiClient } from "@/lib/api/LocalApiClient";
 import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
 import { portfolioValueAt } from "@/lib/api/local/investments";
@@ -10,7 +12,8 @@ async function setup() {
   const a = await api.post("/accounts", { name: "Карта", balance: "20000" });
   const b = await api.post("/accounts", { name: "Вклад", balance: "0" });
   const writes = vi.spyOn(storage, "setItem");
-  const count = () => writes.mock.calls.filter(([key]) => key.startsWith("localFinanceState_")).length;
+  const book = profileStateKey(DEFAULT_PROFILE.id);
+  const count = () => writes.mock.calls.filter(([key]) => key === book).length;
   return { api, a, b, writes, count };
 }
 
@@ -98,6 +101,9 @@ describe("массовые операции с книгой", () => {
     expect(count()).toBe(0);
     expect(await api.post("/transactions/delete", { selected, confirmed })).toEqual({ removed: 2 });
     expect(count()).toBe(1);
+    const trashKey = profileStateKey(DEFAULT_PROFILE.id) + TRASH_SUFFIX;
+    expect(writes.mock.calls.filter(([key]) => key === trashKey)).toHaveLength(1);
+    expect((await api.get("/trash")).entries).toHaveLength(2);
     const accounts = (await api.get("/accounts")).accounts;
     expect(accounts.find((x) => x.id === a.id)?.balance).toBe(20000);
     expect(accounts.find((x) => x.id === b.id)?.balance).toBe(0);
