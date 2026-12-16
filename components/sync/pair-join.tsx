@@ -19,10 +19,11 @@ import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { DEFAULT_SERVER } from "@/lib/sync/default-server";
 import { cameraPossible, scanQr } from "@/lib/sync/scan-qr";
+import { quotedRate, type MergeApproval } from "@/lib/backup/merge-currency";
 import { apiClient } from "@/lib/api/client";
 import type { ProfilesBackup } from "@/lib/api/LocalApiClient";
 import { createFileSystemAdapter } from "@/lib/files/createFileSystemAdapter";
-import { carryOver, peekCarryOver, takeCarryOver } from "@/lib/sync/carry-over";
+import { peekCarryOver, takeCarryOver } from "@/lib/sync/carry-over";
 import { OwnRecordsError } from "@/lib/vault/account";
 import { joinWithLink, sharedBooksArrived } from "@/lib/vault/runtime";
 
@@ -53,6 +54,7 @@ export function PairJoin({
   // так, экран не уходит и не перечитывается: записи живут только в памяти
   // вкладки, и перезагрузка стёрла бы их навсегда.
   const [mergeFailed, setMergeFailed] = useState<string | null>(null);
+  const [offer, setOffer] = useState<MergeApproval | null>(null);
   const [savedToFile, setSavedToFile] = useState(false);
 
   const finish = useCallback(async () => {
@@ -66,30 +68,47 @@ export function PairJoin({
     }
   }, [onJoined, t]);
 
-  const joined = useCallback(async () => {
+  const joined = useCallback(async (approval?: MergeApproval) => {
     // «Объединить»: свои записи, снятые до подключения, — к общим данным.
     //
     // Раньше неудача здесь показывалась всплывашкой, а следом шло «готово» и
     // перезагрузка — и записи, которых больше нигде нет, пропадали молча.
     // Теперь они возвращаются в память, а экран показывает ошибку и выход:
     // повторить или сохранить их в файл.
-    const carried = takeCarryOver();
+    const carried = peekCarryOver();
     if (carried) {
       // Сначала — общие данные. Связь медленная, и они ещё едут — записи
       // ждут в памяти, а человек видит «повторить» и «сохранить в файл».
       if (!(await sharedBooksArrived())) {
-        carryOver(carried);
+        setOffer(null);
         setMergeFailed(t("sync2.merge.notArrived"));
         return;
       }
       try {
-        await apiClient.post("/backup/merge", { backup: carried });
+        const result = await apiClient.post("/backup/merge", { backup: carried, approval });
+        if ("conversions" in result && result.conversions?.length) {
+          const conversions = result.conversions;
+          try {
+            const { fetchCbrRates } = await import("@/services/market/FxRatesProvider");
+            const rates = await fetchCbrRates((url) => fetch(url, { signal: AbortSignal.timeout(10000) }));
+            if (conversions.some((quote) => quotedRate(quote, rates) === null))
+              throw new Error(t("fx.refreshFail"));
+            setOffer({ conversions, rates, quotedAt: Date.now() });
+            setMergeFailed(null);
+          } catch {
+            setOffer(null);
+            setMergeFailed(t("fx.refreshFail"));
+          }
+          return;
+        }
+        takeCarryOver();
       } catch (cause) {
-        carryOver(carried);
+        setOffer(null);
         setMergeFailed(cause instanceof Error ? cause.message : String(cause));
         return;
       }
     }
+    setOffer(null);
     setMergeFailed(null);
     await finish();
   }, [finish, t]);
@@ -97,7 +116,7 @@ export function PairJoin({
   async function retryMerge() {
     setBusy(true);
     try {
-      await joined();
+      await joined(offer ?? undefined);
     } finally {
       setBusy(false);
     }
@@ -182,17 +201,34 @@ export function PairJoin({
     );
   }
 
-  if (mergeFailed !== null) {
+  if (offer || mergeFailed !== null) {
     return (
       <div
-        className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4"
+        className="space-y-3 rounded-lg border p-4"
         data-testid="merge-failed"
       >
-        <p className="text-sm font-medium">{t("sync2.merge.failed")}</p>
-        <p className="text-sm text-destructive">{mergeFailed}</p>
+        {offer ? (
+          <div className="space-y-2 text-sm" role="status">
+            <p>{t("sync2.merge.offer")}</p>
+            {offer.conversions.map((quote) => (
+              <p className="font-medium tabular-nums" key={quote.id}>
+                {quote.profile} · 1 {quote.from} ={" "}
+                {quotedRate(quote, offer.rates)?.toLocaleString(undefined, {
+                  maximumSignificantDigits: 9
+                })}{" "}
+                {quote.to}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <>
+            <p className="text-sm font-medium">{t("sync2.merge.failed")}</p>
+            <p className="text-sm text-destructive">{mergeFailed}</p>
+          </>
+        )}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <Button type="button" disabled={busy} onClick={() => void retryMerge()}>
-            {t("error.retry")}
+            {offer ? t("sync2.merge.convert") : t("error.retry")}
           </Button>
           <Button
             type="button"

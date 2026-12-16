@@ -2858,6 +2858,9 @@ export const en: Messages = {
   "sync2.replace.merge": "Merge with the other device's data",
   "sync2.replace.withBackup": "Save a copy and replace",
   "sync2.replace.without": "Replace without a copy",
+  "sync2.merge.convert": "Convert and merge",
+  "sync2.merge.offer":
+    "Convert goals, budgets, plans and other base amounts at the CBR rates below? Account currencies stay the same.",
   "sync2.merge.failed":
     "Connected, but your records have not been added to the shared data yet. They exist only in this window's memory — do not close the app: retry or save them to a file.",
   "sync2.merge.save": "Save my records to a file",

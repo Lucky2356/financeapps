@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // остаётся, записи — в памяти, и есть выход: повторить или сохранить в файл.
 
 const { calls } = vi.hoisted(() => ({
-  calls: { merges: 0, failMerge: true, saved: [] as string[], arrived: true }
+  calls: { merges: 0, conversion: false, failMerge: true, saved: [] as string[], arrived: true }
 }));
 
 vi.mock("@/lib/vault/runtime", () => ({
@@ -21,10 +21,19 @@ vi.mock("@/lib/vault/runtime", () => ({
   checkPairingRequest: async () => false
 }));
 
+vi.mock("@/services/market/FxRatesProvider", () => ({
+  fetchCbrRates: async () => ({ USD: 92, RUB: 1 })
+}));
+
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
-    post: async () => {
+    post: async (_path: string, body: { approval?: unknown }) => {
       calls.merges += 1;
+      if (calls.conversion && !body.approval)
+        return {
+          merged: 0,
+          conversions: [{ profile: "Дом", id: "p", from: "USD", to: "RUB" }]
+        };
       if (calls.failMerge) throw new Error("Хранилище занято");
       return { merged: 1 };
     }
@@ -68,6 +77,7 @@ const bundle = {
 beforeEach(() => {
   localStorage.setItem("app-locale", "ru");
   calls.merges = 0;
+  calls.conversion = false;
   calls.failMerge = true;
   calls.saved = [];
   calls.arrived = true;
@@ -75,6 +85,25 @@ beforeEach(() => {
 });
 
 describe("объединение не удалось", () => {
+  it("показывает курс и ждёт нажатия до объединения", async () => {
+    calls.failMerge = false;
+    calls.conversion = true;
+    const joined = vi.fn();
+    carryOver(bundle);
+    render(
+      <I18nProvider>
+        <PairJoin initialLink="financeapps://pair?c=1" onJoined={joined} />
+      </I18nProvider>
+    );
+    expect(await screen.findByText(/1 USD = 92 RUB/)).toBeInTheDocument();
+    expect(peekCarryOver()).toBe(bundle);
+    expect(joined).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Пересчитать и объединить" }));
+    expect(joined).toHaveBeenCalledOnce();
+    expect(peekCarryOver()).toBeNull();
+  });
+
   it("не перечитывает приложение, держит записи и предлагает выход", async () => {
     const joined = vi.fn();
     carryOver(bundle);

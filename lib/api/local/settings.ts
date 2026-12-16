@@ -141,6 +141,10 @@ export function rebaseAmounts(state: LocalState, from: string, to: string, rates
     ...movement,
     amount: move(movement.amount)
   }));
+  state.familySettlements = (state.familySettlements ?? []).map((row) => ({
+    ...row,
+    amount: move(row.amount)
+  }));
   state.budgets = state.budgets.map((budget) => ({
     ...budget,
     limitAmount: move(budget.limitAmount),

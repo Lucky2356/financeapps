@@ -123,6 +123,8 @@ export const en: Messages = {
     "Couldn't read the saved data. It hasn't been touched and a copy was set aside — restore from a backup in Settings.",
   "api.data.noCollection": "There's no such section in the data: {name}",
   "api.merge.unreadableProfile": "Couldn't read the entries of the profile “{name}” to merge.",
+  "api.merge.currencyConflict":
+    "Currencies conflict for the same record. Save a separate copy before continuing.",
   "api.merge.unreadable": "Couldn't read the entries to merge.",
   // Фото чеков
   "api.photo.unreadable": "Couldn't read the photo.",

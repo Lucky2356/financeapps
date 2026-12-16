@@ -14,7 +14,8 @@ import {
   profileStateKey
 } from "@/lib/api/local/profiles";
 import { localStateSchema, salvageLocalState } from "@/lib/api/local/schemas";
-import { backupDocument } from "@/lib/api/local/settings";
+import { quotedRate, type Conversion, type MergeApproval } from "@/lib/backup/merge-currency";
+import { backupDocument, rebaseAmounts } from "@/lib/api/local/settings";
 import { type LocalState, migrateLocalState } from "@/lib/api/local/state";
 import type { StoreContext } from "@/lib/api/local/store-context";
 import { apiText } from "@/lib/i18n/api-text";
@@ -111,18 +112,73 @@ export async function restoreBackup(ctx: StoreContext, body: unknown) {
  * — иначе профили, кроме текущего, терялись.
  */
 export async function mergeBackup(ctx: StoreContext, body: unknown) {
+  const approval = (body as { approval?: MergeApproval })?.approval;
   const payload = (body as { backup?: unknown })?.backup;
   const document =
     payload && typeof payload === "object" && "backup" in payload
       ? (payload as { backup?: unknown }).backup
       : payload;
-  if (isProfilesBackup(document)) return mergeProfiles(ctx, document);
+  if (isProfilesBackup(document)) return mergeProfiles(ctx, document, approval);
 
   const incoming = readMergeDocument(document);
   const state = await ctx.state();
+  const conversions: Conversion[] = [];
+  const targetId = await getActiveProfileId(ctx);
+  prepareMerge(state, incoming, { id: targetId, name: "" }, conversions);
+  if (!applyConversions([{ incoming, targetId }], conversions, approval))
+    return { merged: 0, conversions };
   const added = mergeRecords(state, incoming);
   await ctx.save(state);
   return { merged: added };
+}
+
+function prepareMerge(
+  target: LocalState,
+  incoming: LocalState,
+  profile: Pick<UserProfile, "id" | "name">,
+  conversions: Conversion[]
+) {
+  // Одинаковый id счёта или долга должен обозначать одну валюту в обеих книгах.
+  const currencies = new Map(
+    [...target.accounts, ...target.liabilities].map((row) => [row.id, row.currency])
+  );
+  for (const row of [...incoming.accounts, ...incoming.liabilities]) {
+    const currency = currencies.get(row.id);
+    if (currency && currency !== row.currency) throw new Error(apiText("api.merge.currencyConflict"));
+  }
+  if (target.currency === incoming.currency) return;
+  conversions.push({
+    profile: profile.name,
+    id: profile.id,
+    from: incoming.currency,
+    to: target.currency
+  });
+}
+
+// Проверить весь набор до создания первого профиля. При повторном запросе
+// смена валюты или состава профилей требует нового подтверждения.
+function applyConversions(
+  entries: { incoming: LocalState; targetId: string }[],
+  conversions: Conversion[],
+  approval?: MergeApproval
+) {
+  if (!conversions.length) return true;
+  if (
+    !approval?.rates ||
+    !Number.isFinite(approval.quotedAt) ||
+    Math.abs(Date.now() - approval.quotedAt) > 15 * 60_000 ||
+    JSON.stringify(conversions) !== JSON.stringify(approval.conversions) ||
+    conversions.some((quote) => quotedRate(quote, approval.rates) === null)
+  ) return false;
+  for (const { id, from, to } of conversions) {
+    const entry = entries.find((item) => item.targetId === id);
+    if (!entry) throw new Error(apiText("api.merge.unreadable"));
+    rebaseAmounts(entry.incoming, from, to, approval.rates);
+    entry.incoming.currency = to;
+    if (!localStateSchema.safeParse(entry.incoming).success)
+      throw new Error(apiText("api.merge.unreadable"));
+  }
+  return true;
 }
 
 /**
@@ -143,11 +199,24 @@ export async function mergeBackup(ctx: StoreContext, body: unknown) {
  * профиль не прочитался, не должна успеть влить первые два, а потом упасть —
  * повтор тогда начинался бы с половины.
  */
-async function mergeProfiles(ctx: StoreContext, bundle: ProfilesBackup) {
+async function mergeProfiles(ctx: StoreContext, bundle: ProfilesBackup, approval?: MergeApproval) {
+  const local = await profileList(ctx);
   const entries = bundle.profiles.map((entry) => ({
     profile: entry.profile,
+    targetId: matchingProfile(local, entry.profile)?.id ?? entry.profile.id,
     incoming: readMergeDocument(entry.backup, entry.profile.name)
   }));
+  const conversions: Conversion[] = [];
+  const seen = new Set<string>();
+  for (const { profile, incoming, targetId } of entries) {
+    if (seen.has(targetId)) throw new Error(apiText("api.merge.unreadable"));
+    seen.add(targetId);
+    const target = matchingProfile(local, profile);
+    if (!target) continue;
+    const existing = await readProfileState(ctx, target);
+    if (existing) prepareMerge(existing, incoming, target, conversions);
+  }
+  if (!applyConversions(entries, conversions, approval)) return { merged: 0, conversions };
   const activeId = await getActiveProfileId(ctx);
   let added = 0;
   try {
@@ -168,12 +237,17 @@ async function mergeProfiles(ctx: StoreContext, bundle: ProfilesBackup) {
   return { merged: added };
 }
 
+function matchingProfile(list: ProfileList, profile: UserProfile) {
+  return (
+    list.profiles.find((existing) => existing.id === profile.id) ??
+    list.profiles.find((existing) => sameName(existing.name, profile.name))
+  );
+}
+
 /** Здешний профиль для профиля из копии — найденный или заведённый. */
 async function profileForMerge(ctx: StoreContext, profile: UserProfile): Promise<string> {
   const list = await profileList(ctx);
-  const same =
-    list.profiles.find((existing) => existing.id === profile.id) ??
-    list.profiles.find((existing) => sameName(existing.name, profile.name));
+  const same = matchingProfile(list, profile);
   if (same) return same.id;
   const created: UserProfile = {
     id: profile.id || id("profile"),
@@ -213,6 +287,7 @@ async function mergeIntoProfile(
     return countRows(incoming);
   }
   const state = await ctx.state();
+  if (state.currency !== incoming.currency) throw new Error(apiText("api.merge.currencyConflict"));
   const added = mergeRecords(state, incoming);
   await ctx.save(state);
   return added;

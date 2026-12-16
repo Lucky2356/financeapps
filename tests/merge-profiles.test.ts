@@ -71,6 +71,26 @@ async function join(
 }
 
 describe("«Объединить»: все профили", () => {
+  it("ждёт согласия по последнему профилю до записи первого", async () => {
+    const source = new LocalApiClient(new MemoryStorageAdapter());
+    const target = new LocalApiClient(new MemoryStorageAdapter());
+    await account(source, "Карта");
+    for (const client of [source, target]) {
+      await client.post("/profiles/create", { name: "Бизнес", color: "#f59e0b" });
+    }
+    await openProfile(source, "Бизнес");
+    await source.put("/settings", { currency: "USD" });
+    await openProfile(source, "Основной");
+    const backup = await source.get("/backup/profiles");
+    const preview = await target.post("/backup/merge", { backup });
+    expect(preview).toMatchObject({ merged: 0, conversions: [{ profile: "Бизнес" }] });
+    expect(await accountNames(target)).toEqual([]);
+    const conversions = "conversions" in preview ? preview.conversions : [];
+    const approval = { conversions, rates: { USD: 91 }, quotedAt: Date.now() };
+    await target.post("/backup/merge", { backup, approval });
+    expect(await accountNames(target)).toEqual(["Карта"]);
+  });
+
   it("профиль, которого у другого устройства нет, приезжает целиком", async () => {
     const storage = new MemoryStorageAdapter();
     const laptop = new LocalApiClient(storage);
