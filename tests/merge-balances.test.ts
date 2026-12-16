@@ -58,6 +58,16 @@ describe("сверка остатков с движениями при слия�
     expect(state.liabilities).toEqual([{ id: "d", balance: 90, currency: "USD" }]);
   });
 
+  it("одинаковые доходы с копейками и одинаковые удаления", () => {
+    const income = (id: string) => ({
+      accounts: [{ ...card, balance: 10000.29 }],
+      transactions: [{ ...expense(id, 0.29), type: "INCOME" }]
+    });
+    const merged = mergeBooks(base, income("a"), income("b")).state;
+    expect(merged.accounts).toEqual([{ ...card, balance: 10000.58 }]);
+    expect(mergeBooks(merged, income("a"), income("a")).state.accounts).toEqual(income("a").accounts);
+  });
+
   it("одинаковая ручная правка остатка без операций не удваивается", () => {
     const manual = { accounts: spend("a").accounts };
     expect(mergeBooks(base, manual, manual).state.accounts).toEqual(manual.accounts);

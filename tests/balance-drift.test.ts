@@ -44,7 +44,7 @@ async function device() {
 /** Сколько прошло по счёту и сколько на нём числится. */
 async function money(app: LocalApiClient) {
   const { accounts } = await app.get("/accounts");
-  const { transactions } = await app.get("/transactions?limit=500");
+  const { transactions } = await app.get("/transactions?period=all&limit=all");
 
   const card = accounts[0];
   const passed = transactions
@@ -143,16 +143,21 @@ describe("остаток счёта равен тому, что по нему п
       await phone.sync.flush();
 
       const both = [pc, phone];
+      let expected = 0;
+      server.online = false;
       for (let step = 0; step < 12; step++) {
         // До первого обмена оба устройства обязательно что-нибудь запишут.
+        if (step === 2) server.online = true;
         const who = both[step < 2 ? step : rand(2)];
         if (step >= 2 && rand(3) === 0) {
           await who.sync.flush();
           continue;
         }
+        const amount = step < 2 ? 500 : 100 + rand(2000);
+        expected -= amount;
         await who.app.post("/transactions", {
           type: "EXPENSE",
-          amount: step < 2 ? 500 : 100 + rand(2000),
+          amount,
           description: `трата-${step}`,
           categoryId: spend.id,
           accountId: card.id,
@@ -166,8 +171,12 @@ describe("остаток счёта равен тому, что по нему п
         await phone.sync.flush();
       }
 
-      const here = await money(pc.app);
-      const there = await money(phone.app);
+      // Проверяем сохранённые книги. Кэш экрана может ещё содержать
+      // местные записи до слияния, согласованные между собой.
+      const here = await money(new LocalApiClient(pc.sealed));
+      const there = await money(new LocalApiClient(phone.sealed));
+      expect(here.passed, `операции на ПК, чередование ${seed}`).toBe(expected);
+      expect(there.passed, `операции на телефоне, чередование ${seed}`).toBe(expected);
 
       expect(here.shown, `компьютер, чередование ${seed}`).toBe(here.passed);
       expect(there.shown, `телефон, чередование ${seed}`).toBe(there.passed);
