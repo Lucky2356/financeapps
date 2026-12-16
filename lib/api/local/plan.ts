@@ -332,6 +332,7 @@ export function openingBalances(state: LocalState): (month: string, savings: boo
   // Archived accounts are outside every other total on this screen, so their
   // rows must not be wound back out of a balance that never held them.
   const live = state.accounts.filter((account) => !account.isArchived);
+  const currencyOf = new Map(live.map((account) => [account.id, account.currency]));
   const group = new Map(
     live.map((account) => [account.id, SAVINGS_ACCOUNT_TYPES.includes(account.type)] as const)
   );
@@ -374,8 +375,13 @@ export function openingBalances(state: LocalState): (month: string, savings: boo
     const savings = group.get(movement.accountId);
     const month = movement.date.slice(0, 7);
     const bucket = flow.get(month) ?? { main: 0, savings: 0 };
-    if (savings === false) bucket.main -= movement.amount;
-    else if (savings === true) bucket.savings -= movement.amount;
+    const delta =
+      movement.accountCurrency && movement.accountCurrency === currencyOf.get(movement.accountId) &&
+      movement.accountDelta !== undefined
+        ? convert(movement.accountDelta, movement.accountCurrency, state.currency, rates)
+        : -movement.amount;
+    if (savings === false) bucket.main += delta;
+    else if (savings === true) bucket.savings += delta;
     bucket.savings += movement.amount;
     flow.set(month, bucket);
   }

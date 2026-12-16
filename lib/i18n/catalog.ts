@@ -786,6 +786,7 @@ const ru: Messages = {
   "tx.delete.splitAll":
     "Это часть покупки от {date}, разделённой по категориям. Удалятся все её части.",
   "tx.delete.desc": "{category} — {amount} от {date}. Действие необратимо.",
+  "tx.bulk.changed": "Состав операций изменился. Обновите список и подтвердите заново.",
   "tx.bulk.deleted": "Удалено операций: {count}",
   "tx.bulk.categorized": "Обновлено: {applied}, пропущено: {skipped}",
   "tx.bulk.rulesApplied": "Правила применены к операциям: {count}",

@@ -146,6 +146,8 @@ export function applyGoalMovement(
   sides: { accountDelta: number; goalDelta: number },
   memberId?: unknown
 ) {
+  if (!isUsableMoney(Math.abs(sides.accountDelta)) || !isUsableMoney(Math.abs(sides.goalDelta)))
+    throw new Error(moneyRangeText());
   applyBalance(state, account.id, sides.accountDelta);
   // Кто из семьи пополнил или снял — для совместных целей (lib/family/goal-shares).
   const member =
@@ -158,6 +160,8 @@ export function applyGoalMovement(
       goalId: goal.id,
       accountId: account.id,
       amount: sides.goalDelta,
+      accountDelta: sides.accountDelta,
+      accountCurrency: account.currency,
       date: storedTransactionDate(new Date()),
       ...(member ? { memberId: member } : {})
     },

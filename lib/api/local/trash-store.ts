@@ -103,20 +103,24 @@ export async function restoreFromTrash(ctx: StoreContext, state: LocalState, ids
   const all = await trashEntries(ctx);
   // Перевод — две операции. Вернуть одну значило бы оставить деньги
   // ушедшими со счёта и никуда не пришедшими: вторая половина идёт следом.
-  const transferOf = (entry: TrashEntry) =>
-    entry.collection === "transactions"
-      ? transferKeyOf(entry.row as { description: string | null; transferId?: string })
-      : null;
+  const selectedIds = new Set(ids);
+  const transferOf = (entry: TrashEntry) => {
+    if (entry.collection !== "transactions") return null;
+    const key = transferKeyOf(entry.row as { description: string | null; transferId?: string });
+    if (key) return "transfer:" + key;
+    const split = entry.row.splitGroupId;
+    return typeof split === "string" && split ? "split:" + split : null;
+  };
   const transfers = new Set(
     all
-      .filter((entry) => ids.includes(entry.id))
+      .filter((entry) => selectedIds.has(entry.id))
       .map(transferOf)
       .filter((value): value is string => value !== null)
   );
   const entries = all
     .filter((entry) => {
       const transfer = transferOf(entry);
-      return ids.includes(entry.id) || (transfer !== null && transfers.has(transfer));
+      return selectedIds.has(entry.id) || (transfer !== null && transfers.has(transfer));
     })
     .sort((a, b) => order.indexOf(a.collection) - order.indexOf(b.collection));
   if (entries.length === 0) throw new Error(apiText("api.trash.gone"));
@@ -204,8 +208,9 @@ export async function restoreFromTrash(ctx: StoreContext, state: LocalState, ids
   }
   await ctx.save(state);
   const key = await trashKey(ctx);
+  const restoredIds = new Set(restored);
   const left = readTrash(await ctx.storage.getItem<unknown>(key)).filter(
-    (entry) => !restored.includes(entry.id)
+    (entry) => !restoredIds.has(entry.id)
   );
   await ctx.storage.setItem(key, { v: 1, entries: left });
   return { restored: restored.length, failed };
@@ -214,7 +219,7 @@ export async function restoreFromTrash(ctx: StoreContext, state: LocalState, ids
 export async function purgeTrash(ctx: StoreContext, ids: string[] | "all") {
   const key = await trashKey(ctx);
   const entries = readTrash(await ctx.storage.getItem<unknown>(key));
-  const left = ids === "all" ? [] : entries.filter((entry) => !ids.includes(entry.id));
+  const left = ids === "all" ? [] : entries.filter((entry) => !selectedIds.has(entry.id));
   await ctx.storage.setItem(key, { v: 1, entries: left });
   return { removed: entries.length - left.length };
 }

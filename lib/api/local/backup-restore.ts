@@ -4,6 +4,8 @@
 // Вынесено из LocalApiClient; зовётся через StoreContext. Сама склейка строк
 // при объединении — в merge-records.ts.
 
+import { convert, isSupportedCurrency } from "@/lib/currency";
+import { roundMoney } from "@/lib/utils";
 import { id } from "@/lib/api/local/helpers";
 import { mergeRecords, sameName } from "@/lib/api/local/merge-records";
 import {
@@ -173,6 +175,20 @@ function applyConversions(
   for (const { id, from, to } of conversions) {
     const entry = entries.find((item) => item.targetId === id);
     if (!entry) throw new Error(apiText("api.merge.unreadable"));
+    // Для старых движений нет суммы в валюте счёта. Если она совпадала
+    // с валютой цели, сохранить точную сумму до округления в новой валюте.
+    const book = entry.incoming;
+    const accounts = new Map(book.accounts.map((account) => [account.id, account.currency]));
+    book.goalMovements = (book.goalMovements ?? []).map((move) => {
+      const currency = accounts.get(move.accountId);
+      if (!currency || !isSupportedCurrency(currency) || move.accountDelta !== undefined) return move;
+      if (currency !== from && currency !== to) return move;
+      return {
+        ...move,
+        accountCurrency: currency,
+        accountDelta: -roundMoney(convert(move.amount, from, currency, approval.rates))
+      };
+    });
     rebaseAmounts(entry.incoming, from, to, approval.rates);
     entry.incoming.currency = to;
     if (!localStateSchema.safeParse(entry.incoming).success)

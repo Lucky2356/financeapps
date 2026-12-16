@@ -516,6 +516,8 @@ export const goalMovementSchema = z.object({
   updatedAt,
   id: z.string().min(1),
   goalId: z.string().min(1),
+  accountDelta: z.number().finite().optional(),
+  accountCurrency: z.enum(CURRENCY_CODES).optional(),
   accountId: z.string().min(1),
   amount: z.coerce.number().finite(),
   date: z.string().min(1),

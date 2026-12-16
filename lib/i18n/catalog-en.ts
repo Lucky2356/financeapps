@@ -771,6 +771,7 @@ export const en: Messages = {
   "tx.delete.splitAll":
     "This is part of a purchase on {date} split by category. All its parts will be deleted.",
   "tx.delete.desc": "{category} — {amount} on {date}. This cannot be undone.",
+  "tx.bulk.changed": "Linked rows changed. Refresh and confirm again.",
   "tx.bulk.deleted": "Transactions deleted: {count}",
   "tx.bulk.categorized": "Updated: {applied}, skipped: {skipped}",
   "tx.bulk.rulesApplied": "Rules applied to transactions: {count}",

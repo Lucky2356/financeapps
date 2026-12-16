@@ -129,7 +129,7 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
             riskProfile={data.riskProfile}
           />
 
-          <RebalancePanel positions={data.portfolio} currency={data.currency} />
+          <RebalancePanel positions={data.portfolio} currency="RUB" />
           <MarketAlertsPanel />
 
           <section className="grid items-start gap-4 lg:grid-cols-2">
@@ -156,7 +156,7 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
             title={t("inv.addPosition")}
             description={t("inv.addPosition.desc")}
             data={data}
-            currency={data.currency}
+            currency="RUB"
             owned={ownedSecurities(data)}
             onSubmit={submitPosition}
           />
@@ -175,7 +175,7 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
             title={t("inv.editTitle", { ticker: editingPosition.ticker })}
             description={t("inv.editDesc")}
             data={data}
-            currency={data.currency}
+            currency="RUB"
             owned={ownedSecurities(data)}
             position={editingPosition}
             onSubmit={submitPosition}

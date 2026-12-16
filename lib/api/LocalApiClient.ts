@@ -21,7 +21,7 @@ import {
 } from "@/lib/api/local/writes";
 import { normalizePath, routeOf, toFormObject } from "@/lib/api/local/helpers";
 import { freezeLedgerOutsideProduction } from "@/lib/api/freeze-state";
-import { STAMPED, stampRows, trackDeletions } from "@/lib/sync/row-stamps";
+import { STAMPED, stampRows, trackDeletions, unchangedRows } from "@/lib/sync/row-stamps";
 import { localStateSchema, salvageLocalState } from "@/lib/api/local/schemas";
 import { orphanedPhotos, type PhotoPlace } from "@/lib/photos/receipt-photo";
 import { KEPT_PHOTO_DAYS } from "@/lib/photos/kept-photos";
@@ -370,7 +370,22 @@ export class LocalApiClient implements ApiClient {
     const change = routeOf(STATE_WRITES, pathname);
     // Тип ответа выводится из пути и `action` (lib/api/routes.ts); здесь путь
     // приходит строкой, и приведение к нему одно на все записи.
-    if (change) return (await this.saveAndReturn(state, await change(request))) as TResponse;
+    if (change) {
+      const snapshots = state.netWorthSnapshots;
+      const result = await change(request);
+      // Проверки при запуске часто ничего не меняют. Не шифруем книгу и
+      // не отправляем её на другие устройства ради пустой проверки.
+      const counts = result as Record<string, unknown> | undefined;
+      if (
+        (pathname === "/networth/snapshot" && state.netWorthSnapshots === snapshots) ||
+        (pathname === "/accounts" && counts?.recorded === false) ||
+        (pathname === "/debts/auto-pay" && counts?.posted === 0) ||
+        (pathname === "/recurring/materialize-all" && counts?.created === 0) ||
+        (pathname === "/transactions/categories" && counts?.applied === 0) ||
+        (pathname === "/transactions/delete" && counts?.removed === 0)
+      ) return result as TResponse;
+      return (await this.saveAndReturn(state, result)) as TResponse;
+    }
     const own = routeOf(this.storeWrites, pathname);
     if (own) return (await own(request)) as TResponse;
 
@@ -544,6 +559,7 @@ export class LocalApiClient implements ApiClient {
     // возвращают другую. Вернулась — фото кладётся обратно (returnKeptPhotos).
     const before =
       (previous?.transactions as Array<{ id: string; photo?: PhotoPlace }> | undefined) ?? [];
+    if (unchangedRows(before, next.transactions)) return;
     const gone = orphanedPhotos(before, next.transactions);
     for (const photo of gone) await dropPhoto(this.ctx, photo.id, photo.place, KEPT_PHOTO_DAYS);
     if (gone.length > 0) await pruneKeptPhotos(this.ctx);

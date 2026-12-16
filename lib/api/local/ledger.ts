@@ -79,14 +79,15 @@ export function upsertAccount(state: LocalState, body: unknown, method: "POST" |
     id: method === "PUT" && input.id ? input.id : id("account"),
     // Длиннее 100 знаков схема книги не примет — счёт с остатком пропал бы
     // при следующем запуске. Обрезаем.
-    name: (input.name?.trim() || dataText("data.account.new")).slice(0, 100),
-    type: input.type || "DEBIT_CARD",
-    balance: accountBalance(input.balance),
+    name: (input.name?.trim() || previous?.name || dataText("data.account.new")).slice(0, 100),
+    type: input.type || previous?.type || "DEBIT_CARD",
+    balance: previous && input.balance === undefined ? previous.balance : accountBalance(input.balance),
     // Honour an explicitly chosen supported currency; fall back to the base.
-    currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency,
+    currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : previous?.currency ?? state.currency,
     // Savings terms. A blank rate means "no interest", so the fields are
     // dropped rather than stored as zero.
     ...(() => {
+      if (previous && input.interestRate === undefined) return {};
       const rate = Number(input.interestRate);
       // Clearing the rate has to clear the terms too, now that the stored
       // record is the starting point.
@@ -100,7 +101,9 @@ export function upsertAccount(state: LocalState, body: unknown, method: "POST" |
     })(),
     // Срок вклада — только у сберегательного счёта; пусто — накопительный.
     depositEndsOn:
-      (input.type || "DEBIT_CARD") === "SAVINGS" &&
+      previous && input.type === undefined && input.depositEndsOn === undefined
+        ? previous.depositEndsOn
+        : (input.type || previous?.type || "DEBIT_CARD") === "SAVINGS" &&
       /^\d{4}-\d{2}-\d{2}$/.test(String(input.depositEndsOn ?? ""))
         ? String(input.depositEndsOn)
         : undefined
@@ -309,6 +312,7 @@ function keepTransferInStep(state: LocalState, previous: TransactionRow, edited:
       : sameCurrency
         ? edited.amount
         : roundMoney((partner.amount * edited.amount) / previous.amount);
+  if (!isUsableMoney(amount)) throw new Error(moneyRangeText());
   if (amount === partner.amount && edited.date === partner.date) return;
   const delta = amount - partner.amount;
   if (delta !== 0)
@@ -402,7 +406,10 @@ export function balanceHistoryPage(state: LocalState, months: string[]) {
   for (const movement of state.goalMovements ?? []) {
     const account = history.accounts.find((item) => item.id === movement.accountId);
     if (!account) continue;
-    const amount = convert(movement.amount, state.currency, account.currency, rates);
+    const amount =
+      movement.accountCurrency === account.currency && movement.accountDelta !== undefined
+        ? -movement.accountDelta
+        : convert(movement.amount, state.currency, account.currency, rates);
     account.values = account.values.map((value, index) =>
       movement.date.slice(0, 7) > months[index] ? roundMoney(value + amount) : value
     );
@@ -474,16 +481,35 @@ export function linkTransfer(state: LocalState, body: unknown) {
   if (!expense || !income) throw new Error(apiText("api.transfer.oneGone"));
   if (expense.type !== "EXPENSE" || income.type !== "INCOME")
     throw new Error(apiText("api.transfer.shape"));
+  if (expense.splitGroupId || income.splitGroupId || expense.liabilityId || income.liabilityId)
+    throw new Error(apiText("api.transfer.shape"));
   if (transferKeyOf(expense) || transferKeyOf(income))
     throw new Error(apiText("api.transfer.alreadyLinked"));
   if (expense.account.id === income.account.id)
     throw new Error(apiText("api.transfer.sameAccount"));
+  const source = state.accounts.find((account) => account.id === expense.account.id);
+  const target = state.accounts.find((account) => account.id === income.account.id);
+  if (!source || !target || source.isArchived || target.isArchived)
+    throw new Error(apiText("api.transfer.archived"));
+  if (source.currency !== target.currency) throw new Error(apiText("api.transfer.currencyLocked"));
   if (Math.abs(expense.amount - income.amount) >= 0.005)
     throw new Error(apiText("api.transfer.amountMismatch"));
   const transferId = id("transfer");
   const out = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "EXPENSE");
   const into = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "INCOME");
+  attachTransfers(state, [{ expense, income, transferId }], out, into);
+  return { transferId };
+}
+
+function attachTransfers(
+  state: LocalState,
+  pairs: Array<{ expense: TransactionRow; income: TransactionRow; transferId: string }>,
+  out: TransactionRow["category"],
+  into: TransactionRow["category"]
+) {
+  const replacements = new Map<string, TransactionRow>();
   const asTransfer = (
+    transferId: string,
     row: TransactionRow,
     category: { id: string; label: string; color: string; icon?: string }
   ): TransactionRow => {
@@ -502,14 +528,11 @@ export function linkTransfer(state: LocalState, body: unknown) {
       }
     };
   };
-  state.transactions = state.transactions.map((row) =>
-    row.id === expense.id
-      ? asTransfer(row, out)
-      : row.id === income.id
-        ? asTransfer(row, into)
-        : row
-  );
-  return { transferId };
+  for (const { expense, income, transferId } of pairs) {
+    replacements.set(expense.id, asTransfer(transferId, expense, out));
+    replacements.set(income.id, asTransfer(transferId, income, into));
+  }
+  state.transactions = state.transactions.map((row) => replacements.get(row.id) ?? row);
 }
 
 export function createTransfer(state: LocalState, body: unknown) {
@@ -546,6 +569,7 @@ export function createTransfer(state: LocalState, body: unknown) {
   const credited =
     wanted ?? roundMoney(convert(amount, fromAccount.currency, toAccount.currency, rates));
 
+  if (!isUsableMoney(credited)) throw new Error(moneyRangeText());
   const transferId = id("transfer");
   const expenseCategory = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "EXPENSE");
   const incomeCategory = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "INCOME");
@@ -668,7 +692,7 @@ export function deleteTransaction(state: LocalState, transactionId: string) {
   state.transactions = state.transactions.filter((item) => item.id !== transactionId);
 }
 
-function reverseTransaction(state: LocalState, existing: TransactionRow) {
+export function reverseTransaction(state: LocalState, existing: TransactionRow) {
   applyBalance(
     state,
     existing.account.id,
@@ -836,7 +860,8 @@ export function importCsvRows(state: LocalState, body: unknown) {
       // снова, ложилась целиком на новый счёт с тем же именем. Новые строки
       // идут, как и прежде, на новый открытый счёт: в архивный не пишут.
       const archived = accountName ? archivedAccountNamed(state, accountName) : undefined;
-      if (archived) {
+      const currency = String(row[currencyColumn] ?? "").trim().toUpperCase();
+      if (archived && (!currency || currency === archived.currency)) {
         const archivedKey = keyOf([archived.id, type, Math.abs(rawAmount), day, description]);
         const count = seen.get(archivedKey) ?? 0;
         seen.set(archivedKey, count + 1);
@@ -845,7 +870,6 @@ export function importCsvRows(state: LocalState, body: unknown) {
           continue;
         }
       }
-      const currency = String(row[currencyColumn] ?? "").trim().toUpperCase();
       const account = accountName
         ? findOrCreateAccount(state, accountName, [], currency)
         : (fallbackAccount ?? findOrCreateAppAccount(state, DEFAULT_IMPORT_ACCOUNT_KEY));
@@ -962,16 +986,21 @@ function linkImportedTransfers(state: LocalState, fresh: ReadonlySet<string>): n
     state.transactions.filter((row) => looksLikeTransfer(row)),
     (accountId) => currencyOf.get(accountId) ?? state.currency
   ).filter((pair) => fresh.has(pair.expense.id) || fresh.has(pair.income.id));
-  let linked = 0;
-  for (const pair of pairs) {
-    try {
-      linkTransfer(state, { expenseId: pair.expense.id, incomeId: pair.income.id });
-      linked += 1;
-    } catch {
-      /* пара уже не годится (связали раньше в этом же проходе) — дальше */
-    }
-  }
-  return linked;
+  if (!pairs.length) return 0;
+  const active = new Set(state.accounts.filter((a) => !a.isArchived).map((a) => a.id));
+  const rows = new Map(state.transactions.map((row) => [row.id, row]));
+  const valid = pairs.flatMap((pair) => {
+    const expense = rows.get(pair.expense.id);
+    const income = rows.get(pair.income.id);
+    if (!expense || !income || !active.has(expense.account.id) || !active.has(income.account.id))
+      return [];
+    return [{ expense, income, transferId: id("transfer") }];
+  });
+  if (!valid.length) return 0;
+  const out = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "EXPENSE");
+  const into = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "INCOME");
+  attachTransfers(state, valid, out, into);
+  return valid.length;
 }
 
 export function undoLastImport(state: LocalState) {

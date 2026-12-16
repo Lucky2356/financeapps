@@ -11,11 +11,11 @@ import { matchRule } from "@/lib/categorization-rules";
 import type { TransactionsPageData } from "@/lib/data";
 import type { useI18n } from "@/lib/i18n/context";
 
-import {
-  splitPartCounts,
-  type TransactionRow,
-  updatePayload
-} from "@/components/transactions/transaction-manager/helpers";
+import type { TransactionRow } from "@/components/transactions/transaction-manager/helpers";
+
+function changeFor(row: TransactionRow, categoryId: string) {
+  return { id: row.id, from: row.category.id, description: row.description, categoryId };
+}
 
 /** Действия над отмеченными строками: категория, правила, ИИ, удаление. */
 export function useBulkActions({
@@ -44,108 +44,70 @@ export function useBulkActions({
 
   async function bulkDelete() {
     if (selectedIds.size === 0) return;
-    // Часть разделённой покупки удаляется так же, как из строки, — вся
-    // покупка разом (`?splitGroupId=`), по разу на покупку. По одному `id`
-    // чек терял выбранные части, а остальные оставались висеть.
-    const rowOf = new Map(pageData.transactions.map((row) => [row.id, row]));
-    const ids: string[] = [];
-    const groups = new Set<string>();
-    for (const id of selectedIds) {
-      const group = rowOf.get(id)?.splitGroupId;
-      if (group) groups.add(group);
-      else ids.push(id);
-    }
-    // Сколько строк уйдёт с каждой покупкой — по всей книге. Не прочитали —
-    // хотя бы видимые на странице части.
-    const counted = await splitPartCounts(groups);
-    const partsOf = (group: string) =>
-      counted?.get(group) ??
-      Math.max(1, pageData.transactions.filter((row) => row.splitGroupId === group).length);
-    const total = ids.length + [...groups].reduce((sum, group) => sum + partsOf(group), 0);
-    const ok = await confirm({
-      title: t("tx.bulk.deleteTitle"),
-      description: t("tx.bulk.deleteDesc", { count: total }),
-      destructive: true,
-      confirmLabel: t("common.delete")
-    });
-    if (!ok) return;
+    const selected = [...selectedIds];
+    const query = new URLSearchParams();
+    for (const id of selected) query.append("id", id);
     setBulkPending(true);
-    let done = 0;
-    for (const group of groups) {
-      try {
-        await apiClient.delete(`/transactions?splitGroupId=${encodeURIComponent(group)}`);
-        done += partsOf(group);
-      } catch {
-        /* keep going; summary reports how many succeeded */
+    try {
+      const confirmed = await apiClient.get(`/transactions/deletion?${query}`);
+      if (!confirmed.length) {
+        toast.error(t("tx.bulk.changed"));
+        return;
       }
+      const ok = await confirm({
+        title: t("tx.bulk.deleteTitle"),
+        description: t("tx.bulk.deleteDesc", { count: confirmed.length }),
+        destructive: true,
+        confirmLabel: t("common.delete")
+      });
+      if (!ok) return;
+      const { removed } = await apiClient.post("/transactions/delete", { selected, confirmed });
+      clearSelection();
+      toast.success(t("tx.bulk.deleted", { count: removed }));
+      await refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("tx.toast.saveError"));
+    } finally {
+      setBulkPending(false);
     }
-    for (const id of ids) {
-      try {
-        await apiClient.delete(`/transactions?id=${encodeURIComponent(id)}`);
-        done += 1;
-      } catch {
-        /* keep going; summary reports how many succeeded */
-      }
+  }
+
+  async function categorize(byRule: boolean) {
+    const changes = visibleTransactions.flatMap((row) => {
+      if (!selectedIds.has(row.id)) return [];
+      const categoryId = byRule
+        ? row.description && matchRule(row.description, pageData.rules)
+        : bulkCategory;
+      return categoryId ? [changeFor(row, categoryId)] : [];
+    });
+    setBulkPending(true);
+    try {
+      const { applied, skipped } = await apiClient.post("/transactions/categories", { changes });
+      clearSelection();
+      if (!byRule) setBulkCategory("");
+      toast.success(
+        byRule
+          ? t("tx.bulk.rulesApplied", { count: applied })
+          : t("tx.bulk.categorized", { applied, skipped })
+      );
+      await refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("tx.toast.saveError"));
+    } finally {
+      setBulkPending(false);
     }
-    setBulkPending(false);
-    clearSelection();
-    toast.success(t("tx.bulk.deleted", { count: done }));
-    await refresh();
   }
 
   async function bulkCategorize() {
-    const category = pageData.categories.find((item) => item.id === bulkCategory);
-    if (!category) return;
-    const targets = visibleTransactions.filter((tx) => selectedIds.has(tx.id));
-    setBulkPending(true);
-    let applied = 0;
-    let skipped = 0;
-    for (const transaction of targets) {
-      // A category is income- or expense-typed; skip mismatches rather than fail.
-      if (transaction.type !== category.kind) {
-        skipped += 1;
-        continue;
-      }
-      try {
-        await apiClient.put("/transactions", updatePayload(transaction, category.id));
-        applied += 1;
-      } catch {
-        skipped += 1;
-      }
-    }
-    setBulkPending(false);
-    clearSelection();
-    setBulkCategory("");
-    toast.success(t("tx.bulk.categorized", { applied, skipped }));
-    await refresh();
+    if (bulkCategory) await categorize(false);
   }
 
   async function bulkApplyRules() {
-    if (pageData.rules.length === 0) {
+    if (!pageData.rules.length) {
       toast.info(t("tx.bulk.noRules"));
       return;
     }
-    const targets = visibleTransactions.filter((tx) => selectedIds.has(tx.id));
-    setBulkPending(true);
-    let applied = 0;
-    for (const transaction of targets) {
-      const ruled = transaction.description
-        ? matchRule(transaction.description, pageData.rules)
-        : null;
-      if (!ruled || ruled === transaction.category.id) continue;
-      const category = pageData.categories.find((item) => item.id === ruled);
-      if (!category || category.kind !== transaction.type) continue;
-      try {
-        await apiClient.put("/transactions", updatePayload(transaction, ruled));
-        applied += 1;
-      } catch {
-        /* continue */
-      }
-    }
-    setBulkPending(false);
-    clearSelection();
-    toast.success(t("tx.bulk.rulesApplied", { count: applied }));
-    await refresh();
+    await categorize(true);
   }
 
   // AI batch categorization over the selected rows: asks the model for a category
@@ -199,17 +161,11 @@ export function useBulkActions({
       });
 
       const byId = new Map(targets.map((tx) => [tx.id, tx]));
-      let applied = 0;
-      for (const s of suggestions) {
+      const changes = suggestions.flatMap((s) => {
         const tx = byId.get(s.id);
-        if (!tx || tx.category.id === s.categoryId) continue;
-        try {
-          await apiClient.put("/transactions", updatePayload(tx, s.categoryId));
-          applied += 1;
-        } catch {
-          /* skip */
-        }
-      }
+        return tx ? [changeFor(tx, s.categoryId)] : [];
+      });
+      const { applied } = await apiClient.post("/transactions/categories", { changes });
       clearSelection();
       toast.success(t("tx.bulk.aiCategorized", { applied }));
       await refresh();

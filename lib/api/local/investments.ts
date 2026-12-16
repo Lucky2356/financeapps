@@ -30,7 +30,7 @@ import type { LocalState } from "@/lib/api/local/state";
 import { findOrCreateAppCategory, ratesOf } from "@/lib/api/local/money";
 import { dataText } from "@/lib/i18n/data-text";
 import { upsertTransaction, deleteTransaction } from "@/lib/api/local/ledger";
-import { apiText } from "@/lib/i18n/api-text";
+import { apiText, moneyRangeText } from "@/lib/i18n/api-text";
 
 /**
  * Что портфель берёт с биржи. Запрашивается ДО очереди записей, как и
@@ -308,7 +308,11 @@ export function addRealizedEvent(state: LocalState, body: unknown): RealizedInve
     fee: Math.max(Number(input.fee ?? 0), 0),
     currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency
   };
+  if (event.type === "DIVIDEND" && (!Number.isFinite(event.amount) || event.amount <= 0))
+    throw new Error(moneyRangeText());
   if (event.type === "SELL") {
+    if (Number(input.fee) < 0 || Number(input.buyPrice) < 0)
+      throw new Error(apiText("api.inv.saleCosts"));
     if (!Number.isFinite(event.quantity) || event.quantity < 0.000001)
       throw new Error(apiText("api.inv.quantityPositive"));
     if (
@@ -411,7 +415,8 @@ function takeFromPortfolio(
   // ввели руками. Раньше её всегда вводили сами, и налог мог считаться с одной
   // цены, а портфель списывался по другой.
   if (!(event.buyPrice > 0)) {
-    event.buyPrice = taken.length ? summarizeLots(taken).averageBuyPrice : position.averageBuyPrice;
+    const rubles = taken.length ? summarizeLots(taken).averageBuyPrice : position.averageBuyPrice;
+    event.buyPrice = convert(rubles, "RUB", event.currency, ratesOf(state));
   }
   event.soldFrom = {
     averageBuyPrice: position.averageBuyPrice,
@@ -430,7 +435,7 @@ function postProceeds(state: LocalState, event: RealizedInvestmentEvent, account
   const account = state.accounts.find((item) => item.id === accountId && !item.isArchived);
   if (!account) throw new Error(apiText("api.account.pickActive"));
   const proceeds = roundMoney(event.quantity * event.sellPrice - event.fee);
-  if (proceeds <= 0) return;
+  if (proceeds <= 0) throw new Error(apiText("api.inv.saleCosts"));
   const category = findOrCreateAppCategory(state, "data.cat.investments", "INCOME");
   const posted = upsertTransaction(
     state,
@@ -660,8 +665,11 @@ export function investmentTotals(state: LocalState, portfolio: InvestmentData["p
     convert(amount, currency || state.currency, state.currency, rates);
   const events = state.realizedInvestmentEvents ?? [];
   const yearAgo = isoDay(new Date(Date.now() - 365 * 86_400_000));
-  const unrealized = portfolio.reduce((sum, row) => sum + row.pnl, 0);
-  const invested = portfolio.reduce((sum, row) => sum + row.quantity * row.averageBuyPrice, 0);
+  const unrealized = toBase(portfolio.reduce((sum, row) => sum + row.pnl, 0), "RUB");
+  const invested = toBase(
+    portfolio.reduce((sum, row) => sum + row.quantity * row.averageBuyPrice, 0),
+    "RUB"
+  );
   const realized = events
     .filter((event) => event.type === "SELL")
     .reduce((sum, event) => sum + toBase(sellGain(event), event.currency), 0);
@@ -789,12 +797,11 @@ export async function marketPricesFor(state: LocalState): Promise<MarketPrices> 
 
 /** Стоимость портфеля по данным ценам; бумага без цены — по последней своей. */
 export function portfolioValueAt(state: LocalState, prices: MarketPrices): number {
-  return roundMoney(
-    state.investments.portfolio.reduce((sum, position) => {
-      const price = prices.get(position.ticker) ?? position.currentPrice;
-      return sum + price * position.quantity;
-    }, 0)
-  );
+  const rubles = state.investments.portfolio.reduce((sum, position) => {
+    const price = prices.get(position.ticker) ?? position.currentPrice;
+    return sum + price * position.quantity;
+  }, 0);
+  return roundMoney(convert(rubles, "RUB", state.currency, ratesOf(state)));
 }
 
 // Current market value of the investment portfolio (0 when empty).

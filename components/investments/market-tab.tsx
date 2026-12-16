@@ -72,7 +72,7 @@ export function MarketTab({
                 </Button>
               </DialogTrigger>
               <WatchlistDialog
-                currency={data.currency}
+                currency="RUB"
                 owned={ownedSecurities(data)}
                 onAddTicker={onAddWatchlistTicker}
               />
@@ -98,7 +98,7 @@ export function MarketTab({
                 <WatchlistCard
                   key={security.ticker}
                   security={security}
-                  currency={data.currency}
+                  currency="RUB"
                   expanded={expandedTicker === security.ticker}
                   onToggle={() => onToggle(security.ticker)}
                   onRemove={() => void onRemoveWatchlistItem(security.ticker)}
@@ -110,7 +110,7 @@ export function MarketTab({
       </Card>
 
       {/* Picker (suggestions) — a helper to build a diversified portfolio. */}
-      <SuggestionPicker picker={picker} currency={data.currency} />
+      <SuggestionPicker picker={picker} currency="RUB" />
     </div>
   );
 }

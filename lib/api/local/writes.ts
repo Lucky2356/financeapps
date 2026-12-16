@@ -50,6 +50,7 @@ import {
   upsertTransaction,
   watchRows
 } from "@/lib/api/local/ledger";
+import { deleteRows, categorizeRows } from "@/lib/api/local/bulk";
 import { budgetWarningFor, upsertBudget } from "@/lib/api/local/budgets";
 import { depositToGoal, goalAccount, upsertGoal, withdrawFromGoal } from "@/lib/api/local/goals";
 import { autoPayDebts, payDebt, reopenPaidMonth, upsertLiability } from "@/lib/api/local/debts";
@@ -77,7 +78,7 @@ import { savePlan } from "@/lib/api/local/plan";
 import { recordNetWorthSnapshot } from "@/lib/api/local/overview";
 import { updateFxRates, updateSettings } from "@/lib/api/local/settings";
 import { FAMILY_ACTIONS, unknownFamilyAction } from "@/lib/api/local/family";
-import { apiCount, apiText } from "@/lib/i18n/api-text";
+import { apiCount, apiText, moneyRangeText } from "@/lib/i18n/api-text";
 
 /** Что получает обработчик записи. */
 export type WriteRequest = {
@@ -221,6 +222,8 @@ function importSheets({ state, body }: WriteRequest) {
 
 /** Записи, которые меняют только документ; сохраняет его клиент. */
 export const STATE_WRITES = {
+  "/transactions/categories": ({ state, body }: WriteRequest) => categorizeRows(state, body),
+  "/transactions/delete": ({ state, body }: WriteRequest) => deleteRows(state, body),
   "/accounts": byAction(
     { reconcile: ({ state, body }: WriteRequest) => reconcileAccount(state, body) },
     ({ state, body, method }: WriteRequest) => upsertAccount(state, body, method)
@@ -388,13 +391,15 @@ export const STATE_DELETES = {
       const writeOff = searchParams.get("writeOff") === "1";
       const accountId = searchParams.get("accountId") || goal.linkedAccountId;
       let returnedTo = WRITTEN_OFF;
+      let refund: { accountDelta: number; accountCurrency: string } | undefined;
       if (!writeOff) {
         const account = goalAccount(state, accountId);
-        applyBalance(
-          state,
-          account.id,
-          roundMoney(convert(goal.currentAmount, state.currency, account.currency, ratesOf(state)))
+        const accountDelta = roundMoney(
+          convert(goal.currentAmount, state.currency, account.currency, ratesOf(state))
         );
+        if (accountDelta <= 0) throw new Error(moneyRangeText());
+        refund = { accountDelta, accountCurrency: account.currency };
+        applyBalance(state, account.id, accountDelta);
         returnedTo = account.id;
       }
       state.goalMovements = [
@@ -402,6 +407,7 @@ export const STATE_DELETES = {
           id: id("goalmove"),
           goalId: goal.id,
           accountId: returnedTo,
+          ...refund,
           amount: -goal.currentAmount,
           date: storedTransactionDate(new Date())
         },

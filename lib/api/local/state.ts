@@ -105,6 +105,8 @@ export type LocalState = BookState &
       Stamped<{
         id: string;
         goalId: string;
+        accountDelta?: number;
+        accountCurrency?: string;
         accountId: string;
         amount: number;
         date: string;

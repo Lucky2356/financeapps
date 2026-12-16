@@ -47,7 +47,11 @@ function changes(base: Book, book: Book) {
     add(goals, move.goalId, amount);
     if (typeof move.accountId !== "string") return;
     const currency = cards.get(move.accountId)?.currency;
-    // Исторический курс не записан. Не подставляем сегодняшний.
+    if (move.accountCurrency === currency && typeof move.accountDelta === "number") {
+      add(accounts, move.accountId, sign * cents(move.accountDelta));
+      return;
+    }
+    // Для старых книг исторический курс неизвестен.
     add(accounts, move.accountId, currency === book.currency ? -amount : NaN);
   });
   return { accounts, goals, liabilities };

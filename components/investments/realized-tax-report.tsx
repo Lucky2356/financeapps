@@ -137,11 +137,11 @@ export function RealizedTaxReport() {
                 <Input id="rt-qty" name="quantity" type="number" step="any" min="0.000001" required />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="rt-sell">{t("inv.rt.sellPrice")}</Label>
+                <Label htmlFor="rt-sell">{t("inv.rt.sellPrice")} · {currency}</Label>
                 <Input id="rt-sell" name="sellPrice" type="number" step="any" min="0.000001" required />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="rt-buy">{t("inv.rt.buyPrice")}</Label>
+                <Label htmlFor="rt-buy">{t("inv.rt.buyPrice")} · {currency}</Label>
                 {/* Пусто — возьмём из покупок по FIFO, тех самых, что уйдут из
                     портфеля. Ввести руками можно, если брокер считал иначе. */}
                 <Input
@@ -154,7 +154,7 @@ export function RealizedTaxReport() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="rt-fee">{t("inv.rt.fee")}</Label>
+                <Label htmlFor="rt-fee">{t("inv.rt.fee")} · {currency}</Label>
                 <Input id="rt-fee" name="fee" type="number" step="any" min="0" defaultValue={0} />
               </div>
               <div className="space-y-1">
@@ -176,8 +176,8 @@ export function RealizedTaxReport() {
             </>
           ) : (
             <div className="space-y-1">
-              <Label htmlFor="rt-amount">{t("inv.rt.amount")}</Label>
-              <Input id="rt-amount" name="amount" type="number" step="any" min="0" required />
+              <Label htmlFor="rt-amount">{t("inv.rt.amount")} · {currency}</Label>
+              <Input id="rt-amount" name="amount" type="number" step="any" min="0.01" required />
             </div>
           )}
           <div className="flex items-end">

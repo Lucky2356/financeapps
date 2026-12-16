@@ -107,12 +107,17 @@ describe("удаление части разделённой покупки", ()
         refresh: async () => undefined
       })
     );
+    const confirmed = wholeLedger.transactions.map((item) => item.id);
+    apiClientMock.get.mockResolvedValueOnce(confirmed);
+    apiClientMock.post.mockResolvedValueOnce({ removed: 4 });
     await result.current.bulkDelete();
-    const paths = apiClientMock.delete.mock.calls.map((call) => call[0]);
-    expect(paths).toContain("/transactions?splitGroupId=g1");
-    expect(paths).toContain("/transactions?id=plain");
-    expect(paths).not.toContain("/transactions?id=part-1");
-    expect(paths).toHaveLength(2);
+    expect(apiClientMock.get).toHaveBeenCalledWith("/transactions/deletion?id=part-1&id=plain");
+    expect(apiClientMock.post).toHaveBeenCalledTimes(1);
+    expect(apiClientMock.post).toHaveBeenCalledWith("/transactions/delete", {
+      selected: ["part-1", "plain"],
+      confirmed
+    });
+    expect(apiClientMock.delete).not.toHaveBeenCalled();
     expect(String(confirm.mock.calls[0][0].description)).toContain('"count":4');
     expect(toast.success).toHaveBeenCalledWith('tx.bulk.deleted {"count":4}');
   });

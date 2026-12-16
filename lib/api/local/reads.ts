@@ -44,6 +44,7 @@ import {
 } from "@/lib/api/local/ledger";
 import { goalsPage } from "@/lib/api/local/goals";
 import { debtsPage } from "@/lib/api/local/debts";
+import { deletionIds } from "@/lib/api/local/bulk";
 import { recurringPage } from "@/lib/api/local/recurring";
 import { investmentEventsPage, payoutsPage } from "@/lib/api/local/investments";
 import { categoriesPage, rulesPage, sheetFacts } from "@/lib/api/local/categories";
@@ -257,9 +258,11 @@ function yearRecap({ state, searchParams }: ReadRequest) {
  */
 function transferPairs({ state, searchParams }: ReadRequest) {
   const dismissed = new Set((searchParams.get("dismissed") ?? "").split(",").filter(Boolean));
-  const currencyOf = (accountId: string) =>
-    state.accounts.find((item) => item.id === accountId)?.currency ?? state.currency;
-  return { pairs: findTransferPairs(state.transactions, currencyOf, dismissed) };
+  const active = new Map(
+    state.accounts.filter((a) => !a.isArchived).map((account) => [account.id, account.currency])
+  );
+  const rows = state.transactions.filter((row) => active.has(row.account.id));
+  return { pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed) };
 }
 
 function watchdog({ state }: ReadRequest) {
@@ -379,6 +382,8 @@ function deductions({ state, searchParams }: ReadRequest) {
 
 /** Чтения, которым нужен только документ. */
 export const STATE_READS = {
+  "/transactions/deletion": ({ state, searchParams }: ReadRequest) =>
+    deletionIds(state, searchParams.getAll("id")),
   "/accounts": ({ state }: ReadRequest) => accountsPage(state),
   "/transactions": ({ state, searchParams }: ReadRequest) => transactionsPage(state, searchParams),
   // Moving money between your own accounts is not spending, so a limit must

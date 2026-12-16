@@ -73,6 +73,8 @@ export const en: Messages = {
   "api.debt.rateRange": "The interest rate must be from 0 to 1000%.",
   // Инвестиции
   "api.inv.lotPositive": "Enter a quantity and price greater than zero.",
+  "api.inv.saleCosts":
+    "Check the purchase price and fee. Net proceeds to an account must be positive.",
   "api.inv.salePrice": "Enter a valid sale price greater than zero.",
   "api.ledger.currencyChanged": "Account currency changed. Check the amount again.",
   "api.inv.quantityPositive": "Enter a quantity greater than zero.",

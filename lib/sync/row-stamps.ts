@@ -186,6 +186,11 @@ function decide(
  * примерно в полтора раза и осталась незаметной; 10 000 операций — это лет
  * тринадцать по две записи в день.
  */
+export function unchangedRows(before: unknown, after: unknown): boolean {
+  return Array.isArray(before) && Array.isArray(after) &&
+    before.length === after.length && after.every((row, i) => row === before[i]);
+}
+
 export function stampRows<T extends Record<string, unknown>>(
   next: T,
   previous: Record<string, unknown> | null,
@@ -197,6 +202,7 @@ export function stampRows<T extends Record<string, unknown>>(
     const rows = next[collection];
     if (!Array.isArray(rows)) continue;
 
+    if (unchangedRows(previous?.[collection], rows)) continue;
     const before = indexRows(previous?.[collection], identify);
     let changed = false;
     const stamped = rows.map((row) => {
@@ -305,10 +311,13 @@ export function trackDeletions<T extends Record<string, unknown>>(
   }
 
   for (const [collection, identify] of STAMPED) {
+    if (!kept.size && unchangedRows(previous?.[collection], next[collection])) continue;
     const after = indexRows(next[collection], identify);
 
     // Вернулось — след снимаем.
-    for (const key of after.keys()) kept.delete(tombstoneId(collection, key));
+    if (kept.size) {
+      for (const key of after.keys()) kept.delete(tombstoneId(collection, key));
+    }
 
     if (!previous) continue;
     for (const key of indexRows(previous[collection], identify).keys()) {
