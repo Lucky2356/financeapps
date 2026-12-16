@@ -44,3 +44,14 @@ describe("сравнение месяцев", () => {
     expect(result.expense[0]).toMatchObject({ a: 1000, b: 800, percent: 25 });
   });
 });
+
+it("сравнивает равные периоды при перестановке и совпадении месяцев", () => {
+  const input = {
+    a: "2026-09", b: "2026-10", today: "2026-10-03",
+    rows: [row("2026-09-02", 70), row("2026-09-20", 99), row("2026-10-02", 35), row("2026-10-20", 21)]
+  };
+  expect(compareMonths(input).totals).toMatchObject({ expenseA: 70, expenseB: 35 });
+  expect(compareMonths({ ...input, a: input.b }).expense[0]).toMatchObject({
+    a: 35, b: 35, change: 0, percent: 0
+  });
+});

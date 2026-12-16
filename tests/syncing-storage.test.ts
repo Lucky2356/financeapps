@@ -823,3 +823,14 @@ describe("синхронизирующее хранилище", () => {
     });
   });
 });
+
+it("удаляет из очереди снятую до первой отправки запись", async () => {
+  const disk = new MemoryStorageAdapter();
+  const storage = new SyncingStorageAdapter(disk);
+  await storage.start(new FakeSyncServer(), glue);
+  await storage.flush();
+  storage.stop();
+  await storage.setItem(SLOT, box("draft"));
+  await storage.removeItem(SLOT);
+  expect((await disk.getItem<{ dirty: string[] }>(SYNC_STATE_KEY))?.dirty).toEqual([]);
+});

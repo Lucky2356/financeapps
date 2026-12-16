@@ -144,9 +144,7 @@ export class CashflowForecastService {
       }
     }
 
-    return events.sort(
-      (left, right) => new Date(left.date).getTime() - new Date(right.date).getTime()
-    );
+    return events;
   }
 
   // Interest credited by savings accounts inside the horizon, as income events.
@@ -233,51 +231,26 @@ export class CashflowForecastService {
     dfLocale: typeof ru
   ) {
     const points = [];
-
-    for (let day = 0; day <= horizonDays; day += day === 0 ? 7 : 7) {
+    let income = 0;
+    let expense = 0;
+    let index = 0;
+    // События уже отсортированы. Учитываем каждое один раз, включая последний неполный интервал.
+    for (let day = 0; day <= horizonDays; day = Math.min(day + 7, horizonDays)) {
       const date = addDays(today, day);
-      const dayEvents = events.filter(
-        (event) => differenceInCalendarDays(dayAsLocalDate(event.date), today) <= day
-      );
-      const income = dayEvents
-        .filter((event) => event.type === "INCOME")
-        .reduce((sum, event) => sum + event.amount, 0);
-      const expense = dayEvents
-        .filter((event) => event.type === "EXPENSE")
-        .reduce((sum, event) => sum + event.amount, 0);
-
+      while (index < events.length && dayAsLocalDate(events[index].date) <= date) {
+        const event = events[index++];
+        if (event.type === "INCOME") income += event.amount;
+        if (event.type === "EXPENSE") expense += event.amount;
+      }
       points.push({
-        date: date.toISOString(),
+        date: storedTransactionDate(date),
         label: format(date, "d MMM", { locale: dfLocale }),
         balance: roundMoney(startingBalance + income - expense),
         income: roundMoney(income),
         expense: roundMoney(expense)
       });
+      if (day === horizonDays) break;
     }
-
-    if (
-      points[points.length - 1] &&
-      differenceInCalendarDays(new Date(points[points.length - 1].date), today) !== horizonDays
-    ) {
-      const date = addDays(today, horizonDays);
-      const dayEvents = events.filter(
-        (event) => differenceInCalendarDays(dayAsLocalDate(event.date), today) <= horizonDays
-      );
-      const income = dayEvents
-        .filter((event) => event.type === "INCOME")
-        .reduce((sum, event) => sum + event.amount, 0);
-      const expense = dayEvents
-        .filter((event) => event.type === "EXPENSE")
-        .reduce((sum, event) => sum + event.amount, 0);
-      points.push({
-        date: date.toISOString(),
-        label: format(date, "d MMM", { locale: dfLocale }),
-        balance: roundMoney(startingBalance + income - expense),
-        income: roundMoney(income),
-        expense: roundMoney(expense)
-      });
-    }
-
     return points;
   }
 
@@ -374,7 +347,8 @@ export class CashflowForecastService {
     let balance = startingBalance;
 
     for (const event of events) {
-      balance += event.type === "INCOME" ? event.amount : -event.amount;
+      if (event.type === "INCOME") balance = roundMoney(balance + event.amount);
+      if (event.type === "EXPENSE") balance = roundMoney(balance - event.amount);
       if (balance < 0) return event;
     }
 

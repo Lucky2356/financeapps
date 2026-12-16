@@ -435,8 +435,9 @@ export class SyncingStorageAdapter implements StorageAdapter {
     // общего предка книги, которой здесь уже нет.
     if (syncableKey(key)) await this.inner.removeItem(baseKey(key));
     this.outbox.delete(key);
-    this.dirty.delete(key);
-    if (this.versions[key] !== undefined) {
+    const wasDirty = this.dirty.delete(key);
+    this.inbox.delete(key);
+    if (wasDirty || this.versions[key] !== undefined) {
       delete this.versions[key];
       delete this.stamps[key];
       await this.persist();
@@ -502,7 +503,9 @@ export class SyncingStorageAdapter implements StorageAdapter {
     // Первым делом — забрать всё, что уже лежит на сервере по знакомым ячейкам,
     // и отправить всё, что успели написать без связи.
     for (const key of await this.inner.keys()) {
-      if (syncableKey(key) && sealed(await this.inner.getItem(key))) this.inbox.add(key);
+      // Известные ячейки попадут в очередь ниже без чтения всей книги и фото.
+      if (syncableKey(key) && !Object.hasOwn(this.versions, key) &&
+          sealed(await this.inner.getItem(key))) this.inbox.add(key);
     }
     for (const slot of Object.keys(this.versions)) {
       if (syncableKey(slot)) this.inbox.add(slot);
@@ -713,8 +716,8 @@ export class SyncingStorageAdapter implements StorageAdapter {
     if (!this.loaded) return;
     await this.inner.setItem<Bookkeeping>(SYNC_STATE_KEY, {
       v: 1,
-      versions: this.versions,
-      stamps: this.stamps,
+      versions: { ...this.versions },
+      stamps: { ...this.stamps },
       dirty: [...this.dirty]
     });
   }

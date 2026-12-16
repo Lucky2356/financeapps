@@ -92,3 +92,26 @@ describe("копии на этом устройстве", () => {
     ).rejects.toThrow(/нет/);
   });
 });
+
+it("не перезаписывает копию при совпадении времени", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 8, 29));
+  const client = new LocalApiClient(new MemoryStorageAdapter());
+  const first = await client.post("/backup/local-copies", { action: "take" });
+  const second = await client.post("/backup/local-copies", { action: "take" });
+  expect(first.id).not.toBe(second.id);
+});
+
+it("не заменяет первую книгу, если следующий профиль нечитаем", async () => {
+  const disk = new MemoryStorageAdapter();
+  const client = new LocalApiClient(disk);
+  await client.post("/accounts", { name: "Один", type: "CASH", balance: "1" });
+  const copy = await client.post("/backup/local-copies", { action: "take" });
+  const key = `financeCopy_${copy.id}${LOCAL_COPY_SUFFIX}`;
+  const stored = await disk.getItem<{ states: Record<string, unknown> }>(key);
+  await disk.setItem(key, { ...stored, states: { ...stored!.states, broken: null } });
+  await client.post("/accounts", { name: "Два", type: "CASH", balance: "2" });
+  await expect(client.post("/backup/local-copies", { action: "restore", id: copy.id })).rejects.toThrow();
+  expect(await names(client)).toEqual(["Два", "Один"]);
+  expect(await copies(client)).toHaveLength(1);
+});

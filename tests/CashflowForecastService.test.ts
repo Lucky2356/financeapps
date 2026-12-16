@@ -150,3 +150,20 @@ describe("CashflowForecastService", () => {
     }
   });
 });
+
+it("включает срок на границе прогноза и не предупреждает о дробных остатках", () => {
+  const data = new CashflowForecastService().build({
+    source: "database", currency: "RUB", today: new Date(2026, 9, 1), horizonDays: 9,
+    accounts: [{ id: "cash", type: "CASH", balance: 0.3, name: "Cash", currency: "RUB" }],
+    goals: [], recurringTransactions: [],
+    liabilities: [0.1, 0.2].map((amount, i) => ({
+      id: String(i), name: "Credit", kind: "LOAN", balance: amount, minPayment: amount,
+      dueDay: i ? 10 : 8, autoPay: false
+    } as never))
+  });
+  expect(data.points.map((point) => point.date.slice(0, 10))).toEqual([
+    "2026-10-01", "2026-10-08", "2026-10-10"
+  ]);
+  expect(data.points.map((point) => point.balance)).toEqual([0.3, 0.2, 0]);
+  expect(data.warnings.some((warning) => warning.id === "negative-balance")).toBe(false);
+});

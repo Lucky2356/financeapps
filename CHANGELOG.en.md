@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.9.0] — 2026-12-16
+
+This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.
+
+### Fixed
+- **Storage.** Unchanged edits skip encryption. Sync skips redundant reads of known books and receipt photos.
+- **Recovery.** A failed profile check stops restoration before any book is replaced. Copies created in the same millisecond keep distinct IDs.
+- **Forecast.** The chart counts each payment once and includes the last day. Rounding no longer triggers false overdraft alerts. Filters and long names fit narrow screens.
+- **Reports.** Comparisons use equal periods regardless of which side holds the current month. Comparing a month to itself shows zero change.
+
 ## [2.8.7] — 2026-12-16
 
 Bulk actions now save the book once. Account history keeps the original amounts of new foreign-currency goal deposits.

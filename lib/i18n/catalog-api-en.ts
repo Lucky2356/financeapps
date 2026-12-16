@@ -308,7 +308,7 @@ export const en: Messages = {
   "api.server.request_answered":
     "This code has already been answered. Show a new one on the new device.",
   "api.copy.partlyUnreadable":
-    "Part of the copy could not be read, so those profiles were not restored. The copy is still there — please report this without deleting anything.",
+    "Could not read all profiles. Restoration was cancelled. The copy is still available.",
   "api.save.rejected":
     "Not saved: a value is not allowed (too long, empty or out of range) — field {where}. Correct it and save again.",
   "api.ai.noKey": "No API key is set for the selected AI provider.",

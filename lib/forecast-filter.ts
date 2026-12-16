@@ -30,3 +30,13 @@ export function filterForecastEvents(
       (!filter.category || event.category === filter.category)
   );
 }
+
+export function availableForecastFilter(
+  filter: ForecastEventFilter,
+  options: ReturnType<typeof forecastFilterOptions>
+): ForecastEventFilter {
+  return {
+    account: options.accounts.includes(filter.account) ? filter.account : "",
+    category: options.categories.includes(filter.category) ? filter.category : ""
+  };
+}

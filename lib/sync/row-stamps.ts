@@ -298,7 +298,14 @@ export function trackDeletions<T extends Record<string, unknown>>(
   }
 
   for (const [collection, identify] of STAMPED) {
-    if (!kept.size && unchangedRows(previous?.[collection], next[collection])) continue;
+    if (unchangedRows(previous?.[collection], next[collection])) {
+      // Удаления в других таблицах не требуют индекса всего журнала.
+      if (![...kept.values()].some((mark) => mark.collection === collection)) continue;
+      for (const key of indexRows(next[collection], identify).keys()) {
+        kept.delete(tombstoneId(collection, key));
+      }
+      continue;
+    }
     const after = indexRows(next[collection], identify);
 
     // Вернулось — след снимаем.

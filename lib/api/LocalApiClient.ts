@@ -21,7 +21,7 @@ import {
 } from "@/lib/api/local/writes";
 import { normalizePath, routeOf, toFormObject } from "@/lib/api/local/helpers";
 import { freezeLedgerOutsideProduction } from "@/lib/api/freeze-state";
-import { STAMPED, stampRows, trackDeletions, unchangedRows } from "@/lib/sync/row-stamps";
+import { STAMPED, sameValue, stampRows, trackDeletions, unchangedRows } from "@/lib/sync/row-stamps";
 import { localStateSchema, salvageLocalState } from "@/lib/api/local/schemas";
 import { orphanedPhotos, type PhotoPlace } from "@/lib/photos/receipt-photo";
 import { KEPT_PHOTO_DAYS } from "@/lib/photos/kept-photos";
@@ -442,7 +442,7 @@ export class LocalApiClient implements ApiClient {
           "elsewhere"
         );
       }
-      return structuredClone(migrated);
+      return migrated;
     }
     // Nothing below may overwrite what is stored: the only reason we are here
     // is that this build cannot read it, and "cannot read" is not "may erase".
@@ -453,7 +453,7 @@ export class LocalApiClient implements ApiClient {
       const initial = createInitialState();
       await this.storage.setItem(key, initial);
       this.stateCache = { key, state: freezeLedgerOutsideProduction(structuredClone(initial)) };
-      return structuredClone(initial);
+      return initial;
     }
 
     const storedVersion = (existing as { schemaVersion?: unknown })?.schemaVersion;
@@ -535,6 +535,10 @@ export class LocalApiClient implements ApiClient {
         ? state
         : trackDeletions(stampRows(state, previous, now), previous, now);
     assertStorable(next, options.stamp === false ? null : now);
+    // Только обычные правки прогретой книги. Восстановление всегда пишет на диск.
+    if (options.stamp !== false && options.trash !== false &&
+        this.stateCache?.key === key && previous === this.stateCache.state &&
+        sameValue(next, previous)) return;
     await this.storage.setItem(key, next);
     // Без копии: следующая запись всё равно начнёт с writableCopy, а чтения
     // книгу не трогают (см. freeze-state.ts — вне поставки она заморожена).

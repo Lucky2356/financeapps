@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.9.0",
+    "date": "2026-12-16",
+    "summary": "This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Storage.",
+            "text": "Unchanged edits skip encryption. Sync skips redundant reads of known books and receipt photos."
+          },
+          {
+            "lead": "Recovery.",
+            "text": "A failed profile check stops restoration before any book is replaced. Copies created in the same millisecond keep distinct IDs."
+          },
+          {
+            "lead": "Forecast.",
+            "text": "The chart counts each payment once and includes the last day. Rounding no longer triggers false overdraft alerts. Filters and long names fit narrow screens."
+          },
+          {
+            "lead": "Reports.",
+            "text": "Comparisons use equal periods regardless of which side holds the current month. Comparing a month to itself shows zero change."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.8.7",
     "date": "2026-12-16",
     "summary": "Bulk actions now save the book once. Account history keeps the original amounts of new foreign-currency goal deposits.",
@@ -667,77 +696,6 @@
           {
             "lead": "The Filters panel near the bottom of a phone screen",
             "text": "opened downwards — under the bottom navigation bar. Now, if there is no room below, it opens upwards."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.4",
-    "date": "2026-10-15",
-    "summary": "📱 Transactions on a phone is more compact and no longer slides sideways, “Safe to spend” remembers last month, “Until payday” supports several paydays, the Sheet gets a chart and templates — and seven fixes, including password changes on the service and cp1251 statements.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Added",
-        "items": [
-          {
-            "lead": "“Until payday” — several paydays.",
-            "text": "You can pick several days of the month (advance and salary, “last day of the month”), a day of the week or “every day”. The forecast runs to the nearest payday. From your history the app guesses both the advance and the salary if they arrive regularly. The old setting — a single day — keeps working."
-          },
-          {
-            "lead": "Sheet:",
-            "text": "a “Total by month” chart above the table (tapping a bar takes you to that month); highlighting of spending above usual (“34% above usual” — against the median of past months); templates for a new sheet — “Family budget”, “Renovation”, “Holiday”, “From scratch”."
-          }
-        ]
-      },
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "“Safe to spend today” takes last month's result into account.",
-            "text": "What was left over is added to this month's budget, and an overspend is subtracted; in “How it adds up” it is a separate line."
-          },
-          {
-            "lead": "Transactions on a phone:",
-            "text": "filters and search are the first card on the screen, in an even grid with one right edge; the button for rarely used settings is in the heading row. Transaction cards are almost half as tall: the paperclip and bin sit in one row with the amount, and the date is not repeated under the day heading. The day heading is brighter and sticks to the top while you scroll through that day."
-          },
-          {
-            "lead": "Sheet:",
-            "text": "help opens by itself only the first time; months are abbreviated consistently (Jan … Nov Dec); the month result is called “Total” everywhere; a negative Total is red digits with a red line; the floating “+” on desktop no longer covers the Total column."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "The screen slid sideways on a phone",
-            "text": "as your finger moved: the window stretched to the widest content. Now the shell clips it."
-          },
-          {
-            "lead": "Password changes and resets did not reach the sync service",
-            "text": "— the old password still let a new device in. Now the new password goes to the service right away or, without a connection, at the first opportunity."
-          },
-          {
-            "lead": "Restoring the service from a backup",
-            "text": "is now noticed by the device even if other devices have written further: fresh records are not lost."
-          },
-          {
-            "lead": "A debt payment restored from the trash together with its account",
-            "text": "did not reduce the debt; a debt and a payment restored one after the other were deducted twice. Now the result is the same in any order."
-          },
-          {
-            "lead": "cp1251 statements in the Windows and Android apps",
-            "text": "came out as gibberish — now they read the same as in the browser."
-          },
-          {
-            "lead": "Words with numbers:",
-            "text": "“1 days” and wrong Russian plural forms — now “1 day” and the right form for every number across the app."
-          },
-          {
-            "lead": "English mode:",
-            "text": "dates, amounts and percentages were formatted the Russian way, and currency and sector names were in Russian."
           }
         ]
       }
