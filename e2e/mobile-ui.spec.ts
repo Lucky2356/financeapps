@@ -27,11 +27,13 @@ const routes = [
   "/trips",
   "/what-if"
 ];
-const sizes = [[320, 568], [390, 844], [430, 932]] as const;
+const sizes = [[320, 568], [390, 844], [430, 932], [1366, 768]] as const;
 test.skip(process.env.MOBILE_AUDIT !== "1", "Run only in the visual audit");
-test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+
 
 for (const [width, height] of sizes) {
+  test.describe(String(width), () => {
+  test.use({ hasTouch: width < 768, isMobile: width < 768, deviceScaleFactor: 1 });
   for (const theme of ["light", "dark"] as const) {
     test(`${width} ${theme}`, async ({ page }) => {
       test.setTimeout(300_000);
@@ -68,14 +70,23 @@ for (const [width, height] of sizes) {
 
       for (const route of routes) {
         await openSettled(page, route);
-        if (route === "/import") await expect(page).toHaveURL(/settings.*section=data/);
-        else expect(new URL(page.url()).pathname.replace(/\/$/, "") || "/").toBe(route);
-        await shot(route.slice(1).replace("/", "-") || "home", width === 390);
+        expect(new URL(page.url()).pathname.replace(/\/$/, "") || "/").toBe(route);
+        await shot(route.slice(1).replace("/", "-") || "home", width === 390 || width === 1366);
       }
       await openSettled(page, "/transactions?period=all");
+      await page.getByTestId("tx-period-toggle").click();
+      await shot("expanded-filters");
+      await page.getByTestId("tx-period-toggle").click();
+      if(width < 768) {
       await page.getByTestId("tx-card").first().scrollIntoViewIfNeeded();
       await page.getByTestId("tx-card").first().evaluate(el => el.scrollIntoView({ block: "center" }));
       await shot("ledger");
+      await page.getByRole("button", {name:"Все разделы", exact:true}).first().click();
+      await shot("sections");
+      }
+      await openSettled(page, "/investments");
+      await page.getByRole("button", { name: "Добавить первую бумагу" }).click();
+      await shot("investment-add");
       await openSettled(page, "/");
       await expect(page.getByTestId("stat-skeleton").first()).toBeHidden({ timeout: 35000 });
       await page.waitForTimeout(700);
@@ -86,7 +97,8 @@ for (const [width, height] of sizes) {
         await shot("settings-" + section);
       }
       await openSettled(page, "/");
-      await page.getByRole("navigation").getByRole("button", { name: "Быстрое добавление операции" }).tap();
+      const plus = page.getByRole("button", { name: "Быстрое добавление операции" });
+      await plus.click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel("Сумма").fill("1234");
       await shot("add");
@@ -94,7 +106,7 @@ for (const [width, height] of sizes) {
       await shot("add-short");
       await page.setViewportSize(viewport);
       await page.waitForTimeout(400);
-      await dialog.getByLabel("Категория").tap();
+      await dialog.getByLabel("Категория").click();
       await expect(page.getByRole("listbox")).toBeVisible();
       await shot("categories-open");
       await page.keyboard.press("Escape");
@@ -102,9 +114,36 @@ for (const [width, height] of sizes) {
       await save.scrollIntoViewIfNeeded();
       await shot("add-bottom");
       await openSettled(page, "/transactions?period=all");
+      if (width < 768) {
       await page.locator('[data-testid=tx-card] button[aria-label="Изменить"]').first().tap({ timeout: 6000 });
       await expect(page.getByRole("dialog").first()).toBeVisible();
       await shot("edit");
+      }
+      await openSettled(page,"/debts");
+      await page.getByRole("button", {name:"Добавить долг"}).first().click();
+      await dialog.locator('[name=name]').fill("Кредит");
+      await dialog.locator('[name=balance]').fill("30000");
+      await dialog.locator('select[name=paymentCategoryId]').selectOption({label:"Продукты"});
+      await dialog.locator('select[name=paymentCategoryId]').scrollIntoViewIfNeeded();
+      await shot("debt-form");
+      await dialog.getByRole("button", {name:"Сохранить"}).click();
+      await expect(dialog).toBeHidden();
+      await plus.click();
+      await dialog.getByLabel("Сумма").fill("1234");
+      await dialog.getByLabel("Категория").click();
+      await page.getByRole("option",{name:"Продукты"}).first().click();
+      await expect(dialog.locator('select[name=paymentLink] option:checked')).toContainText("Кредит");
+      await shot("repayment");
+      await dialog.locator('button[type=submit]').last().click();
+      await expect(dialog).toBeHidden();
+      await openSettled(page,"/debts");
+      await expect(page.locator("main")).toContainText(/28\s*766/);
+      await shot("after-payment");
+      await page.getByRole("link",{name:/Операции по долгу/}).first().click();
+      await expect(page).toHaveURL(/liabilityId=/);
+      await expect(page.locator("main")).toContainText(/1\s*234/);
+      await shot("history");
     });
   }
+  });
 }
