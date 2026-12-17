@@ -59,7 +59,7 @@ export function SettingsNav({
       <nav
         aria-label={t("set.sections")}
         data-testid="settings-nav"
-        className="overflow-hidden rounded-xl border bg-card lg:border-0 lg:bg-transparent"
+        className="overflow-hidden rounded-2xl bg-card lg:bg-transparent"
       >
         <ul className="divide-y divide-border/60 lg:space-y-0.5 lg:divide-y-0">
           {sections.map((section) => {
@@ -82,10 +82,10 @@ export function SettingsNav({
                       "flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors lg:size-8",
                       isActive
                         ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground group-hover:text-foreground"
+                        : "text-muted-foreground group-hover:text-primary"
                     )}
                   >
-                    <Icon className="size-4" />
+                    <Icon strokeWidth={1.7} className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span

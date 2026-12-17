@@ -9,4 +9,4 @@
  * четверть — кнопка отзывается раньше, чем откроется окно.
  */
 export const FAB_RING =
-  "items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_24px_-8px_hsl(var(--primary)/0.7)] ring-4 ring-background transition-[filter,transform] duration-200 hover:brightness-110 active:scale-90 [&>svg]:transition-transform [&>svg]:duration-300 hover:[&>svg]:rotate-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring";
+  "items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm ring-2 ring-background transition-[filter,transform] duration-200 hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring";

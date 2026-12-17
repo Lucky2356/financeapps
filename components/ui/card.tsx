@@ -6,8 +6,6 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      // Nocturne cards: the surface, the medium radius, and a hairline ring as the
-      // whole of their elevation — no drop shadow at rest.
       className={cn("rounded-2xl bg-card text-card-foreground", className)}
       {...props}
     />

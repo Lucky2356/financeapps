@@ -16,7 +16,6 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/75 active:bg-muted",
         ghost: "text-primary hover:bg-primary/10 active:bg-primary/[0.18]",
         link: "text-primary underline-offset-4 hover:underline",
-        // The one solid control in the system: the round add button.
         accent: "bg-primary text-primary-foreground shadow-soft hover:brightness-110"
       },
       size: {

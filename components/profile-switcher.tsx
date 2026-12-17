@@ -51,7 +51,7 @@ export function ProfileSwitcher({ compact = false }: { compact?: boolean }) {
 /** The tile itself — the same one whether profiles loaded or not. */
 function Logo({ color }: { color?: string }) {
   return (
-    <span className="relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-sidebar-accent text-white shadow-sm">
+    <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
       <CircleDollarSign className="size-[18px]" />
       {/* Whose data is open, as a dot on the mark — visible even when the
           sidebar is collapsed to icons. */}

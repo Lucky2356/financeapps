@@ -47,7 +47,7 @@ export function MobileTopBar() {
               связи узнавали, только зайдя в настройки. Пустое место, если
               синхронизация выключена и споров нет. */}
           <SyncStatusIndicator />
-          <AmountsToggle className="border-transparent" />
+          <AmountsToggle className="size-11 border-transparent" />
           <button
             type="button"
             aria-label={t("shell.search")}
@@ -109,17 +109,14 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={t("set.sections")}
-      className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t bg-background px-1 pb-[max(env(safe-area-inset-bottom),0.625rem)] pt-2.5 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t bg-background px-1 pb-[max(env(safe-area-inset-bottom),0.625rem)] pt-1.5 md:hidden"
     >
       {primaryItems.slice(0, 2).map(navItem)}
       <button
         type="button"
         aria-label={t("qa.fabAria")}
         onClick={() => window.dispatchEvent(new Event("quick-add-open"))}
-        // Lifted out of the bar so it reads as the one primary action. The ring
-        // is the bar's own colour, which turns the overlap into a deliberate
-        // notch instead of a circle that happens to sit on the edge.
-        className={cn(FAB_RING, "-mt-7 flex size-14 shrink-0")}
+        className={cn(FAB_RING, "-mt-1 flex size-12 shrink-0")}
       >
         <Plus className="size-6" strokeWidth={2.2} />
       </button>
