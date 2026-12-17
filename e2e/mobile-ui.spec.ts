@@ -82,19 +82,12 @@ for (const [width, height] of sizes) {
         await shot(route.slice(1).replace("/", "-") || "home", width === 390 || width === 1366);
       }
       await openSettled(page, "/transactions?period=all");
-      if(width < 768) {
-        await page.getByRole("button",{name:/Сводка ↓/}).click();
-        await expect(page.getByTestId("month-summary")).toBeInViewport();
-      }
-      const summary = page.getByTestId("month-summary");
-      if(width >= 768) await summary.locator("summary").click();
-      await expect(summary.getByTestId("stat-grid")).toBeVisible();
+      const view = page.getByRole("radiogroup",{ name:"Вид" });
+      await view.getByText("Сводка").click();
+      await expect(page.getByTestId("month-summary").getByTestId("stat-grid")).toBeVisible();
       await shot("month");
-      await expect(summary.locator("summary")).toHaveCount(1);
-      if(width < 768) {
-        await summary.getByRole("button",{name:/К операциям/}).click();
-        await expect(page.getByTestId("tx-filters")).toBeInViewport();
-      } else await summary.locator("summary").click();
+      await view.getByText("Список").click();
+      await expect(page.getByTestId("tx-filters")).toBeVisible();
       if (height <= 680) await page.locator(".ledger-toggle").click();
       await page.getByTestId("tx-period-toggle").click();
       await shot("expanded-filters");
@@ -106,9 +99,11 @@ for (const [width, height] of sizes) {
       await page.getByRole("button",{name:"Действия с операцией"}).first().click();
       await shot("actions");
       await page.keyboard.press("Escape");
-      await page.getByRole("button", {name:"Все разделы", exact:true}).first().click();
+      const nav = page.locator('[data-testid=hub-tabs][data-surface=mobile]');
+      await expect(page.getByRole("button",{name:"Все разделы"})).toHaveCount(0);
+      await nav.getByRole("link",{name:"Данные"}).scrollIntoViewIfNeeded();
       await shot("sections");
-      await page.getByRole("dialog").getByRole("link",{name:"Данные"}).click();
+      await nav.getByRole("link",{name:"Данные"}).click();
       await expect(page).toHaveURL(/\/import\/?$/);
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(page.getByRole("button",{name:"Скачать копию"})).toBeVisible();
@@ -138,10 +133,12 @@ for (const [width, height] of sizes) {
       await expect(buy).toBeHidden({timeout:30000});
       const holding = width >= 768 ? page.getByRole("table").getByText("GAZP",{exact:true}).first() : page.getByTestId("holding-average").filter({hasText:/10 шт\. · средняя 100/}).filter({visible:true}).first();
       await expect(holding).toBeVisible({timeout:30000});
-      await page.getByRole("button",{name:/Ваши бумаги.*↓/}).click();
-      await expect(page.locator("#portfolio-holdings")).toBeInViewport();
+      await expect(page.locator("#portfolio-holdings")).toBeVisible();
       await holding.scrollIntoViewIfNeeded();
       await shot("portfolio");
+      await page.getByTestId("section-tabs").getByRole("button",{name:"Анализ"}).click();
+      await expect(page.getByTestId("stat-grid").first()).toBeVisible();
+      await shot("portfolio-analysis");
       await openSettled(page,"/investments");
       const history=page.getByTestId("purchase-debits");
       await history.locator("summary").first().click();

@@ -1,4 +1,4 @@
-name: UI audit 2.11
+name: UI audit 2.12
 on:
   push:
     branches: [audit/mobile-ui]
@@ -19,7 +19,7 @@ jobs:
       - run: cp e2e/mobile-ui.spec.ts "$RUNNER_TEMP/capture.ts"
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/v2.11.0
+          ref: 1cc8c9ba21b41452bd4c6e15116e278c4614df8e
           persist-credentials: false
       - run: cp "$RUNNER_TEMP/capture.ts" e2e/mobile-ui.spec.ts
       - uses: actions/setup-node@v7
