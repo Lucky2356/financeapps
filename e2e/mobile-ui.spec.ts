@@ -96,7 +96,7 @@ for (const [width, height] of sizes) {
       await page.waitForTimeout(700);
       await page.evaluate(() => window.scrollBy(0, innerHeight * 0.75));
       await shot("home-scroll");
-      await page.getByTestId("breakdown-legend").locator("button:enabled").first().click();
+      await page.getByTestId("breakdown-card").filter({hasText:"Расходы по категориям"}).getByTestId("breakdown-legend").locator("button:enabled").first().click();
       const journal = page.getByRole("link",{name:/Открыть операции/});
       await expect(journal).toBeVisible();
       await shot("category-details");
@@ -134,7 +134,10 @@ for (const [width, height] of sizes) {
       await page.getByRole("button", {name:"Добавить долг"}).first().click();
       await dialog.locator('[name=name]').fill("Кредит");
       await dialog.locator('[name=balance]').fill("30000");
-      await dialog.locator('select[name=paymentCategoryId]').selectOption({label:"Продукты"});
+      await dialog.getByRole("button",{name:"+ Новая",exact:true}).click();
+      await page.locator("#qc-category-name").fill("Взносы");
+      await page.locator("form:has(#qc-category-name) button[type=submit]").click();
+      await expect(dialog.locator('select[name=paymentCategoryId] option:checked')).toContainText("Взносы");
       await dialog.locator('select[name=paymentCategoryId]').scrollIntoViewIfNeeded();
       await shot("debt-form");
       await dialog.getByRole("button", {name:"Сохранить"}).click();
@@ -142,7 +145,7 @@ for (const [width, height] of sizes) {
       await plus.click();
       await dialog.getByLabel("Сумма").fill("1234");
       await dialog.getByLabel("Категория").click();
-      await page.getByRole("option",{name:"Продукты"}).first().click();
+      await page.getByRole("option",{name:"Взносы"}).first().click();
       await expect(dialog.locator('select[name=paymentLink] option:checked')).toContainText("Кредит");
       await shot("repayment");
       await dialog.locator('button[type=submit]').last().click();
@@ -154,15 +157,15 @@ for (const [width, height] of sizes) {
       await expect(page).toHaveURL(/liabilityId=/);
       await expect(page.locator("main")).toContainText(/1\s*234/);
       await shot("history");
-      const addFood = async () => {
+      const startContribution = async () => {
         await plus.click();
         await dialog.getByLabel("Сумма").fill("111");
         await dialog.getByLabel("Категория").click();
-        await page.getByRole("option",{name:"Продукты"}).first().click();
+        await page.getByRole("option",{name:"Взносы"}).first().click();
       };
       const link = dialog.locator('select[name=paymentLink]');
       await openSettled(page,"/debts");
-      await addFood();
+      await startContribution();
       await link.selectOption("none");
       await expect(link).toHaveValue("none");
       await save.click();
@@ -172,10 +175,10 @@ for (const [width, height] of sizes) {
       await page.getByRole("button",{name:"Добавить долг"}).first().click();
       await dialog.locator('[name=name]').fill("Ноутбук");
       await dialog.locator('[name=balance]').fill("7000");
-      await dialog.locator('select[name=paymentCategoryId]').selectOption({label:"Продукты"});
+      await dialog.locator('select[name=paymentCategoryId]').selectOption({label:"Взносы"});
       await dialog.getByRole("button", {name:"Сохранить"}).click();
       await expect(dialog).toBeHidden();
-      await addFood();
+      await startContribution();
       await expect(link).toHaveValue("");
       await expect(link).toHaveJSProperty("required",true);
       await shot("two-debts");
