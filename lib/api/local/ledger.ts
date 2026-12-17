@@ -12,7 +12,7 @@ import { exchange, parseRate } from "@/lib/transactions/fx";
 import { convert, isSupportedCurrency } from "@/lib/currency";
 import { isUsableMoney, MAX_MONEY, roundMoney } from "@/lib/utils";
 import { apiCount, apiText, moneyRangeText } from "@/lib/i18n/api-text";
-import { baseAmountContext, baseAmountOf } from "@/lib/transactions/base-amount";
+import { baseAmountContext, baseAmountOf, toBaseRows } from "@/lib/transactions/base-amount";
 import {
   isTransfer,
   isTransferCategoryLabel,
@@ -39,6 +39,7 @@ import {
 } from "@/lib/api/local/state";
 import {
   applyBalance,
+  saleIds,
   archivedAccountNamed,
   findOrCreateAccount,
   findOrCreateAppAccount,
@@ -1141,6 +1142,8 @@ export function transactionsPage(
     : Math.min(100, Math.max(10, Number.isFinite(askedLimit) ? askedLimit : 20));
   const criteria = criteriaFromParams(searchParams);
   const debtId = searchParams.get("liabilityId");
+  const sales = saleIds(state);
+  const omitSales = criteria.type === "INCOME" || searchParams.get("excludeSales") === "1";
   const noTransfers = searchParams.get("excludeTransfers") === "1";
   const filters = {
     from: criteria.from,
@@ -1164,6 +1167,7 @@ export function transactionsPage(
   // и поиск суммой — тоже: иначе 100 $ (9 000 ₽) не находились по «от 5 000».
   const filtered = sortTransactions(
     state.transactions.filter((transaction) =>
+      (!omitSales || !sales.has(transaction.id)) &&
       (!debtId || transaction.liabilityId === debtId) && (!noTransfers || !isTransfer(transaction)) && matchesCriteria(transaction, criteria, amountOf)
     ),
     parseSort(searchParams.get("sort")),
@@ -1198,7 +1202,7 @@ export function transactionsPage(
   for (const row of filtered) {
     const day = row.date.slice(0, 10);
     const daily = dayTotals[day] ??= { income: 0, expense: 0 };
-    if (!countTransfers && isTransfer(row)) continue;
+    if (sales.has(row.id) || (!countTransfers && isTransfer(row))) continue;
     const side = row.type === "INCOME" ? "income" : "expense";
     daily[side] = roundMoney(daily[side] + amountOf(row));
     if (row.type === "INCOME") totals.income += baseAmountOf(row, context);
@@ -1211,11 +1215,13 @@ export function transactionsPage(
   const rows = filtered.slice(start, start + limit).map((row) => {
     const base = baseAmountOf(row, context);
     const display = base === row.amount ? row : { ...row, baseAmount: base };
+    if (sales.has(row.id)) return { ...display, investmentSale: true };
     return row.liabilityId ? { ...display, liabilityName: debtNames.get(row.liabilityId) } : display;
   });
 
   return {
     source: "database",
+    currency: state.currency,
     transactions: rows,
     dayTotals,
     accounts: accountsPage(state).accounts,
@@ -1226,7 +1232,7 @@ export function transactionsPage(
     // on the current month, so an operation dated a year out is not merely
     // easy to miss — it is not on the page at all, while its money has
     // already left the balance.
-    futureDated: futureDated(state.transactions),
+    futureDated: futureDated(toBaseRows(state.transactions, context)),
     totals,
     pagination: {
       page,
@@ -1243,6 +1249,7 @@ export function importReferences(state: LocalState): ImportPageData {
     source: "database",
     accounts: accountsPage(state).accounts,
     categories: [...state.categories],
+    currency: state.currency,
     currencyRates: ratesOf(state),
     lastBackupAt: state.lastBackupAt,
     backupReminderDue: isBackupReminderDue(state.lastBackupAt)

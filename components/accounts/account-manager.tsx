@@ -1,6 +1,7 @@
 "use client";
 
-import { Edit2, Plus, ReceiptText, Scale, Trash2, WalletCards } from "lucide-react";
+import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
+import { ArrowRightLeft, Edit2, Plus, ReceiptText, Scale, Trash2, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -58,6 +59,14 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
   const [archivingAccount, setArchivingAccount] = useState<
     AccountsPageData["accounts"][number] | null
   >(null);
+  const [query, setQuery] = useState("");
+  const [order, setOrder] = useState("default");
+  const visible = pageData.accounts.filter(a =>
+    [a.name, a.currency, t(`accountType.${a.type}`)].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  );
+  if (order === "balance") visible.sort((a, b) => (b.baseBalance ?? b.balance) - (a.baseBalance ?? a.balance));
+  if (order === "name") visible.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const transfer = (fromAccountId: string) => requestQuickAdd({ type: "TRANSFER", fromAccountId });
   const [addOpen, setAddOpen] = useState(false);
   const [reconciling, setReconciling] = useState<AccountsPageData["accounts"][number] | null>(null);
   const [editingAccount, setEditingAccount] = useState<AccountsPageData["accounts"][number] | null>(
@@ -175,6 +184,20 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
             />
           ) : (
             <>
+              {(pageData.accounts.length > 3 || query || order !== "default") && (
+                <div className="mb-3 flex items-center gap-2">
+                  <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+                    aria-label={t("rev.find")} placeholder={t("rev.find")}
+                    className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
+                  <select value={order} aria-label={t("rev.sort")} onChange={event => setOrder(event.target.value)}
+                    className="h-11 max-w-[44%] rounded-xl border bg-card px-2 text-sm">
+                    <option value="default">{t("acc.title")}</option>
+                    <option value="balance">{t("rev.byBalance")}</option>
+                    <option value="name">{t("rev.byName")}</option>
+                  </select>
+                </div>
+              )}
+              {!visible.length && <p role="status" className="my-4 text-center text-sm text-muted-foreground">{t("rev.noAccounts")}</p>}
               <div className="hidden md:block">
                 <Table>
                   <TableHeader>
@@ -187,7 +210,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pageData.accounts.map((account) => (
+                    {visible.map((account) => (
                       <TableRow key={account.id} className="group reveal transition-colors hover:bg-primary/5">
                         <TableCell className="font-medium">
                           <Link
@@ -209,6 +232,9 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                         </TableCell>
                         <TableCell>
                           <div className="flex justify-end gap-1">
+                            {pageData.accounts.length > 1 && <Button variant="ghost" size="icon"
+                              aria-label={t("rev.from", { name: account.name })} title={t("rev.send")}
+                              onClick={() => transfer(account.id)}><ArrowRightLeft /></Button>}
                             <Button
                               asChild
                               variant="ghost"
@@ -266,8 +292,8 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
               </div>
 
               <div className="stagger grid gap-3 md:hidden">
-                {pageData.accounts.map((account) => (
-                  <div key={account.id} className="reveal rounded-xl border bg-card p-4 transition-shadow hover:shadow-soft-sm">
+                {visible.map((account) => (
+                  <div key={account.id} className="reveal rounded-xl bg-muted/40 p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="flex items-center gap-2 font-semibold [overflow-wrap:anywhere]"><WalletCards aria-hidden className="size-4 shrink-0 text-primary" />{account.name}</p>
@@ -280,20 +306,25 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                         <AnimatedMoney value={account.balance} currency={account.currency} />
                       </p>
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button asChild variant="outline" size="sm">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      {pageData.accounts.length > 1 && (
+                        <Button size="sm" className="min-h-11 flex-1 px-2" aria-label={t("rev.from", { name: account.name })}
+                          onClick={() => transfer(account.id)}><ArrowRightLeft />{t("rev.send")}</Button>
+                      )}
+                      <Button asChild variant="outline" size="sm" className="min-h-11 flex-1 px-2">
                         <Link href={`/transactions?accountId=${encodeURIComponent(account.id)}`}>
                           <ReceiptText className="size-4" />
                           {t("common.transactions")}
                         </Link>
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => setReconciling(account)}>
+                      <div className="flex w-full flex-wrap items-center justify-between gap-1">
+                      <Button variant="ghost" size="sm" className="min-h-10 px-2" onClick={() => setReconciling(account)}>
                         <Scale className="size-4" />
                         {t("recon.short")}
                       </Button>
                       <Button
-                        variant="outline"
-                        size="sm"
+                        variant="ghost"
+                        size="sm" className="min-h-10 px-2"
                         onClick={() => setEditingAccount(account)}
                       >
                         <Edit2 className="size-4" />
@@ -305,11 +336,12 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                           void removeAccount(account);
                         }}
                       >
-                        <Button type="submit" variant="outline" size="sm">
+                        <Button type="submit" variant="ghost" size="sm" className="min-h-10 px-2">
                           <Trash2 className="size-4 text-destructive" />
                           {t("common.archive")}
                         </Button>
                       </form>
+                      </div>
                     </div>
                   </div>
                 ))}

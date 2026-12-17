@@ -8,7 +8,7 @@ import { chartTokens } from "@/lib/charts/palette";
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 
-export function ExpenseCategoryChart({ data, onSlice }: { data: ChartDatum[]; onSlice?: (index: number) => void }) {
+export function ExpenseCategoryChart({ data, onSlice, currency }: { data: ChartDatum[]; currency?: string; onSlice?: (index: number) => void }) {
   const { t } = useI18n();
   // The hole in the middle of a ring is where the eye goes first, and it was
   // empty: the sum the slices add up to had to be looked for elsewhere on the
@@ -17,7 +17,7 @@ export function ExpenseCategoryChart({ data, onSlice }: { data: ChartDatum[]; on
 
   return (
     <div
-      className="relative h-72 w-full sm:h-80"
+      className="relative h-56 w-full sm:h-64"
       role="img"
       aria-label={t("chart.aria.expenseCategory")}
     >
@@ -29,15 +29,15 @@ export function ExpenseCategoryChart({ data, onSlice }: { data: ChartDatum[]; on
             style={onSlice ? { cursor: "pointer" } : undefined}
             dataKey="value"
             nameKey="name"
-            innerRadius="48%"
-            outerRadius="78%"
-            paddingAngle={2}
+            innerRadius="58%"
+            outerRadius="88%"
+            paddingAngle={data.length > 30 ? 0 : 1.5}
           >
             {data.map((entry) => (
               <Cell key={entry.name} fill={entry.fill ?? chartTokens.primary} />
             ))}
           </Pie>
-          <Tooltip {...chartTooltipProps} formatter={(value) => formatCurrency(Number(value))} />
+          <Tooltip {...chartTooltipProps} formatter={(value) => formatCurrency(Number(value), currency)} />
         </PieChart>
       </ResponsiveContainer>
 
@@ -48,7 +48,7 @@ export function ExpenseCategoryChart({ data, onSlice }: { data: ChartDatum[]; on
         <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
           {t("chart.total")}
         </span>
-        <span className="num text-lg font-semibold">{formatCurrency(total)}</span>
+        <span className="num max-w-[48%] text-center text-base font-semibold [overflow-wrap:anywhere]">{formatCurrency(total, currency)}</span>
       </div>
     </div>
   );

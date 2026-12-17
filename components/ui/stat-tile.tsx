@@ -27,6 +27,7 @@ export function StatTile({
   visual,
   href,
   hint,
+  compact = false,
   loading = false
 }: {
   label: string;
@@ -45,6 +46,7 @@ export function StatTile({
    */
   hint?: string;
   /** Число ещё не прочитано — заглушка вместо него (см. HeroCard). */
+  compact?: boolean;
   loading?: boolean;
 }) {
   const body = (
@@ -63,7 +65,7 @@ export function StatTile({
             Одно длинное слово («Накопительный») переносу не поддаётся и
             обрезалось посреди слова без многоточия: такие слова переносятся
             по слогам, а в крайнем случае — где угодно. */}
-        <p className="line-clamp-3 min-h-[2.6em] min-w-0 text-[13px] leading-[1.3] text-muted-foreground hyphens-auto [overflow-wrap:anywhere]">
+        <p className={cn("line-clamp-3 min-w-0 text-[13px] leading-[1.3] text-muted-foreground hyphens-auto [overflow-wrap:anywhere]", compact ? "sm:min-h-[2.6em]" : "min-h-[2.6em]")}>
           {label}
           {hint && !href ? <InfoHint text={hint} className="ml-1" /> : null}
         </p>
@@ -72,6 +74,7 @@ export function StatTile({
             <span
               className={cn(
                 "flex size-6 shrink-0 items-center justify-center rounded-lg sm:size-8",
+                compact && "max-sm:hidden",
                 chipTone[tone]
               )}
             >
@@ -92,12 +95,12 @@ export function StatTile({
           обрезать которую нельзя вовсе, здесь дешевле отдать лишнюю строку:
           ряд всё равно выравнивается по самой высокой плитке. */}
       {caption ? (
-        <p className="mt-0.5 line-clamp-3 text-xs text-muted-foreground">{caption}</p>
+        <p className={cn("mt-0.5 line-clamp-3 text-xs text-muted-foreground", compact && "max-sm:hidden")}>{caption}</p>
       ) : null}
     </>
   );
 
-  const surface = "reveal rounded-xl bg-card p-3.5 transition-shadow hover:shadow-soft-sm";
+  const surface = cn("reveal rounded-xl bg-card p-3.5 transition-shadow hover:shadow-soft-sm", compact && "max-sm:p-3");
 
   if (href) {
     return (

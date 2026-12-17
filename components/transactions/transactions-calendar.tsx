@@ -59,7 +59,7 @@ export function TransactionsCalendar() {
   const byDay = useMemo(() => {
     const map = new Map<string, { expense: number; income: number }>();
     for (const row of data.transactions ?? []) {
-      if (row.transferId || isTransfer(row)) continue;
+      if (row.investmentSale || row.transferId || isTransfer(row)) continue;
       const key = row.date.slice(0, 10);
       const cell = map.get(key) ?? { expense: 0, income: 0 };
       const amount = row.baseAmount ?? row.amount;
@@ -120,7 +120,7 @@ export function TransactionsCalendar() {
         <div className="text-center">
           <CardTitle>{title}</CardTitle>
           <p className="text-xs text-muted-foreground tabular-nums">
-            {t("cal.monthSpent", { amount: formatCurrency(monthExpense) })}
+            {t("cal.monthSpent", { amount: formatCurrency(monthExpense, data.currency) })}
           </p>
         </div>
         <Button
@@ -221,7 +221,7 @@ export function TransactionsCalendar() {
                   )}
                 >
                   {row.type === "INCOME" ? "+" : "−"}
-                  {formatCurrency(row.amount)}
+                  {formatCurrency(row.baseAmount ?? row.amount, data.currency)}
                 </span>
               </li>
             ))}
@@ -235,7 +235,7 @@ export function TransactionsCalendar() {
                 </span>
                 <span className="shrink-0 tabular-nums">
                   {event.type === "INCOME" ? "+" : "−"}
-                  {formatCurrency(event.amount)}
+                  {formatCurrency(event.amount, data.currency)}
                 </span>
               </li>
             ))}

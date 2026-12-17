@@ -9,7 +9,7 @@ import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 
-export function CashflowChart({ data }: { data: MonthlyCashflowDatum[] }) {
+export function CashflowChart({ data, currency }: { currency?: string; data: MonthlyCashflowDatum[] }) {
   const { t, locale } = useI18n();
   return (
     <div className="h-72 w-full sm:h-80" role="img" aria-label={t("chart.aria.cashflow")}>
@@ -33,7 +33,7 @@ export function CashflowChart({ data }: { data: MonthlyCashflowDatum[] }) {
           <Tooltip
             {...chartTooltipProps}
             labelFormatter={(value) => tooltipMonth(value, locale)}
-            formatter={(value) => formatCurrency(Number(value))}
+            formatter={(value) => formatCurrency(Number(value), currency)}
           />
           <Bar
             dataKey="income"

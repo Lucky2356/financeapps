@@ -50,11 +50,13 @@ export function metricHref(key: string, today: Date = new Date()): string | unde
 export function DashboardOverview({
   data,
   afterCapital,
+  includeTransfers = false,
   loading = false
 }: {
   data: DashboardData;
   loading?: boolean;
   afterCapital?: React.ReactNode;
+  includeTransfers?: boolean;
 }) {
   const { t } = useI18n();
   const healthTone =
@@ -72,6 +74,11 @@ export function DashboardOverview({
   // Net worth is the headline; the month's four figures fill the overview grid
   // beneath it. Icons are matched by metric key, so a metric the API stops
   // sending simply drops out of the grid instead of showing the wrong glyph.
+  function ledgerLink(key: string) {
+    const href = metricHref(key);
+    if (!href?.startsWith("/transactions")) return href;
+    return href + (href.includes("?") ? "&" : "?") + "excludeSales=1" + (includeTransfers ? "" : "&excludeTransfers=1");
+  }
   const tiles = data.metrics
     .map((metric) => {
       const icon = METRIC_ICON[metric.key ?? ""];
@@ -88,7 +95,7 @@ export function DashboardOverview({
         : t("dash.health.critical");
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3 sm:space-y-4">
       {/* The one painted card in the app — the home screen's privilege. */}
       <HeroCard
         variant="accent"
@@ -111,7 +118,8 @@ export function DashboardOverview({
             loading={loading}
             icon={tile.icon}
             tone={toTone(tile.tone)}
-            href={metricHref(tile.key ?? "")}
+            compact
+            href={ledgerLink(tile.key ?? "")}
           />
         ))}
       </StatGrid>
@@ -134,7 +142,7 @@ export function DashboardOverview({
       ) : (
         <Link
           href="/analytics"
-          className="flex items-center gap-4 rounded-lg border bg-card p-4 shadow-soft transition-colors hover:border-primary/40 hover:bg-foreground/[0.03] sm:p-5"
+          className="flex items-center gap-3 rounded-xl bg-card p-3 transition-colors hover:border-primary/40 hover:bg-foreground/[0.03] sm:p-5"
         >
           {data.health.noData ? (
             // Nothing to score yet: a dash is honest, a full dial saying "100 —
@@ -143,7 +151,7 @@ export function DashboardOverview({
               —
             </span>
           ) : (
-            <HealthGauge score={data.health.score} tone={healthTone} size={92} strokeWidth={8} />
+            <HealthGauge score={data.health.score} tone={healthTone} size={70} strokeWidth={7} />
           )}
           <div className="min-w-0">
             <p className="text-[13px] text-muted-foreground">{t("dash.health")}</p>

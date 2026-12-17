@@ -6,6 +6,7 @@ import { AnimatedValue } from "@/components/ui/animated-value";
 import { StatGrid } from "@/components/ui/stat-grid";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatCurrency, formatDecimal } from "@/lib/format";
+import { dayMove } from "@/lib/investments/day-move";
 import { useI18n } from "@/lib/i18n/context";
 import type { InvestmentData } from "@/types/finance";
 
@@ -39,26 +40,16 @@ export function PortfolioHero({
   const pnl = portfolio.reduce((sum, p) => sum + p.pnl, 0);
   const returnPct = cost > 0 ? (pnl / cost) * 100 : 0;
   // Весь доход: бумажный + с продаж + выплаты. Без данных — только бумажный.
-  const totalIncome = totals ? totals.total : pnl;
+  const totalIncome = totals ? totals.total : pnl / rubPerUnit;
 
-  // Today's absolute move = Σ position value × its day-change%; only positions
-  // with a known day-change contribute (best-effort, from board/watchlist).
-  let dayAbs = 0;
-  let dayBase = 0;
-  for (const p of portfolio) {
-    const ch = dayChangeByTicker.get(p.ticker);
-    if (ch === undefined) continue;
-    dayAbs += p.currentValue * (ch / 100);
-    dayBase += p.currentValue;
-  }
-  const dayPct = dayBase > 0 ? (dayAbs / dayBase) * 100 : 0;
+  const { previous: dayBase, delta: dayAbs, percent: dayPct } = dayMove(portfolio, dayChangeByTicker);
 
   if (!detailed) {
     const values = history?.slice(-60).map(point => point.value) ?? [];
     const min = Math.min(...values);
     const span = Math.max(...values) - min;
     return (
-      <section className="flex items-center justify-between gap-4 py-2 sm:py-4">
+      <section className="flex items-center justify-between gap-4 rounded-2xl bg-card px-4 py-4 sm:px-5 sm:py-5">
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">{t("inv.hero.value")}</p>
           <p className="num mt-1 text-[clamp(1.75rem,7vw,2.5rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
@@ -72,8 +63,14 @@ export function PortfolioHero({
           </p>
           <p className="num mt-1 text-sm text-muted-foreground">
             {t("inv.invested")} {formatCurrency(cost / rubPerUnit, currency)}
-            {dayBase > 0 && <> · {t("design.day")} {dayPct >= 0 ? "+" : ""}{formatDecimal(dayPct, 2)}%</>}
+            
           </p>
+          {dayBase > 0 && <p className="num mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="text-muted-foreground">{t("design.day")}</span>
+            <span className={dayAbs >= 0 ? "text-success" : "text-destructive"}>
+              {dayAbs >= 0 ? "+" : ""}{formatCurrency(dayAbs / rubPerUnit, currency)} ({formatDecimal(dayPct, 2)}%)
+            </span>
+          </p>}
         </div>
         {values.length > 1 && <svg viewBox="0 0 240 72" className="hidden h-20 w-1/3 shrink-0 text-primary sm:block" aria-hidden="true">
           <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"

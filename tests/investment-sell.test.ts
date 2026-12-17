@@ -140,6 +140,9 @@ describe("recording a sale", () => {
 
     const ledger = await api.get("/transactions?limit=all");
     expect(ledger.transactions.some((row) => row.description === "Продажа SBER")).toBe(true);
+    expect(ledger.transactions.find(row => row.description === "Продажа SBER")?.investmentSale).toBe(true);
+    expect(ledger.totals?.income).toBe(0);
+    expect((await api.get("/transactions?type=INCOME")).transactions).toHaveLength(0);
   });
 
   it("re-prices what is left from the purchases it still stands on", async () => {

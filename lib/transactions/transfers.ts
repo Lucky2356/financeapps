@@ -61,5 +61,6 @@ export function countableRows<T extends Pick<TransactionRow, "description">>(
   rows: T[],
   includeTransfers: boolean
 ): T[] {
-  return includeTransfers ? rows : withoutTransfers(rows);
+  return rows.filter(row => !("investmentSale" in row && row.investmentSale) &&
+    (includeTransfers || !isTransfer(row)));
 }

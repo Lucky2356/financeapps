@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.14.0] — 2026-12-17
+
+Faster navigation, account transfers and more accurate financial reports.
+
+### Changed
+- **Home.** Jump to categories, compare shares and open the monthly ledger.
+- **Accounts.** Find and sort accounts or start a transfer. Swipe a transaction left to edit it.
+- **Investments.** Sort positions on mobile. Daily change uses the previous close. Sale proceeds credit the account without inflating monthly income.
+- **Currencies.** Reports respect the entered amount in the reporting currency. Future transactions are converted before adding them up.
+
 ## [2.13.1] — 2026-12-17
 
 Simpler settings and cleaner transaction lists.

@@ -57,6 +57,7 @@ export function useTransactionListView({
     ? groupByDay(visibleTransactions, new Date(), countableAmount)
     : null;
   for (const group of dayGroups ?? []) {
+    group.currency = pageData.currency;
     const totals = pageData.dayTotals?.[group.day];
     if (totals) Object.assign(group, totals);
   }
@@ -69,6 +70,7 @@ export function useTransactionListView({
     (acc, transaction) => {
       // A dollar operation contributes what it is worth in the base currency,
       // not its number of dollars.
+      if (transaction.investmentSale) return acc;
       if (transaction.type === "INCOME") acc.income += countableAmount(transaction);
       if (transaction.type === "EXPENSE") acc.expense += countableAmount(transaction);
       return acc;

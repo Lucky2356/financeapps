@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { LineChart, Plus, RefreshCw } from "lucide-react";
 
 import { PortfolioValueChart } from "@/components/charts/lazy";
@@ -38,6 +38,20 @@ export function OverviewTab({
   onRefreshMarket: () => void;
 }) {
   const { t } = useI18n();
+  const [sort, setSort] = useState("value");
+  const [query, setQuery] = useState("");
+  const found = data.portfolio.filter(item =>
+    (item.ticker + " " + item.name).toLowerCase().includes(query.trim().toLowerCase()));
+  const mobile = [...found].sort((a, b) => {
+    if (sort === "day") {
+      const first = dayChangeByTicker.get(a.ticker);
+      const second = dayChangeByTicker.get(b.ticker);
+      return first === undefined ? (second === undefined ? 0 : 1) : second === undefined ? -1 : second - first;
+    }
+    if (sort === "pnl") return b.pnl - a.pnl;
+    if (sort === "name") return a.ticker.localeCompare(b.ticker);
+    return b.currentValue - a.currentValue;
+  });
   return data.portfolio.length === 0 ? (
     <div className="space-y-4">
       <Card>
@@ -86,13 +100,25 @@ export function OverviewTab({
             {t("inv.holdingsTitle")}
             <InfoHint text="tip.inv.holdingsTitle" />
           </CardTitle>
-
+          <div className="flex min-w-0 items-center gap-2">
+            {(data.portfolio.length > 4 || query) && <input type="search" aria-label={t("rev.price")}
+              className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm sm:w-64"
+              placeholder={t("rev.price")} value={query} onChange={event => setQuery(event.target.value)} />}
+            <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm md:hidden"
+              value={sort} onChange={event => setSort(event.target.value)}>
+              <option value="value">{t("inv.col.value")}</option>
+              <option value="pnl">{t("inv.col.pnl")}</option>
+              <option value="day">{t("inv.col.day")}</option>
+              <option value="name">{t("inv.col.security")}</option>
+            </select>
+          </div>
         </CardHeader>
         <CardContent className="max-md:px-3">
+          {!found.length && <p className="py-3 text-center text-sm text-muted-foreground" role="status">{t("set.nothingFound", { query })}</p>}
           {/* ПК — таблица с сортировкой; телефон — карточки под палец. */}
           <div className="hidden md:block">
             <HoldingsTable
-              portfolio={data.portfolio}
+              portfolio={found}
               currency="RUB"
               dayChangeByTicker={dayChangeByTicker}
               expandedTicker={expandedTicker}
@@ -102,7 +128,7 @@ export function OverviewTab({
             />
           </div>
           <div className="grid divide-y md:hidden">
-            {data.portfolio.map((position) => (
+            {mobile.map((position) => (
               <HoldingCard
                 key={position.ticker}
                 position={position}

@@ -77,7 +77,7 @@ export function AmountDrilldown({
         // ним их не считал.
         setRows(
           data.transactions.filter(
-            (row) => (!excludeTransfers || !isTransfer(row)) && (!keep || keep(row))
+            (row) => !row.investmentSale && (!excludeTransfers || !isTransfer(row)) && (!keep || keep(row))
           )
         );
       } catch {
@@ -144,7 +144,7 @@ export function AmountDrilldown({
         </DialogHeader>
         {showLedger && query ? (
           <Link className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 font-medium text-primary-foreground"
-            href={`/transactions?${query}${excludeTransfers ? "&excludeTransfers=1" : ""}`}>
+            href={`/transactions?${query}&excludeSales=1${excludeTransfers ? "&excludeTransfers=1" : ""}`}>
             {t("ux.ledger")} →
           </Link>
         ) : null}

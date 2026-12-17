@@ -200,7 +200,18 @@ export function debtInBase<T extends LiabilityInBase>(state: LocalState, liabili
  * happens here, once, on the way into the read paths; a ledger already in one
  * currency is handed back untouched and pays nothing for this.
  */
+export function saleIds(state: LocalState) {
+  const ids = new Set<string>();
+  for (const event of state.realizedInvestmentEvents ?? []) {
+    if (event.type === "SELL" && event.soldFrom?.transactionId) ids.add(event.soldFrom.transactionId);
+  }
+  return ids;
+}
+
 export function inBase(state: LocalState): LocalState {
+  const sales = saleIds(state);
+  if (sales.size) state = { ...state, transactions: state.transactions.map(row =>
+    sales.has(row.id) ? { ...row, investmentSale: true } : row) };
   const context = baseAmountContext(state.accounts, ratesOf(state), state.currency);
   if (isSingleCurrency(context)) return state;
 
@@ -217,6 +228,5 @@ export function inBase(state: LocalState): LocalState {
 }
 
 export function countingState(state: LocalState, includeTransfers: boolean): LocalState {
-  if (includeTransfers) return state;
-  return { ...state, transactions: countableRows(state.transactions, false) };
+  return { ...state, transactions: countableRows(state.transactions, includeTransfers) };
 }

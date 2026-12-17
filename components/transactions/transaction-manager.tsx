@@ -62,7 +62,7 @@ function TransactionList() {
     useTransactionListView({ pageData, searchParams, paramsString, router, t });
   const { selectedIds, allVisibleSelected, toggleSelect, toggleSelectAll, clearSelection } =
     useTransactionSelection(visibleTransactions, paramsString);
-  const rowAmount = makeRowAmount(pageData.accounts);
+  const rowAmount = makeRowAmount(pageData.accounts, pageData.currency);
 
   async function refresh() {
     await loadTransactions(true);

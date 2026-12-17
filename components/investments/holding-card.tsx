@@ -44,7 +44,7 @@ export function HoldingCard({
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-2 py-4 px-1 text-left transition-colors hover:bg-muted/40"
+        className="flex w-full items-center gap-2 py-3 px-1 text-left transition-colors hover:bg-muted/40"
         title={t("inv.expandChart")}
       >
         <ChevronDown
@@ -95,6 +95,12 @@ export function HoldingCard({
           </p>
         </div>
       </button>
+      <div className="mx-1 mb-2 flex items-center gap-2" aria-label={t("inv.col.share")}>
+        <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+          <span className="block h-full rounded-full bg-primary/65 transition-[width]" style={{ width: Math.min(100, Math.max(0, position.share)) + "%" }} />
+        </span>
+        <span className="num text-xs text-muted-foreground">{t("inv.col.share")} {formatPercent(position.share)}</span>
+      </div>
       {expanded ? (
         <div className="border-t p-4 duration-200 animate-in fade-in-0 slide-in-from-top-1">
           <HoldingDetails

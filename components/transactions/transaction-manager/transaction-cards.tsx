@@ -1,7 +1,8 @@
 "use client";
 
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Ellipsis, Paperclip, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Ellipsis, Paperclip, Pencil, Trash2 } from "lucide-react";
 
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
@@ -86,12 +87,46 @@ function TransactionCard({
   onRemove
 }: CardProps & { transaction: TransactionRow; showDate: boolean }) {
   const { t } = useI18n();
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const [offset, setOffset] = useState(0);
 
   return (
+    <div className="relative overflow-hidden border-b last:border-b-0">
+      {offset > 0 && <span aria-hidden className="absolute inset-y-0 right-0 flex w-16 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Pencil className="size-5" /></span>}
     <div
       data-testid="tx-card"
+      onTouchStart={event => {
+        const first = event.touches[0];
+        touch.current = event.touches.length === 1 && !isMutating &&
+          event.currentTarget.contains(event.target as Node) &&
+          !(event.target as Element).closest("label,input,[aria-haspopup]")
+          ? { x: first.clientX, y: first.clientY } : null;
+      }}
+      onTouchMove={event => {
+        const start = touch.current;
+        if (!start) return;
+        const point = event.touches[0];
+        const dx = start.x - point.clientX;
+        if (event.touches.length !== 1 || Math.abs(start.y - point.clientY) > Math.max(12, dx * 0.55)) {
+          touch.current = null;
+          setOffset(0);
+        } else setOffset(dx > 10 ? Math.min(68, dx) : 0);
+      }}
+      onTouchCancel={() => { touch.current = null; setOffset(0); }}
+      onTouchEnd={event => {
+        const start = touch.current;
+        touch.current = null;
+        setOffset(0);
+        const point = event.changedTouches[0];
+        if (start && point && !isMutating && start.x - point.clientX >= 60 &&
+            Math.abs(start.y - point.clientY) < 36) {
+          if (event.cancelable) event.preventDefault();
+          onEdit(transaction);
+        }
+      }}
+      style={offset ? { transform: `translateX(-${offset}px)` } : undefined}
       className={cn(
-        "flex items-stretch gap-1 border-b last:border-b-0 py-1.5 pr-1",
+        "relative flex touch-pan-y touch-pinch-zoom items-stretch gap-1 bg-card py-1.5 pr-1",
         isJustAdded(transaction) && "flash-new"
       )}
     >
@@ -111,6 +146,7 @@ function TransactionCard({
         type="button"
         onClick={() => onEdit(transaction)}
         aria-label={t("common.edit")}
+        aria-description={t("rev.swipe")}
         className="min-w-0 flex-1 py-0.5 text-left"
       >
         <p className="truncate text-sm font-semibold">{transaction.category.label}</p>
@@ -128,6 +164,7 @@ function TransactionCard({
         </p>
         <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
           {transaction.liabilityId ? <span className="text-primary">{transaction.liabilityName ?? t("ux.payment")}{transaction.description ? " · " : ""}</span> : null}
+          {transaction.investmentSale && <span className="text-primary">{t("rev.sale")} · </span>}
           {transaction.original && <span className="num font-medium">{transaction.original.amount} {transaction.original.currency} · </span>}
           {transaction.description ?? (transaction.liabilityId ? null : t("tx.noDescription"))}
         </p>
@@ -183,6 +220,7 @@ function TransactionCard({
           </DialogContent>
         </Dialog>
       </div>
+    </div>
     </div>
   );
 }

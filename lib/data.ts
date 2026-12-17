@@ -50,6 +50,7 @@ import { budgetLimits, demoCategories, type CategoryOption } from "@/lib/data/de
 // ---------------------------------------------------------------------------
 
 export type TransactionsPageData = {
+  currency?: string;
   dayTotals?: Record<string, { income: number; expense: number }>;
   source: DataSource;
   transactions: TransactionRow[];
@@ -195,6 +196,7 @@ export type SettingsPageData = {
 };
 
 export type ImportPageData = {
+  currency?: string;
   currencyRates?: import("@/lib/currency").CurrencyRates;
   source: DataSource;
   accounts: AccountRow[];

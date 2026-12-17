@@ -193,6 +193,15 @@ export function planFactPage(
   const notes = new Map(state.planNotes.map((entry) => [entry.month, entry] as const));
   const purchases = purchaseFlows(state);
   const openingOf = openingBalances(state, purchases);
+  // Changes in valuation and capital returned from a sale are neither
+  // transfers to savings nor household income.
+  const adjustments = new Map<string, number>();
+  for (const row of state.transactions) {
+    if (!savingsAccounts.has(row.account.id)) continue;
+    const month = row.date.slice(0, 7);
+    const delta = (row.accountValuation ?? row.amount) - (row.investmentSale ? 0 : row.amount);
+    adjustments.set(month, (adjustments.get(month) ?? 0) + (row.type === "INCOME" ? delta : -delta));
+  }
   const months: PlanFactMonth[] = monthKeys.map((month) => {
     const factOf = fact.get(month);
     const planOf = plan.get(month);
@@ -243,7 +252,7 @@ export function planFactPage(
     // с них. Что осталось — и есть переводы, включая пополнения целей.
     const movedToSavings =
       endSavings - savings.fact - (pool?.income.savings ?? 0) + (pool?.expense.savings ?? 0) -
-      (purchases.get(month)?.savings ?? 0);
+      (purchases.get(month)?.savings ?? 0) - (adjustments.get(month) ?? 0);
     const toSavings = cellOf(planOf?.get(SAVINGS_TRANSFER_ID) ?? 0, roundMoney(movedToSavings));
 
     // План раскладывается на две группы так, как ходят деньги: статья идёт
@@ -388,7 +397,8 @@ export function openingBalances(state: LocalState, purchases = purchaseFlows(sta
     const bucket = flow.get(month) ?? { main: 0, savings: 0 };
     // Amounts arrive in the base currency already (see `inBase`), so only
     // the balances above still need converting.
-    const signed = transaction.type === "INCOME" ? transaction.amount : -transaction.amount;
+    const valuation = transaction.accountValuation ?? transaction.amount;
+    const signed = transaction.type === "INCOME" ? valuation : -valuation;
     if (savings) bucket.savings += signed;
     else bucket.main += signed;
     flow.set(month, bucket);

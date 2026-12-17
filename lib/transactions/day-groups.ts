@@ -13,6 +13,7 @@ export type DayRow = {
 };
 
 export type DayGroup<T> = {
+  currency?: string;
   /** «ГГГГ-ММ-ДД». */
   day: string;
   /** Сегодня, вчера или обычная дата — подпись строит экран. */

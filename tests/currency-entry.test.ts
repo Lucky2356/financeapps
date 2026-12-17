@@ -4,6 +4,9 @@ import { budgetWarningFor, upsertBudget } from "@/lib/api/local/budgets";
 import { CashflowForecastService } from "@/services/CashflowForecastService";
 import { createInitialState } from "@/lib/api/local/state";
 import { createSplit, createTransfer, transactionsPage, upsertAccount, upsertTransaction } from "@/lib/api/local/ledger";
+import { countingState, inBase } from "@/lib/api/local/money";
+import { dayMove } from "@/lib/investments/day-move";
+import { analyticsPage } from "@/lib/api/local/overview";
 import { openingBalances } from "@/lib/api/local/plan";
 import { transactionRowSchema } from "@/lib/api/local/schemas";
 import { exchange, parseRate } from "@/lib/transactions/fx";
@@ -109,4 +112,50 @@ it("reserves the unpaid monthly instalment after its due date, only once", () =>
   expect(forecast().events.map(e => e.amount)).toEqual([10]);
   expect(forecast("2026-10").events).toEqual([]);
   expect(state.transactions).toHaveLength(0);
+});
+
+it("uses the chosen rate in the spending report and the live rate to rewind cash", () => {
+  const { state, b } = fixture();
+  const categoryId = state.categories.find(c => c.kind === "EXPENSE")!.id;
+  upsertTransaction(state, { date, accountId: b.id, type: "EXPENSE", categoryId,
+    amount: "9500", entryCurrency: "RUB", fxRate: "95" }, "POST");
+  state.currencyRates = { RUB: 1, USD: 110 };
+  const page = transactionsPage(state, new URLSearchParams());
+  expect(page.transactions[0].amount).toBe(100);
+  expect(page.totals?.expense).toBe(9500);
+  const based = inBase(state);
+  expect(countingState(based, false).transactions[0].amount).toBe(9500);
+  expect(openingBalances(based)("2026-10", false)).toBe(20000);
+  expect(openingBalances(based)("2026-11", false)).toBe(9000);
+});
+
+it("converts future entries before netting accounts", () => {
+  const { state, b } = fixture();
+  const categoryId = state.categories.find(c => c.kind === "EXPENSE")!.id;
+  upsertTransaction(state, { date: "2099-12-01", accountId: b.id, type: "EXPENSE",
+    categoryId, amount: "10" }, "POST");
+  expect(transactionsPage(state, new URLSearchParams()).futureDated.net).toBe(-900);
+});
+
+it("keeps cents in six-month totals, category sums and averages", () => {
+  const { state, a } = fixture();
+  const categoryId = state.categories.find(c => c.kind === "EXPENSE")!.id;
+  for (const amount of ["0.1", "0.2"]) upsertTransaction(state, {
+    date: new Date().toISOString().slice(0, 10), accountId: a.id, type: "EXPENSE", categoryId, amount
+  }, "POST");
+  const analytics = analyticsPage(state);
+  expect(analytics.avgMonthlyExpense).toBe(0.3);
+  expect(analytics.topExpenseCategories[0].total).toBe(0.3);
+});
+
+it("weights clean day moves by previous prices and skips unavailable quotes", () => {
+  const result = dayMove([
+    { ticker: "A", currentValue: 110, quantity: 1 },
+    { ticker: "B", currentValue: 187, accruedInterest: 3.5, quantity: 2 },
+    { ticker: "C", currentValue: 50, quantity: 1 },
+    { ticker: "D", currentValue: 0, quantity: 1 }
+  ], new Map([["A", 10], ["B", -10], ["D", -100]]));
+  expect(result.previous).toBeCloseTo(300);
+  expect(result.delta).toBeCloseTo(-10);
+  expect(result.percent).toBeCloseTo(-100 / 30);
 });

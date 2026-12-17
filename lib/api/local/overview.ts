@@ -312,18 +312,18 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
 
   const monthlyCashflow = months.map((m) => {
     const rows = transactions.filter((t) => t.date.startsWith(m.key));
-    const income = rows.filter((r) => r.type === "INCOME").reduce((sum, r) => sum + r.amount, 0);
-    const expense = rows.filter((r) => r.type === "EXPENSE").reduce((sum, r) => sum + r.amount, 0);
-    const savings = income - expense;
+    const income = roundMoney(rows.filter((r) => r.type === "INCOME").reduce((sum, r) => sum + r.amount, 0));
+    const expense = roundMoney(rows.filter((r) => r.type === "EXPENSE").reduce((sum, r) => sum + r.amount, 0));
+    const savings = roundMoney(income - expense);
     const savingsRate = income > 0 ? Math.round((savings / income) * 1000) / 10 : 0;
     return { month: m.label, income, expense, savings, savingsRate };
   });
 
   const nonZero = monthlyCashflow.filter((m) => m.income > 0 || m.expense > 0).length || 1;
-  const avgMonthlyIncome = Math.round(
+  const avgMonthlyIncome = roundMoney(
     monthlyCashflow.reduce((sum, m) => sum + m.income, 0) / nonZero
   );
-  const avgMonthlyExpense = Math.round(
+  const avgMonthlyExpense = roundMoney(
     monthlyCashflow.reduce((sum, m) => sum + m.expense, 0) / nonZero
   );
   // Averaged over the months that HAVE something in them, exactly like income
@@ -372,6 +372,7 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
     .sort((a, b) => b.total - a.total)
     .map((item) => ({
       ...item,
+      total: roundMoney(item.total),
       share: totalExpense > 0 ? Math.round((item.total / totalExpense) * 1000) / 10 : 0
     }));
   const derived = buildAnalyticsDerived(monthlyCashflow, topExpenseCategories, getClientLocale());
@@ -426,12 +427,12 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
     const monthRows = rows.filter((transaction) => transaction.date.startsWith(key));
     return {
       month: key,
-      income: monthRows
+      income: roundMoney(monthRows
         .filter((row) => row.type === "INCOME")
-        .reduce((sum, row) => sum + row.amount, 0),
-      expense: monthRows
+        .reduce((sum, row) => sum + row.amount, 0)),
+      expense: roundMoney(monthRows
         .filter((row) => row.type === "EXPENSE")
-        .reduce((sum, row) => sum + row.amount, 0)
+        .reduce((sum, row) => sum + row.amount, 0))
     };
   });
   const currentMonth = monthlyCashflow[monthlyCashflow.length - 1];
@@ -462,7 +463,7 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
       (row) => state.categories.find((category) => category.id === row.category.id)?.isEssential
     )
     .reduce((sum, row) => sum + row.amount, 0);
-  const freeCashflow = currentMonth.income - currentMonth.expense;
+  const freeCashflow = roundMoney(currentMonth.income - currentMonth.expense);
   return {
     budgets: budgetRows(state).map((budget) => ({
       ...budget,

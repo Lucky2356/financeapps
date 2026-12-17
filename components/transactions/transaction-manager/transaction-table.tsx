@@ -112,6 +112,7 @@ export function TransactionTable({
               </TableCell>
               <TableCell className="text-muted-foreground">
                 <span className="block max-w-[12rem] truncate">
+                  {transaction.investmentSale && <span className="block text-xs text-primary">{t("rev.sale")}</span>}
                   {transaction.description ?? "—"}
                   {transaction.original && <div className="num text-xs text-muted-foreground">{transaction.original.amount} {transaction.original.currency}</div>}
                 </span>

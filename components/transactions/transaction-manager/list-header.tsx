@@ -66,12 +66,12 @@ export function TransactionListHeader({
         </button>
         <p className={`num min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm max-sm:order-last max-sm:w-full sm:flex ${expanded ? "flex" : "hidden"}`}>
           <span className="text-muted-foreground">{t("tx.shown", { count: visibleCount })}</span>
-          <span className="text-success">+{formatCurrency(totals.income)}</span>
-          <span className="text-destructive">-{formatCurrency(totals.expense)}</span>
+          <span className="text-success">+{formatCurrency(totals.income, pageData.currency)}</span>
+          <span className="text-destructive">-{formatCurrency(totals.expense, pageData.currency)}</span>
           <span
             className={net >= 0 ? "font-semibold text-success" : "font-semibold text-destructive"}
           >
-            {t("tx.sumNet")}: {formatCurrency(net)}
+            {t("tx.sumNet")}: {formatCurrency(net, pageData.currency)}
           </span>
         </p>
         <Select value={sort} onValueChange={(value) => onSortChange(value as TxSort)}>
@@ -103,7 +103,7 @@ export function TransactionListHeader({
           <span>
             {t("tx.future.notice", {
               count: pageData.futureDated.count,
-              sum: formatCurrency(Math.abs(pageData.futureDated.net))
+              sum: formatCurrency(Math.abs(pageData.futureDated.net), pageData.currency)
             })}
           </span>
           <button

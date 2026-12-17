@@ -96,8 +96,8 @@ export function useQuickAddSubmit({
         toast.warning(
           t("tx.toast.budgetWarning", {
             category: result.budgetWarning.category,
-            spent: formatCurrency(result.budgetWarning.spent),
-            limit: formatCurrency(result.budgetWarning.limit)
+            spent: formatCurrency(result.budgetWarning.spent, form.refs.currency),
+            limit: formatCurrency(result.budgetWarning.limit, form.refs.currency)
           })
         );
       }

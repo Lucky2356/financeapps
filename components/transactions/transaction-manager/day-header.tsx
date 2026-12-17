@@ -38,12 +38,12 @@ export function DayHeader({ group, desktop = false }: { desktop?: boolean; group
       <span className="num ml-auto flex flex-wrap items-center justify-end gap-x-2">
         {group.income > 0 && group.expense > 0 && (
           <span className="text-xs font-normal text-muted-foreground">
-            +{formatCurrency(group.income)} · −{formatCurrency(group.expense)}
+            +{formatCurrency(group.income, group.currency)} · −{formatCurrency(group.expense, group.currency)}
           </span>
         )}
         <span className="text-xs font-normal text-muted-foreground">{t("fx.day")}</span>
         <span className={group.income > group.expense ? "text-success" : "text-foreground"}>
-          {group.income > group.expense ? "+" : ""}{formatCurrency(group.income - group.expense)}
+          {group.income > group.expense ? "+" : ""}{formatCurrency(group.income - group.expense, group.currency)}
         </span>
       </span>
     </div>

@@ -175,6 +175,10 @@ export type Option = {
 };
 
 export type TransactionRow = {
+  /** Derived on read from a sale's transactionId. Never inferred from free text. */
+  investmentSale?: boolean;
+  /** Current account valuation used only to rewind foreign balances. */
+  accountValuation?: number;
   original?: { amount: number; currency: string; rate: number };
   transferRate?: number;
   id: string;
