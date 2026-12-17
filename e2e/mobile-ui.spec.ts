@@ -76,6 +76,10 @@ for (const [width, height] of sizes) {
         await shot(route.slice(1).replace("/", "-") || "home", width === 390 || width === 1366);
       }
       await openSettled(page, "/transactions?period=all");
+      if(width < 768) {
+        await page.getByRole("button",{name:/Сводка ↓/}).click();
+        await expect(page.getByTestId("month-summary")).toBeInViewport();
+      }
       const summary = page.getByTestId("month-summary");
       await summary.locator("summary").click();
       await expect(summary.getByTestId("stat-grid")).toBeVisible();
@@ -108,14 +112,33 @@ for (const [width, height] of sizes) {
       await buy.locator("input[type=date]").first().fill("2026-01-10");
       await buy.locator("input[type=number]").nth(0).fill("10");
       await buy.locator("input[type=number]").nth(1).fill("100");
-      await buy.getByRole("button",{name:"Сохранить позицию"}).scrollIntoViewIfNeeded();
+      const source = buy.locator("#buy-account");
+      await expect(source).toHaveValue("");
+      await source.selectOption({index:1});
+      const confirm = buy.locator("input[name=confirmedCost]");
+      await expect(confirm).not.toBeChecked();
+      await confirm.check();
+      await buy.locator("input[type=number]").nth(1).fill("101");
+      await expect(confirm).not.toBeChecked();
+      await buy.locator("input[type=number]").nth(1).fill("100");
+      await confirm.check();
+      await confirm.evaluate(el=>el.scrollIntoView({block:"center"}));
       await shot("first-buy");
-      await buy.getByRole("button",{name:"Сохранить позицию"}).click();
+      await buy.getByRole("button",{name:"Сохранить и списать"}).click();
       await expect(buy).toBeHidden({timeout:30000});
       const holding = width >= 768 ? page.getByRole("table").getByText("GAZP",{exact:true}).first() : page.getByTestId("holding-average").filter({hasText:/10 шт\. · средняя 100/}).filter({visible:true}).first();
       await expect(holding).toBeVisible({timeout:30000});
       await holding.scrollIntoViewIfNeeded();
       await shot("portfolio");
+      await openSettled(page,"/investments");
+      const history=page.getByTestId("purchase-debits");
+      await history.locator("summary").first().click();
+      await expect(history).toContainText(/1\s*000/);
+      await history.locator("details summary").first().click();
+      await history.scrollIntoViewIfNeeded();
+      await shot("debit-history");
+      await history.getByRole("button",{name:/Вернуть деньги/}).first().click();
+      await expect(history).toContainText("Деньги возвращены",{timeout:30000});
       await openSettled(page, "/");
       await expect(page.getByTestId("stat-skeleton").first()).toBeHidden({ timeout: 35000 });
       await page.waitForTimeout(700);
