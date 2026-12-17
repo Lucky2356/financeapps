@@ -88,3 +88,12 @@ describe("сверка остатков с движениями при слия�
     expect(mergeBooks(base, manual, manual).state.accounts).toEqual(manual.accounts);
   });
 });
+
+it("сверяет списания за бумаги и не удваивает общий платёж", () => {
+  const snapshot = (ids: string[]) => ({
+    accounts: [{ ...card, balance: 10000 - ids.length * 1000 }],
+    investments: { purchaseDebits: ids.map(id => ({ id, accountId: card.id, amount: 1000 })) }
+  });
+  const result = mergeBooks(snapshot([]), snapshot(["a", "b"]), snapshot(["a", "c"])).state;
+  expect(result.accounts).toEqual([{ ...card, balance: 7000 }]);
+});

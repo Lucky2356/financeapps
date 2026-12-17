@@ -135,7 +135,9 @@ export const INVESTMENT_ACTIONS = {
     const account = state.accounts.find(a => a.id === row.accountId && !a.isArchived && a.currency === "RUB");
     if (!account) throw new Error(apiText("api.account.pickActive"));
     applyBalance(state, account.id, row.amount);
-    row.reversedOn = isoDay(new Date());
+    state.investments.purchaseDebits = state.investments.purchaseDebits?.map(item =>
+      item.id === row.id ? { ...item, reversedOn: isoDay(new Date()) } : item
+    );
     return { updated: 1 };
   },
   refreshMarket: (state: LocalState, _body: unknown, market: InvestmentMarket) => {
@@ -295,9 +297,9 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
       throw new Error(apiText("api.inv.recheck"));
     if (account.balance < amount) throw new Error(apiText("api.inv.noCash"));
     applyBalance(state, account.id, -amount);
-    (state.investments.purchaseDebits ??= []).unshift({
+    state.investments.purchaseDebits = [{
       id: id("buy"), ticker, accountId: account.id, accountName: account.name, amount, date: isoDay(new Date())
-    });
+    }, ...(state.investments.purchaseDebits ?? [])];
   }
   state.investments.portfolio = [
     position,

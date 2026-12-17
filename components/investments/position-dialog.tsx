@@ -1,9 +1,8 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { apiClient } from "@/lib/api/client";
-import type { AccountRow } from "@/types/finance";
-import { useEffect, useState, type FormEvent } from "react";
+import { useApiPageData } from "@/hooks/use-api-page-data";
+import { useState, type FormEvent } from "react";
 
 import { SecuritySearch } from "@/components/investments/security-search";
 import { Button } from "@/components/ui/button";
@@ -88,15 +87,8 @@ export function PositionDialog({
   const usableLots = parsedLots.filter((lot) => lot.date !== "" && isUsableLot(lot));
 
   const held = data.portfolio.find(row => row.ticker === ticker);
-  const [accounts, setAccounts] = useState<AccountRow[]>([]);
-  useEffect(() => {
-    if (position) return;
-    let active = true;
-    void apiClient.get("/accounts").then(page => {
-      if (active) setAccounts(page.accounts.filter(a => a.currency === "RUB"));
-    }).catch(() => { /* An offline entry can still be saved without a debit. */ });
-    return () => { active = false; };
-  }, [position]);
+  const { data: accountData } = useApiPageData<"/accounts">(null, "/accounts");
+  const accounts = (accountData?.accounts ?? []).filter(a => a.currency === "RUB");
   const [source, setSource] = useState("");
   const account = accounts.find(row => row.id === source);
   const purchase = !position && byLots;
@@ -291,11 +283,12 @@ export function PositionDialog({
             <select id="buy-account" className="h-11 w-full rounded-md border bg-background px-2"
               value={source} onChange={event => setSource(event.target.value)}>
               <option value="">{t("buy.skip")}</option>
+              {source && !account && <option value={source} disabled>{t("buy.unavailable")}</option>}
               {accounts.map(a => <option key={a.id} value={a.id}>{a.name} · {formatCurrency(a.balance, "RUB")}</option>)}
             </select>
             <p className="text-xs text-muted-foreground">{t("buy.help")}</p>
             {debit && cost > 0 && (
-              <div key={JSON.stringify([source, ticker, lots])} className="space-y-2">
+              <div key={JSON.stringify([source, account.balance, ticker, lots])} className="space-y-2">
                 <input type="hidden" name="debitAccount" value={account.id} />
                 <input type="hidden" name="expectedBalance" value={account.balance} />
                 <input type="hidden" name="confirmTicker" value={ticker ?? ""} />
@@ -336,7 +329,7 @@ export function PositionDialog({
           {position ? t("buy.edit") : t("inv.positionNote")}
         </div>
         <DialogFooter>
-          <Button type="submit" className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90" disabled={saving || !ticker || (byLots && (!usableLots.length || usableLots.length !== lots.length)) || Boolean(!position && held && !byLots) || Boolean(debit && (cost <= 0 || cost > debit.balance))}>
+          <Button type="submit" className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90" disabled={saving || Boolean(purchase && source && !account) || !ticker || (byLots && (!usableLots.length || usableLots.length !== lots.length)) || Boolean(!position && held && !byLots) || Boolean(debit && (cost <= 0 || cost > debit.balance))}>
             {debit ? t("buy.save") : t("inv.savePosition")}
           </Button>
         </DialogFooter>

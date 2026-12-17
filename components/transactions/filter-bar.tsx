@@ -106,13 +106,15 @@ export function TransactionFilterBar({
     label: (kind, value) => chipLabel(t, kind, value, preset)
   });
   const count = activeFilterCount(searchParams);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const monthOnly = preset === "thisMonth" && chips.length === 1 && count <= 1;
   const selectedCategories = parseCategoryIds(searchParams.get("categoryId"));
   const type = searchParams.get("type") ?? "ALL";
   const accountId = searchParams.get("accountId") || ALL_OPTION;
 
   return (
-    <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      <div className="flex min-h-9 min-w-0 items-center gap-2">
+    <div data-open={toolsOpen} data-month={monthOnly} className="ledger-tools grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="ledger-options flex min-h-9 min-w-0 items-center gap-2">
         {title ? <div className="hidden shrink-0 md:block">{title}</div> : null}
 
         <button type="button" aria-label={t("ux.period")} title={t("ux.period")}
@@ -144,7 +146,7 @@ export function TransactionFilterBar({
           две равные колонки; на широком экране всё это встаёт в один ряд.
           Колонки — minmax(0, …): иначе поле упёрлось бы в ширину своего
           текста и вылезло за край (сторож — e2e/responsive). */}
-      <div className={cn("order-2 col-span-full grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]", expanded ? "grid" : "hidden")}>
+      <div className={cn("ledger-range order-2 col-span-full grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]", expanded ? "grid" : "hidden")}>
         {/* The period as the two dates it actually is. A named period fills
             both in (the gear holds the names); typing over one of them keeps
             the other. Пара не разрывается никогда: она — одна клетка сетки со
@@ -206,7 +208,14 @@ export function TransactionFilterBar({
         </Select>
       </div>
 
-      <div className="relative">
+      <div className="ledger-search flex min-w-0 gap-2">
+        <button type="button" className="ledger-toggle hidden min-h-11 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium text-primary"
+          aria-label={t("ux.tools")} aria-expanded={toolsOpen}
+          onClick={() => setToolsOpen(!toolsOpen)}>
+          <SlidersHorizontal className="size-4" />
+          {monthOnly ? t("tx.period.thisMonth") : t("tx.filters")}
+        </button>
+        <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           id="tx-search"
@@ -216,6 +225,7 @@ export function TransactionFilterBar({
           placeholder={t("tx.search.placeholder")}
           className="h-11 md:h-9 pl-9"
         />
+        </div>
       </div>
 
       {chips.length > 0 || count > 0 ? (

@@ -39,7 +39,10 @@ export function TransactionsSummary() {
   const biggest = [...data.categoryExpenses].sort((a, b) => b.value - a.value)[0];
 
   return (
-    <details className="group min-w-0 rounded-xl border bg-card px-2 sm:px-3 open:pb-3" data-testid="month-summary">
+    <details onToggle={event => {
+      const section = event.currentTarget;
+      if (section.open && window.innerWidth < 768) section.scrollIntoView({ block: "start" });
+    }} className="scroll-mt-20 group min-w-0 rounded-xl border bg-card px-2 sm:px-3 open:pb-3" data-testid="month-summary">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 text-sm">
         <span className="font-medium"><span className="sm:hidden">{t("ux.brief")}</span><span className="hidden sm:inline">{t("ux.summary")}</span> <span className="inline-block text-primary group-open:rotate-180">⌄</span></span>
         <span className="num hidden lg:block text-right text-xs text-muted-foreground">{loading ? null : <><span className="hidden sm:inline">{t("tx.hero.label")} · </span>{formatCurrency(expense, currency)}</>}</span>

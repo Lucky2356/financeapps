@@ -1629,6 +1629,8 @@ export const en: Messages = {
   "buy.save": "Save and debit",
   "ux.rows": "Jump to entries",
   "ux.totals": "Totals",
+  "buy.unavailable": "Choose another account",
+  "ux.tools": "Toggle filters",
   "ux.start": "Enter the purchase from your broker statement. A debit requires confirmation.",
   "ux.market": "Exploring the market?",
   "ux.steps": "Search by name or ticker. Enter the date, number of securities and price per security. Add a row for each purchase.",

@@ -75,7 +75,7 @@ export function TransactionListHeader({
         </p>
         <Select value={sort} onValueChange={(value) => onSortChange(value as TxSort)}>
           <SelectTrigger
-            className="h-11 w-[55%] sm:h-9 sm:w-48"
+            className="h-11 w-[60%] px-2 text-xs sm:h-9 sm:w-48 sm:text-sm"
             aria-label={t("tx.sort.label")}
             data-testid="tx-sort"
           >

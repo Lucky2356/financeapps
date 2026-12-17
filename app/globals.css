@@ -504,6 +504,15 @@
      экрана — иначе шапка накрыла бы прилипшее. Высота шапки — её же формула:
      отступ сверху (строка состояния) + ряд кнопок size-11 + pb-3. С md шапки
      нет, и прилипает к самому верху. */
+  @media (max-width: 767px) and (max-height: 680px) {
+    .ledger-tools .ledger-toggle { display: inline-flex; }
+    .ledger-tools .ledger-search { order: -1; }
+    .ledger-tools[data-open="false"] .ledger-options,
+    .ledger-tools[data-open="false"] .ledger-range,
+    .ledger-tools[data-open="false"][data-month="true"] [data-testid="filter-chips"] {
+      display: none;
+    }
+  }
   .ledger-panels:not(:has(details[open], [data-analytics-open="true"])) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

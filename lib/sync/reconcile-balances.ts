@@ -21,9 +21,10 @@ function changes(base: Book, book: Book) {
 
   // Считаем только разницу. Так старый платёж без debtApplied или валютное
   // пополнение до последнего обмена не мешают сверить новые движения.
-  function compare(field: string, post: (row: Row, sign: number) => void) {
-    const earlier = indexRows(base[field], byId);
-    const later = indexRows(book[field], byId);
+  function compare(field: string, post: (row: Row, sign: number) => void, nested = false) {
+    const get = (source: Book) => nested ? (source.investments as Row | undefined)?.[field] : source[field];
+    const earlier = indexRows(get(base), byId);
+    const later = indexRows(get(book), byId);
     for (const [id, row] of earlier) {
       const current = later.get(id);
       if (current && sameRow(row, current)) continue;
@@ -32,6 +33,10 @@ function changes(base: Book, book: Book) {
     }
     for (const [id, row] of later) if (!earlier.has(id)) post(row, 1);
   }
+
+  compare("purchaseDebits", (item, sign) => {
+    if (!item.reversedOn) add(accounts, item.accountId, -sign * cents(item.amount));
+  }, true);
 
   compare("transactions", (tx, sign) => {
     const amount = sign * cents(tx.amount);

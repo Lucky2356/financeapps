@@ -78,6 +78,7 @@ type Side = { kind: "present"; row: Row } | { kind: "deleted" } | { kind: "absen
  * переписывается само и берётся с сервера как есть.
  */
 const NESTED_ROWS: ReadonlyArray<readonly [string, string, Identity]> = [
+  ["investments", "purchaseDebits", (row) => (typeof row.id === "string" ? row.id : null)],
   ["investments", "portfolio", (row) => (typeof row.ticker === "string" ? row.ticker : null)],
   ["investments", "watchlist", (row) => (typeof row.ticker === "string" ? row.ticker : null)]
 ];

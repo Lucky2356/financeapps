@@ -263,6 +263,7 @@ export function mergeRecords(state: LocalState, incoming: LocalState): number {
   // (structure и прочее) пересчитает первое же открытие «Инвестиций».
   state.investments = {
     ...state.investments,
+    purchaseDebits: addRows(tally, state.investments.purchaseDebits ?? [], incoming.investments.purchaseDebits ?? [], byId),
     portfolio: addRows(tally, state.investments.portfolio, incoming.investments.portfolio, (row) =>
       row.ticker.toUpperCase()
     ),
@@ -346,6 +347,7 @@ function whatIsHere(state: LocalState) {
     goals: ids(state.goals),
     liabilities: ids(state.liabilities),
     transactions: ids(state.transactions),
+    purchaseDebits: ids(state.investments.purchaseDebits ?? []),
     goalMovements: ids(state.goalMovements ?? [])
   };
 }
@@ -366,6 +368,11 @@ function postOntoHere(
   incoming: LocalState,
   here: ReturnType<typeof whatIsHere>
 ): void {
+  for (const payment of state.investments.purchaseDebits ?? []) {
+    if (here.purchaseDebits.has(payment.id) || payment.reversedOn || !here.accounts.has(payment.accountId)) continue;
+    if (state.accounts.some(a => a.id === payment.accountId && a.currency === "RUB"))
+      applyBalance(state, payment.accountId, -payment.amount);
+  }
   for (const row of state.transactions) {
     if (here.transactions.has(row.id)) continue;
     if (here.accounts.has(row.account.id))
