@@ -87,11 +87,14 @@ for (const [width, height] of sizes) {
         await expect(page.getByTestId("month-summary")).toBeInViewport();
       }
       const summary = page.getByTestId("month-summary");
-      await summary.locator("summary").click();
+      if(width >= 768) await summary.locator("summary").click();
       await expect(summary.getByTestId("stat-grid")).toBeVisible();
       await shot("month");
       await expect(summary.locator("summary")).toHaveCount(1);
-      await summary.locator("summary").click();
+      if(width < 768) {
+        await summary.getByRole("button",{name:/К операциям/}).click();
+        await expect(page.getByTestId("tx-filters")).toBeInViewport();
+      } else await summary.locator("summary").click();
       if (height <= 680) await page.locator(".ledger-toggle").click();
       await page.getByTestId("tx-period-toggle").click();
       await shot("expanded-filters");
@@ -135,6 +138,8 @@ for (const [width, height] of sizes) {
       await expect(buy).toBeHidden({timeout:30000});
       const holding = width >= 768 ? page.getByRole("table").getByText("GAZP",{exact:true}).first() : page.getByTestId("holding-average").filter({hasText:/10 шт\. · средняя 100/}).filter({visible:true}).first();
       await expect(holding).toBeVisible({timeout:30000});
+      await page.getByRole("button",{name:/Ваши бумаги.*↓/}).click();
+      await expect(page.locator("#portfolio-holdings")).toBeInViewport();
       await holding.scrollIntoViewIfNeeded();
       await shot("portfolio");
       await openSettled(page,"/investments");
