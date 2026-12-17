@@ -1,3 +1,4 @@
+import { fakeExchange } from "./fake-exchange";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { openSettled, seedExampleData } from "./helpers";
@@ -42,6 +43,7 @@ for (const [width, height] of sizes) {
       const entries: string[] = [];
       const viewport = { width, height };
       await page.setViewportSize(viewport);
+      await fakeExchange(page);
       await seedExampleData(page);
       page.setDefaultTimeout(9000);
       await openSettled(page, "/settings?section=general");
@@ -81,6 +83,9 @@ for (const [width, height] of sizes) {
       await page.getByTestId("tx-card").first().scrollIntoViewIfNeeded();
       await page.getByTestId("tx-card").first().evaluate(el => el.scrollIntoView({ block: "center" }));
       await shot("ledger");
+      await page.getByRole("button",{name:"Действия с операцией"}).first().click();
+      await shot("actions");
+      await page.keyboard.press("Escape");
       await page.getByRole("button", {name:"Все разделы", exact:true}).first().click();
       await shot("sections");
       await page.getByRole("dialog").getByRole("link",{name:"Данные"}).click();
@@ -91,6 +96,18 @@ for (const [width, height] of sizes) {
       await openSettled(page, "/investments");
       await page.getByRole("button", { name: "Добавить первую бумагу" }).click();
       await shot("investment-add");
+      const buy = page.getByRole("dialog");
+      await buy.getByRole("textbox").first().fill("GAZP");
+      await buy.getByRole("button",{name:/GAZP/}).first().click();
+      await buy.locator("input[type=date]").first().fill("2026-01-10");
+      await buy.locator("input[type=number]").nth(0).fill("10");
+      await buy.locator("input[type=number]").nth(1).fill("100");
+      await buy.getByRole("button",{name:"Сохранить позицию"}).scrollIntoViewIfNeeded();
+      await shot("first-buy");
+      await buy.getByRole("button",{name:"Сохранить позицию"}).click();
+      await expect(buy).toBeHidden({timeout:30000});
+      await expect(page.locator("main")).toContainText("GAZP");
+      await shot("portfolio");
       await openSettled(page, "/");
       await expect(page.getByTestId("stat-skeleton").first()).toBeHidden({ timeout: 35000 });
       await page.waitForTimeout(700);
