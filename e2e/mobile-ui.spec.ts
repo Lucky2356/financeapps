@@ -73,6 +73,12 @@ for (const [width, height] of sizes) {
       for (const route of routes) {
         await openSettled(page, route);
         expect(new URL(page.url()).pathname.replace(/\/$/, "") || "/").toBe(route);
+        if (route === "/transactions" && width < 768) {
+          const first = page.getByTestId("tx-card").first();
+          await expect(first).toBeVisible();
+          const rect = await first.boundingBox();
+          expect.soft(rect!.y + rect!.height, "first operation clears navigation").toBeLessThanOrEqual(height-76);
+        }
         await shot(route.slice(1).replace("/", "-") || "home", width === 390 || width === 1366);
       }
       await openSettled(page, "/transactions?period=all");
@@ -86,6 +92,7 @@ for (const [width, height] of sizes) {
       await shot("month");
       await expect(summary.locator("summary")).toHaveCount(1);
       await summary.locator("summary").click();
+      if (height <= 680) await page.locator(".ledger-toggle").click();
       await page.getByTestId("tx-period-toggle").click();
       await shot("expanded-filters");
       await page.getByTestId("tx-period-toggle").click();
