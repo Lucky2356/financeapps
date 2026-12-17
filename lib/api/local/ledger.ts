@@ -1195,6 +1195,7 @@ export function transactionsPage(
     .map((category) => category.id);
   const dayTotals: NonNullable<TransactionsPageData["dayTotals"]> = {};
   const countTransfers =
+    searchParams.get("includeTransfers") === "1" ||
     criteria.type === "TRANSFER" ||
     Boolean(criteria.accountId) ||
     transferCategoryIds.some((id) => criteria.categoryIds?.includes(id));

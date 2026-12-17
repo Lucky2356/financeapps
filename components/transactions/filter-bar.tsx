@@ -257,7 +257,15 @@ export function TransactionFilterBar({
               {t("tx.filters.clearAll")}
             </Button>
           ) : null}
-                {searchParams.get("excludeTransfers") === "1" ? <button className="min-h-8 w-fit rounded-full bg-primary/10 px-3 py-1 text-sm text-primary" type="button" onClick={() => setParam("excludeTransfers", "")}>{t("ux.skipTransfers")} ×</button> : null}
+          {([
+            ["excludeTransfers", t("ux.skipTransfers")],
+            ["includeTransfers", t("rev.withTransfers")],
+            ["excludeSales", t("rev.noSales")]
+          ] as const).map(([key, label]) => searchParams.get(key) === "1" ? (
+            <button key={key} className="min-h-8 rounded-full bg-primary/10 px-3 py-1 text-sm text-primary" type="button" onClick={() => setParam(key, "")}>
+              {label} ×
+            </button>
+          ) : null)}
       {debtId ? <button className="min-h-8 w-fit rounded-full bg-primary/10 px-3 py-1 text-sm text-primary" type="button" onClick={() => setParam("liabilityId", "")}>{t("ux.history")} ×</button> : null}
           {chips.map((chip) => (
             <span

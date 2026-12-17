@@ -77,7 +77,18 @@ export function DashboardOverview({
   function ledgerLink(key: string) {
     const href = metricHref(key);
     if (!href?.startsWith("/transactions")) return href;
-    return href + (href.includes("?") ? "&" : "?") + "excludeSales=1" + (includeTransfers ? "" : "&excludeTransfers=1");
+    const [path, query] = href.split("?");
+    const filters = new URLSearchParams(query);
+    if (key === "freeCash") {
+      const month = periodRange("thisMonth");
+      if (month) {
+        filters.set("from", month.from);
+        filters.set("to", month.to);
+      }
+      filters.set("excludeSales", "1");
+    }
+    filters.set(includeTransfers ? "includeTransfers" : "excludeTransfers", "1");
+    return `${path}?${filters}`;
   }
   const tiles = data.metrics
     .map((metric) => {

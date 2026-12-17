@@ -1677,6 +1677,8 @@ const ru: Messages = {
   "rev.swipe": "Смахните влево, чтобы изменить",
   "rev.shares": "Доли",
   "rev.price": "Искать по названию или тикеру",
+  "rev.withTransfers": "С переводами",
+  "rev.noSales": "Без продаж бумаг",
   "ux.brief": "Сводка",
   "qa.title": "Быстрое добавление",
   "qa.date.today": "Сегодня",

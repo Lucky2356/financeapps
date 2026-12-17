@@ -10,6 +10,7 @@ export type DayRow = {
   amount: number;
   description?: string | null;
   transferId?: string;
+  investmentSale?: boolean;
 };
 
 export type DayGroup<T> = {
@@ -58,7 +59,7 @@ export function groupByDay<T extends DayRow>(
       groups.push(group);
     }
     group.items.push(row);
-    if (isTransfer({ description: row.description ?? null, transferId: row.transferId })) continue;
+    if (row.investmentSale || isTransfer({ description: row.description ?? null, transferId: row.transferId })) continue;
     if (row.type === "INCOME") group.income = round(group.income + amountOf(row));
     else if (row.type === "EXPENSE") group.expense = round(group.expense + amountOf(row));
   }

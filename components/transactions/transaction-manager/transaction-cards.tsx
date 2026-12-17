@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Ellipsis, Paperclip, Pencil, Trash2 } from "lucide-react";
 
 import { formatDate } from "@/lib/format";
@@ -87,6 +87,7 @@ function TransactionCard({
   onRemove
 }: CardProps & { transaction: TransactionRow; showDate: boolean }) {
   const { t } = useI18n();
+  const swipeHint = useId();
   const touch = useRef<{ x: number; y: number } | null>(null);
   const [offset, setOffset] = useState(0);
 
@@ -146,9 +147,10 @@ function TransactionCard({
         type="button"
         onClick={() => onEdit(transaction)}
         aria-label={t("common.edit")}
-        aria-description={t("rev.swipe")}
+        aria-describedby={swipeHint}
         className="min-w-0 flex-1 py-0.5 text-left"
       >
+        <span className="sr-only" id={swipeHint}>{t("rev.swipe")}</span>
         <p className="truncate text-sm font-semibold">{transaction.category.label}</p>
         {/* Обрезается название счёта, а не дата: одной строкой на телефоне
             пропадало и то и другое сразу — «05 сент. 2026 · Дебетовая ка…».

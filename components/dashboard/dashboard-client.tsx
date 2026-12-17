@@ -290,7 +290,7 @@ function CategoryBreakdownCard({
   const { t } = useI18n();
   const month = periodRange("thisMonth");
   const journal = new URLSearchParams({ type: kind, from: month?.from ?? "", to: month?.to ?? "" });
-  if (!includeTransfers) journal.set("excludeTransfers", "1");
+  journal.set(includeTransfers ? "includeTransfers" : "excludeTransfers", "1");
   const total = data.reduce((sum, item) => sum + item.value, 0);
 
   return (

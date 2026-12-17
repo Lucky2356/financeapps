@@ -1661,6 +1661,8 @@ export const en: Messages = {
   "rev.swipe": "Swipe left to edit",
   "rev.shares": "Shares",
   "rev.price": "Search by name or ticker",
+  "rev.withTransfers": "Including transfers",
+  "rev.noSales": "Excluding securities sales",
   "ux.brief": "Summary",
   "qa.title": "Quick add",
   "qa.date.today": "Today",
