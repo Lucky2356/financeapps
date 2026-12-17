@@ -1,0 +1,36 @@
+name: Mobile UI audit
+on:
+  push:
+    branches: [audit/mobile-ui]
+    paths:
+      - ".github/workflows/mobile-ui.yml"
+      - "e2e/mobile-ui.spec.ts"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build:static
+      - run: npx playwright install --with-deps chromium
+      - name: Capture example profiles
+        env:
+          MOBILE_AUDIT: "1"
+        run: npx playwright test e2e/mobile-ui.spec.ts --workers=3 --retries=1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mobile-ui
+          path: mobile-audit/
+          if-no-files-found: error
+          retention-days: 14
