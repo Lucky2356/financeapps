@@ -278,7 +278,11 @@ export function autoPayDebts(state: LocalState) {
 }
 
 export function debtsPage(state: LocalState): LiabilitiesPageData {
-  const liabilities = state.liabilities.map(recomputeLiability);
+  const names = new Map(state.categories.map(c => [c.id, c.label]));
+  const liabilities = state.liabilities.map(item => ({
+    ...recomputeLiability(item),
+    ...(item.paymentCategoryId ? { paymentCategoryName: names.get(item.paymentCategoryId) } : {})
+  }));
   const active = activeDebts(liabilities);
   const inAppCurrency = (amount: number, currency: string) =>
     convert(amount, currency, state.currency, ratesOf(state));

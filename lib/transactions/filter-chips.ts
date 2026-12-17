@@ -192,7 +192,7 @@ export function withoutFilter(
  */
 export function activeFilterCount(params: URLSearchParams, today: Date = new Date()): number {
   let count = 0;
-  for (const key of ["q", "accountId", "minAmount", "maxAmount", "tag"]) {
+  for (const key of ["q", "accountId", "minAmount", "maxAmount", "tag", "liabilityId", "excludeTransfers"]) {
     if (params.get(key)) count += 1;
   }
   const type = params.get("type");

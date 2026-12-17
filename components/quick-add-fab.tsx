@@ -121,7 +121,9 @@ export function QuickAddFab({
   const { openDialog, scanReceipt } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
   const { markRecorded, startOver } = useQuickAddDraft(form);
-  const [more, setMore] = useState(false);
+  const [details, setMore] = useState<boolean | null>(null);
+  if (!open && details !== null) setMore(null);
+  const more = details ?? Boolean(description || tags);
   const { handleSubmit, busy } = useQuickAddSubmit({
     form,
     confirmFutureDate,
@@ -244,7 +246,7 @@ export function QuickAddFab({
               </div>
 
               {type === "EXPENSE" && categoryId && !splitParts.length ? (
-                <PaymentLink key={categoryId} categoryId={categoryId} />
+                <PaymentLink key={categoryId} categoryId={categoryId} restored={Boolean(restored)} />
               ) : null}
               {/* Account — «+ Новый» opens NewAccountDialog over this one. */}
               <div className="space-y-2">
@@ -321,10 +323,10 @@ export function QuickAddFab({
               {type === "EXPENSE" ? <FamilyFields isNew /> : null}
 
               <button type="button" className="flex min-h-10 items-center justify-between rounded-md bg-muted/50 px-3 text-sm sm:hidden"
-                aria-expanded={more || Boolean(description || tags)} onClick={() => setMore(!more)}>
-                {t("ux.details")} <span aria-hidden>{more || description || tags ? "−" : "+"}</span>
+                aria-expanded={more} onClick={() => setMore(!more)}>
+                {t("ux.details")} <span aria-hidden>{more ? "−" : "+"}</span>
               </button>
-              <div className={cn("min-w-0 gap-3 sm:grid", more || description || tags ? "grid" : "hidden")}>
+              <div className={cn("min-w-0 gap-3 sm:grid", more ? "grid" : "hidden")}>
               <div className="space-y-2">
                 <Label htmlFor="fab-description">{t("qa.descLabel")}</Label>
                 <Input

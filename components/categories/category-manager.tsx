@@ -261,6 +261,7 @@ function CategoryTableRow({
           </span>
           {category.isStandard ? <StandardMark /> : null}
         </div>
+        <DebtLinks category={category} />
         {category.isEssential || category.isSubscription ? (
           <div className="mt-1 flex flex-wrap gap-1">
             {category.isEssential && (
@@ -343,6 +344,7 @@ function CategoryCard({
           {t("cat.count", { count: category.transactionCount })} →
         </Link>
       </div>
+      <DebtLinks category={category} />
       {(category.isEssential || category.isSubscription) && (
         <div className="mt-2 flex flex-wrap gap-1">
           {category.isEssential && (
@@ -396,4 +398,14 @@ function StandardMark() {
       <span className="sr-only">{t("cat.standard")}</span>
     </span>
   );
+}
+
+function DebtLinks({ category }: { category: CategoryRow }) {
+  const { t } = useI18n();
+  return category.paymentDebts?.map(debt => (
+    <Link key={debt.id} className="block py-1 text-xs text-primary [overflow-wrap:anywhere] hover:underline"
+      href={`/transactions?period=all&liabilityId=${encodeURIComponent(debt.id)}`}>
+      {t("ux.payment")} · {debt.name} →
+    </Link>
+  )) ?? null;
 }

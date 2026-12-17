@@ -21,6 +21,7 @@ export type MetricCard = {
 };
 
 export type CategoryRow = {
+  paymentDebts?: { id: string; name: string }[];
   id: string;
   name: string;
   kind: "INCOME" | "EXPENSE";
@@ -197,6 +198,8 @@ export type TransactionRow = {
    * the capital chart leaves it out of its flow reconstruction.
    */
   liabilityId?: string;
+  /** Derived for ledger display only. */
+  liabilityName?: string;
   /**
    * Платёж записал автоплатёж, а не человек. Удалили такой — значит, месяц
    * оплачен иначе, и автоплатёж его повторять не должен (см. reopenPaidMonth).
@@ -281,6 +284,8 @@ export type LiabilityRow = {
   autoPay?: boolean;
   paymentAccountId?: string;
   paymentCategoryId?: string;
+  /** Derived for the debt list only. */
+  paymentCategoryName?: string;
   /** YYYY-MM of the last auto-posted payment — keeps posting idempotent. */
   lastPaidMonth?: string;
   /**

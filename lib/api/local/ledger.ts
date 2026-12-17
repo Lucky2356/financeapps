@@ -1153,9 +1153,11 @@ export function transactionsPage(
   totals.income = roundMoney(totals.income);
   totals.expense = roundMoney(totals.expense);
 
+  const debtNames = new Map(state.liabilities.map(d => [d.id, d.name]));
   const rows = filtered.slice(start, start + limit).map((row) => {
     const base = baseAmountOf(row, context);
-    return base === row.amount ? row : { ...row, baseAmount: base };
+    const display = base === row.amount ? row : { ...row, baseAmount: base };
+    return row.liabilityId ? { ...display, liabilityName: debtNames.get(row.liabilityId) } : display;
   });
 
   return {

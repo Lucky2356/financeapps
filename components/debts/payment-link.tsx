@@ -9,7 +9,8 @@ import type { TransactionRow } from "@/types/finance";
 
 const EMPTY: LiabilitiesPageData = { source: "database", currency: "RUB", liabilities: [], total: 0 };
 
-export function PaymentLink({ categoryId, previous }: {
+export function PaymentLink({ categoryId, previous, restored }: {
+  restored?: boolean;
   categoryId: string;
   previous?: Pick<TransactionRow, "liabilityId" | "category">;
 }) {
@@ -17,15 +18,20 @@ export function PaymentLink({ categoryId, previous }: {
   const { data, ready } = useApiPageData<"/debts">(EMPTY, "/debts");
   const [choice, setChoice] = useState<string>();
   const current = previous?.liabilityId;
-  const matches = data.liabilities.filter(d =>
-    d.id === current || (d.paymentCategoryId === categoryId && !d.settledAt && d.balance > 0)
-  );
-  if (!ready) return <input aria-label={t("ux.payment")} className="sr-only" required value="" onChange={() => {}} />;
-  if (!matches.length && !current) return null;
   const same = previous?.category.id === categoryId;
-  const initial = same ? current ?? "" : matches.length === 1 ? matches[0].id : "?";
+  const matches = data.liabilities.filter(d =>
+    (same && d.id === current) || (d.paymentCategoryId === categoryId && !d.settledAt && d.balance > 0)
+  );
+  if (!ready) return (
+    <select required aria-label={t("ux.payment")} className="h-10 w-full rounded-md bg-muted text-sm">
+      <option value="">{t("ux.checking")}</option>
+    </select>
+  );
+  if (!matches.length && !current) return null;
+  const initial = restored || (current && !same) ? "?"
+    : same ? current ?? "" : matches.length === 1 ? matches[0].id : "?";
   const value = choice ?? initial;
-  const unavailable = value && value !== "?" && !matches.some(d => d.id === value);
+  const unavailable = value && value !== "none" && value !== "?" && !matches.some(d => d.id === value);
   return (
     <div className="min-w-0 space-y-1.5 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-full">
       <label className="block text-sm font-medium">
@@ -43,6 +49,7 @@ export function PaymentLink({ categoryId, previous }: {
           ))}
         </select>
       </label>
+      {unavailable || value === "?" ? <p className="text-sm text-warning">{t("ux.linkChanged")}</p> : null}
       {value && value !== "none" && value !== "?" && !unavailable ?
         <p className="text-xs text-muted-foreground">{t("ux.repay")}</p> : null}
     </div>

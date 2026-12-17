@@ -113,7 +113,7 @@ function TransactionCard({
         aria-label={t("common.edit")}
         className="min-w-0 flex-1 py-0.5 text-left"
       >
-        <p className="truncate text-sm font-semibold">{transaction.category.label}{transaction.liabilityId ? <span className="ml-1 text-xs text-primary">· {t("ux.payment")}</span> : null}</p>
+        <p className="truncate text-sm font-semibold">{transaction.category.label}{transaction.liabilityId ? <span className="ml-1 text-xs text-primary">· {transaction.liabilityName ?? t("ux.payment")}</span> : null}</p>
         {/* Обрезается название счёта, а не дата: одной строкой на телефоне
             пропадало и то и другое сразу — «05 сент. 2026 · Дебетовая ка…».
             Дата короткая и всегда одной длины, ей место есть. */}

@@ -224,6 +224,7 @@ export function TransactionFilterBar({
         />
       </div>
 
+      {searchParams.get("excludeTransfers") === "1" ? <button className="order-3 col-span-full w-fit rounded-full bg-primary/10 px-3 py-1 text-sm text-primary" type="button" onClick={() => setParam("excludeTransfers", "")}>{t("ux.skipTransfers")} ×</button> : null}
       {debtId ? <button className="order-3 col-span-full w-fit rounded-full bg-primary/10 px-3 py-1 text-sm text-primary" type="button" onClick={() => setParam("liabilityId", "")}>{t("ux.history")} ×</button> : null}
       {chips.length > 0 || count > 0 ? (
         // Крестик чипа на телефоне — 44 px (tap-target), и чип раздувался в

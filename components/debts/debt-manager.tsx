@@ -257,13 +257,14 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
                     </div>
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
-                    {payoffHint(liability, pageData.currency, t)}
+                    {payoffHint(liability, liability.currency, t)}
                   </p>
+                  {liability.paymentCategoryName ? <p className="mt-2 text-sm">{t("ux.category")} · {liability.paymentCategoryName}</p> : null}
                   <Link href={`/transactions?period=all&liabilityId=${encodeURIComponent(liability.id)}`}
                     className="mt-2 block w-fit py-1 text-sm font-medium text-primary hover:underline">
                     {t("ux.history")} →
                   </Link>
-                  {liability.lastPaidMonth && !liability.settledAt ? (
+                  {(liability.lastPaidMonth || liability.autoPay) && !liability.settledAt ? (
                     <p className="mt-1 text-xs text-primary">
                       {liability.lastPaidMonth
                         ? t("debt.autoPay.lastPaid", { month: liability.lastPaidMonth })
