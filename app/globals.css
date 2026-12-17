@@ -504,6 +504,9 @@
      экрана — иначе шапка накрыла бы прилипшее. Высота шапки — её же формула:
      отступ сверху (строка состояния) + ряд кнопок size-11 + pb-3. С md шапки
      нет, и прилипает к самому верху. */
+  .ledger-panels:not(:has(details[open], [data-analytics-open="true"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .sticky-under-topbar {
     position: sticky;
     top: calc(max(env(safe-area-inset-top), var(--fa-safe-top, 0px), 0.75rem) + 3.5rem);

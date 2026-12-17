@@ -67,6 +67,14 @@ export function OverviewTab({
     </div>
   ) : (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto" onClick={onAddPosition}>
+          <Plus className="size-4" />{t("inv.addSecurity")}
+        </Button>
+        <Button className="min-h-11 w-full sm:w-auto" type="button" variant="outline" onClick={() => onRefreshMarket()}>
+          <RefreshCw className="size-4" />{t("inv.refreshMarket")}
+        </Button>
+      </div>
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
@@ -88,16 +96,7 @@ export function OverviewTab({
             {t("inv.holdingsTitle")}
             <InfoHint text="tip.inv.holdingsTitle" />
           </CardTitle>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => onRefreshMarket()}>
-              <RefreshCw className="size-4" />
-              {t("inv.refreshMarket")}
-            </Button>
-            <Button onClick={onAddPosition}>
-              <Plus className="size-4" />
-              {t("inv.addSecurity")}
-            </Button>
-          </div>
+
         </CardHeader>
         <CardContent>
           {/* ПК — таблица с сортировкой; телефон — карточки под палец. */}

@@ -127,6 +127,7 @@ test("телефон: подписи плиток не обрезаны", async 
 
   for (const route of ["/", "/forecast", "/transactions", "/investments"]) {
     await openSettled(page, route);
+    if (route === "/transactions") await page.getByTestId("month-summary").locator("summary").click();
     const cut = await page.evaluate(() => {
       const bad: string[] = [];
       for (const grid of Array.from(document.querySelectorAll('[data-testid="stat-grid"]'))) {

@@ -20,7 +20,7 @@ export default async function TransactionsPage() {
       <div className="hidden md:block">
         <PageHeader titleKey="page.transactions.title" descriptionKey="page.transactions.desc" />
       </div>
-      <div className="grid min-w-0 grid-cols-2 gap-2 has-[details[open]]:grid-cols-1 has-[[data-analytics-open=true]]:grid-cols-1">
+      <div className="ledger-panels grid min-w-0 gap-2">
         <TransactionsSummary />
         <TransactionsAnalytics />
       </div>
