@@ -76,6 +76,11 @@ for (const [width, height] of sizes) {
         await shot(route.slice(1).replace("/", "-") || "home", width === 390 || width === 1366);
       }
       await openSettled(page, "/transactions?period=all");
+      const summary = page.getByTestId("month-summary");
+      await summary.locator("summary").click();
+      await expect(summary.getByTestId("stat-grid")).toBeVisible();
+      await shot("month");
+      await summary.locator("summary").click();
       await page.getByTestId("tx-period-toggle").click();
       await shot("expanded-filters");
       await page.getByTestId("tx-period-toggle").click();
@@ -94,7 +99,7 @@ for (const [width, height] of sizes) {
       await expect(page.getByRole("button",{name:"Скачать копию"})).toBeVisible();
       }
       await openSettled(page, "/investments");
-      await page.getByRole("button", { name: "Добавить первую бумагу" }).click();
+      await page.getByRole("button", { name: "Добавить бумагу" }).click();
       await shot("investment-add");
       const buy = page.getByRole("dialog");
       await buy.getByRole("textbox").first().fill("GAZP");
@@ -106,7 +111,9 @@ for (const [width, height] of sizes) {
       await shot("first-buy");
       await buy.getByRole("button",{name:"Сохранить позицию"}).click();
       await expect(buy).toBeHidden({timeout:30000});
-      await expect(page.locator("main")).toContainText("GAZP");
+      const holding = width >= 768 ? page.getByRole("table").getByText("GAZP",{exact:true}).first() : page.getByTestId("holding-average").filter({hasText:/10 шт\. · средняя 100/}).filter({visible:true}).first();
+      await expect(holding).toBeVisible({timeout:30000});
+      await holding.scrollIntoViewIfNeeded();
       await shot("portfolio");
       await openSettled(page, "/");
       await expect(page.getByTestId("stat-skeleton").first()).toBeHidden({ timeout: 35000 });
