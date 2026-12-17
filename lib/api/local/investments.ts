@@ -802,7 +802,9 @@ export function buildInvestmentsPage(state: LocalState, market: InvestmentMarket
     risks: analysis.risks,
     education: analysis.education,
     totals: investmentTotals(state, portfolio),
-    purchaseDebits: state.investments.purchaseDebits,
+    purchaseDebits: state.investments.purchaseDebits?.map(item => ({
+      ...item, accountName: state.accounts.find(a => a.id === item.accountId)?.name ?? item.accountName
+    })),
     history: state.portfolioSnapshots ?? []
   };
 }

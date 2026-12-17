@@ -507,6 +507,9 @@
   @media (max-width: 767px) and (max-height: 680px) {
     .ledger-tools .ledger-toggle { display: inline-flex; }
     .ledger-tools .ledger-search { order: -1; }
+    .ledger-search #tx-search::placeholder { color: transparent; }
+    .ledger-search .ledger-placeholder { display: block; }
+    .ledger-search:focus-within .ledger-placeholder { display: none; }
     .ledger-tools[data-open="false"] .ledger-options,
     .ledger-tools[data-open="false"] .ledger-range,
     .ledger-tools[data-open="false"][data-month="true"] [data-testid="filter-chips"] {

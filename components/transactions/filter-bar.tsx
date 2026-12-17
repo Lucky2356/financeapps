@@ -158,7 +158,7 @@ export function TransactionFilterBar({
             value={searchParams.get("from") ?? ""}
             max={searchParams.get("to") || undefined}
             onChange={(event) => setParam("from", event.target.value)}
-            className="h-9 min-w-0 px-2"
+            className="h-11 min-w-0 px-1 text-xs sm:h-9 sm:px-2 sm:text-sm"
           />
           <span className="text-muted-foreground" aria-hidden>
             —
@@ -169,7 +169,7 @@ export function TransactionFilterBar({
             value={searchParams.get("to") ?? ""}
             min={searchParams.get("from") || undefined}
             onChange={(event) => setParam("to", event.target.value)}
-            className="h-9 min-w-0 px-2"
+            className="h-11 min-w-0 px-1 text-xs sm:h-9 sm:px-2 sm:text-sm"
           />
         </div>
 
@@ -225,6 +225,7 @@ export function TransactionFilterBar({
           placeholder={t("tx.search.placeholder")}
           className="h-11 md:h-9 pl-9"
         />
+        {!query ? <span aria-hidden className="ledger-placeholder pointer-events-none absolute left-9 top-1/2 hidden -translate-y-1/2 text-sm text-muted-foreground">{t("tx.search")}</span> : null}
         </div>
       </div>
 

@@ -344,6 +344,7 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book): Book {
     // Производное берём с сервера целиком, а свои списки сливаем.
     const next: Row = { ...theirsParent };
     for (const [field, identify] of fields) {
+      if (field === "purchaseDebits" && !(field in mineParent) && !(field in theirsParent)) continue;
       next[field] = mergeCollection(
         field,
         identify,
@@ -394,8 +395,9 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
     );
   }
 
-  if (base) reconcileBalances(base, mine, theirs, state);
+  // Account reconciliation also needs the merged cash movements in the portfolio.
   Object.assign(state, mergeNested(base, mine, theirs));
+  if (base) reconcileBalances(base, mine, theirs, state);
 
   for (const field of UNIONS) {
     if (!(field in mine) && !(field in theirs)) continue;

@@ -49,7 +49,7 @@ export function PositionDialog({
   position?: InvestmentData["portfolio"][number];
   currency: string;
   owned: Array<{ ticker: string; name: string }>;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
 }) {
   const { t, locale } = useI18n();
   // For a new position the user can pick ANY security listed on MOEX via live
@@ -288,7 +288,7 @@ export function PositionDialog({
             </select>
             <p className="text-xs text-muted-foreground">{t("buy.help")}</p>
             {debit && cost > 0 && (
-              <div key={JSON.stringify([source, account.balance, ticker, lots])} className="space-y-2">
+              <div key={JSON.stringify([source, account.name, account.balance, ticker, held?.quantity, lots])} className="space-y-2">
                 <input type="hidden" name="debitAccount" value={account.id} />
                 <input type="hidden" name="expectedBalance" value={account.balance} />
                 <input type="hidden" name="confirmTicker" value={ticker ?? ""} />
