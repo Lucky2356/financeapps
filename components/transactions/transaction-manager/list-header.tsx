@@ -45,7 +45,7 @@ export function TransactionListHeader({
       {/* Every way of adding something — an operation, a transfer, a split
           receipt — is the round "+" button. What stands here instead are
           the filters that decide which rows are below. */}
-      <div data-testid="tx-filters">
+      <div data-testid="tx-filters" className="scroll-mt-20">
         <TransactionFilterBar
           title={<CardTitle>{t("tx.title")}</CardTitle>}
           categories={pageData.categories}

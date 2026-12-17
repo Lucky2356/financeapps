@@ -90,6 +90,13 @@ export function TransactionsSummary() {
           icon={Tag}
         />
       </StatGrid>
+      <button type="button" className="mt-2 min-h-11 w-full rounded-md bg-muted text-sm font-medium text-primary md:hidden" onClick={event => {
+        const panel = event.currentTarget.closest("details");
+        if (panel) panel.open = false;
+        const list = document.querySelector<HTMLElement>("[data-testid=tx-filters]") ?? document.querySelector<HTMLElement>("#main-content");
+        list?.scrollIntoView({ block: "start" });
+        list?.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true });
+      }}>{t("ux.rows")} ↑</button>
     </details>
   );
 }

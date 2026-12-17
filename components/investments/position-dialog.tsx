@@ -274,6 +274,31 @@ export function PositionDialog({
             </div>
           </div>
         )}
+        {/* The market feed carries no industry, so the app fills it in from its
+            own table of liquid tickers. Anything it does not know — a bond, a
+            fresh listing — is the owner's to file, and what they choose wins. */}
+        <div className="space-y-2">
+          <FieldLabel htmlFor="pos-sector" help={t("help.inv.sector")}>
+            {t("inv.col.sector")}
+          </FieldLabel>
+          <input type="hidden" name="sector" value={sector} />
+          <Select value={sector} onValueChange={setSector}>
+            <SelectTrigger id="pos-sector">
+              <SelectValue placeholder={t("inv.sectorPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              {sectorOptions.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {sectorLabel(option, locale)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="rounded-lg border border-info/30 bg-info/12 p-3 text-xs text-muted-foreground">
+          {position ? t("buy.edit") : t("inv.positionNote")}
+        </div>
         {!position && held ? <p className="rounded-lg bg-muted p-3 text-sm">
           {byLots ? t("buy.more", { n: held.quantity }) : t("buy.manual")}
         </p> : null}
@@ -303,31 +328,6 @@ export function PositionDialog({
             )}
           </div>
         )}
-        {/* The market feed carries no industry, so the app fills it in from its
-            own table of liquid tickers. Anything it does not know — a bond, a
-            fresh listing — is the owner's to file, and what they choose wins. */}
-        <div className="space-y-2">
-          <FieldLabel htmlFor="pos-sector" help={t("help.inv.sector")}>
-            {t("inv.col.sector")}
-          </FieldLabel>
-          <input type="hidden" name="sector" value={sector} />
-          <Select value={sector} onValueChange={setSector}>
-            <SelectTrigger id="pos-sector">
-              <SelectValue placeholder={t("inv.sectorPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              {sectorOptions.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {sectorLabel(option, locale)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="rounded-lg border border-info/30 bg-info/12 p-3 text-sm text-muted-foreground">
-          {position ? t("buy.edit") : t("inv.positionNote")}
-        </div>
         <DialogFooter>
           <Button type="submit" className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90" disabled={saving || Boolean(purchase && source && !account) || !ticker || (byLots && (!usableLots.length || usableLots.length !== lots.length)) || Boolean(!position && held && !byLots) || Boolean(debit && (cost <= 0 || cost > debit.balance))}>
             {debit ? t("buy.save") : t("inv.savePosition")}

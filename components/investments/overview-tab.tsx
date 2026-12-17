@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { LineChart, Plus, RefreshCw } from "lucide-react";
 
 import { PortfolioValueChart } from "@/components/charts/lazy";
@@ -16,6 +17,7 @@ import type { InvestmentData } from "@/types/finance";
 /** Overview — value, today's move, trend, allocation, holdings. */
 export function OverviewTab({
   data,
+  historyPanel,
   dayChangeByTicker,
   expandedTicker,
   onToggle,
@@ -26,6 +28,7 @@ export function OverviewTab({
   onRefreshMarket
 }: {
   data: InvestmentData;
+  historyPanel?: ReactNode;
   dayChangeByTicker: Map<string, number>;
   expandedTicker: string | null;
   onToggle: (ticker: string) => void;
@@ -56,6 +59,7 @@ export function OverviewTab({
           </div>
         </CardContent>
       </Card>
+      {historyPanel}
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
@@ -67,14 +71,22 @@ export function OverviewTab({
     </div>
   ) : (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto" onClick={onAddPosition}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button className="min-h-11 flex-1 sm:flex-none bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto" onClick={onAddPosition}>
           <Plus className="size-4" />{t("inv.addSecurity")}
         </Button>
-        <Button className="min-h-11 w-full sm:w-auto" type="button" variant="outline" onClick={() => onRefreshMarket()}>
-          <RefreshCw className="size-4" />{t("inv.refreshMarket")}
+        <Button className="min-h-11 min-w-11 px-2 sm:px-4" type="button" variant="outline"
+          title={t("inv.refreshMarket")} aria-label={t("inv.refreshMarket")} onClick={() => onRefreshMarket()}>
+          <RefreshCw className="size-4" /><span className="hidden sm:inline">{t("inv.refreshMarket")}</span>
         </Button>
+        <Button type="button" variant="ghost" className="min-h-11 max-sm:w-full sm:ml-auto"
+          onClick={() => {
+            const holdings = document.getElementById("portfolio-holdings");
+            holdings?.focus({ preventScroll: true });
+            holdings?.scrollIntoView({ block: "start" });
+          }}>{t("inv.holdingsTitle")} ({data.portfolio.length}) ↓</Button>
       </div>
+      {historyPanel}
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
@@ -90,7 +102,7 @@ export function OverviewTab({
       />
       <AllocationBar data={data.structure} />
 
-      <Card>
+      <Card id="portfolio-holdings" tabIndex={-1} className="scroll-mt-20">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="flex items-center gap-1.5">
             {t("inv.holdingsTitle")}

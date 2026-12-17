@@ -43,6 +43,8 @@ export function LedgerViews({ children }: { children: ReactNode }) {
       />
         <button type="button" className="min-h-11 shrink-0 px-1 text-sm font-medium text-primary md:hidden" onClick={() => {
           const panel = document.getElementById("ledger-insights");
+          const month = panel?.querySelector("details");
+          if (month) month.open = true;
           panel?.focus({ preventScroll: true });
           panel?.scrollIntoView({ block: "start" });
         }}>{t("ux.brief")} ↓</button>
