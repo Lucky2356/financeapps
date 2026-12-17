@@ -38,15 +38,21 @@ test("категории на главной идут по убыванию", as
   await seedExampleData(page);
   await openSettled(page, "/");
 
-  const legend = page.getByTestId("breakdown-legend").last();
-  await expect(legend).toBeVisible({ timeout: 20_000 });
-  // Two stacks, largest first down the left one and then down the right; read
-  // back in DOM order that is still one descending run.
-  const rows = await legend.locator("> div > button").allInnerTexts();
-  const amounts = rows.map(digits).filter((value) => Number.isFinite(value));
-  expect(amounts.length).toBeGreaterThan(2);
-  const sorted = [...amounts].sort((left, right) => right - left);
-  expect(amounts).toEqual(sorted);
+  // Match by title so the test also holds when the cards change places.
+  for (const [title, minimum] of [
+    ["Расходы по категориям", 3],
+    ["Доходы по категориям", 2]
+  ] as const) {
+    const card = page.getByTestId("breakdown-card").filter({ hasText: title });
+    const legend = card.getByTestId("breakdown-legend");
+    await expect(legend).toBeVisible({ timeout: 20_000 });
+    // Read only the money, without concatenating the percentage or label.
+    const rows = await legend.locator("button .num.font-medium").allInnerTexts();
+    const amounts = rows.map(digits);
+    expect(amounts.length).toBeGreaterThanOrEqual(minimum);
+    expect(amounts.every(amount => amount > 0)).toBe(true);
+    expect(amounts).toEqual([...amounts].sort((left, right) => right - left));
+  }
 });
 
 // A link into the ledger has to say which period it means. Saying nothing got it
