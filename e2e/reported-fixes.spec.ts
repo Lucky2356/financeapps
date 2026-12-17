@@ -79,6 +79,7 @@ test("аналитика в учёте сама считается после в
   await seedExampleData(page);
   await openSettled(page, "/transactions");
 
+  await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
   const panel = page.getByRole("button", { name: /Аналитика по операциям/ });
   await panel.click();
   await expect(page.getByText("Доход в месяц")).toBeVisible({ timeout: 15_000 });
@@ -86,6 +87,7 @@ test("аналитика в учёте сама считается после в
   await openSettled(page, "/");
   await openSettled(page, "/transactions");
 
+  await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
   await expect(page.getByText("Не удалось посчитать аналитику")).toBeHidden();
   await expect(page.getByText("Доход в месяц")).toBeVisible({ timeout: 15_000 });
 });

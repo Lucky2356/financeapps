@@ -12,6 +12,7 @@ test("кольцо расходов показывает весь период �
   await seedExampleData(page);
   await openSettled(page, "/transactions");
 
+  await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
   await page.getByRole("button", { name: /Аналитика по операциям/ }).click();
 
   const spend = page.getByTestId("txa-expense");
