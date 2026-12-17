@@ -6,6 +6,15 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.13.0] — 2026-12-17
+
+Currency entry, exchange rates and daily totals.
+
+### Changed
+- **Quick entry.** Enter an amount first. Choose a currency and review the amount to be booked. Set a rate for transfers between different currencies.
+- **Ledger.** Daily totals cover all matching pages. Plan balances reflect security purchases and reversals.
+- **Appearance.** The purple palette, icons and animations return. Settings are easier to scan.
+
 ## [2.12.0] — 2026-12-17
 
 A new look across the app, simpler navigation and a portfolio focused on holdings.

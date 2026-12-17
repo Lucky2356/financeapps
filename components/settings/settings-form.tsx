@@ -143,7 +143,7 @@ export function SettingsForm({ data }: { data: SettingsPageData }) {
             )}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div key={current.id} className="reveal space-y-4">
             {/* Назад к списку — только на телефоне: на компьютере список и так
                 рядом. Ссылкой на сам экран настроек, а не history.back(): сюда
                 приходят и по ссылке «Данные» из меню, и назад там был бы чужой

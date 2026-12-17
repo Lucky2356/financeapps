@@ -82,6 +82,11 @@ export const optionSchema = z.object({
   label: z.string().trim().min(1).max(100)
 });
 export const transactionRowSchema = z.object({
+  original: z.object({
+    amount: z.number().finite().positive(), currency: z.enum(CURRENCY_CODES),
+    rate: z.number().finite().positive()
+  }).optional(),
+  transferRate: z.number().finite().positive().optional(),
   updatedAt,
   id: z.string().min(1),
   amount: z.coerce.number().finite().positive(),

@@ -57,7 +57,7 @@ export function TransactionCards({
   return (
     <div className="space-y-3 md:hidden">
       {days.map(({ group, rows }) => (
-        <section key={rows[0].id} data-testid="day-group" className="space-y-2">
+        <section key={rows[0].id} data-testid="day-group" className="space-y-2 first:mt-0 mt-4">
           {group ? <DayHeader group={group} /> : null}
           {rows.map((transaction) => (
             // Дата уже в заголовке дня — в карточке её не повторяем.
@@ -128,6 +128,7 @@ function TransactionCard({
         </p>
         <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
           {transaction.liabilityId ? <span className="text-primary">{transaction.liabilityName ?? t("ux.payment")}{transaction.description ? " · " : ""}</span> : null}
+          {transaction.original && <span className="num font-medium">{transaction.original.amount} {transaction.original.currency} · </span>}
           {transaction.description ?? (transaction.liabilityId ? null : t("tx.noDescription"))}
         </p>
         {(transaction.tags?.length || transaction.splitGroupId) && (

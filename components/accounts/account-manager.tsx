@@ -187,13 +187,14 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                   </TableHeader>
                   <TableBody>
                     {pageData.accounts.map((account) => (
-                      <TableRow key={account.id}>
+                      <TableRow key={account.id} className="group reveal transition-colors hover:bg-primary/5">
                         <TableCell className="font-medium">
                           <Link
                             href={`/transactions?accountId=${encodeURIComponent(account.id)}`}
-                            className="hover:text-primary hover:underline"
+                            className="inline-flex items-center gap-2 hover:text-primary hover:underline"
                             title={t("acc.showTransactions", { name: account.name })}
                           >
+                            <WalletCards aria-hidden className="size-4 shrink-0 text-primary transition-transform motion-safe:group-hover:-rotate-6" />
                             {account.name}
                           </Link>
                         </TableCell>
@@ -265,10 +266,10 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
 
               <div className="stagger grid gap-3 md:hidden">
                 {pageData.accounts.map((account) => (
-                  <div key={account.id} className="rounded-lg border p-4">
+                  <div key={account.id} className="reveal rounded-xl border bg-card p-4 transition-shadow hover:shadow-soft-sm">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="font-semibold">{account.name}</p>
+                        <p className="flex items-center gap-2 font-semibold [overflow-wrap:anywhere]"><WalletCards aria-hidden className="size-4 shrink-0 text-primary" />{account.name}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {t(`accountType.${account.type}`)}
                         </p>

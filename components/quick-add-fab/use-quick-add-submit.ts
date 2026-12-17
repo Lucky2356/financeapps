@@ -160,6 +160,9 @@ export function useQuickAddSubmit({
       await apiClient.post("/transactions", {
         action: "transfer",
         amount: payload.amount,
+        ...(payload.fxRate !== undefined ? { fxRate: payload.fxRate } : {}),
+        expectedCurrency: payload.expectedCurrency,
+        expectedTarget: payload.expectedTarget,
         date: payload.date,
         description: payload.description,
         fromAccountId: accountId,

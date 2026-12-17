@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.13.0",
+    "date": "2026-12-17",
+    "summary": "Currency entry, exchange rates and daily totals.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Quick entry.",
+            "text": "Enter an amount first. Choose a currency and review the amount to be booked. Set a rate for transfers between different currencies."
+          },
+          {
+            "lead": "Ledger.",
+            "text": "Daily totals cover all matching pages. Plan balances reflect security purchases and reversals."
+          },
+          {
+            "lead": "Appearance.",
+            "text": "The purple palette, icons and animations return. Settings are easier to scan."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.12.0",
     "date": "2026-12-17",
     "summary": "A new look across the app, simpler navigation and a portfolio focused on holdings.",
@@ -495,110 +520,6 @@
           {
             "lead": "",
             "text": "Blocked browser storage no longer crashes the app."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.0",
-    "date": "2026-10-27",
-    "summary": "🌍 A complete English version: every screen, message, category and example is in English. Plus a big review: what you record no longer disappears on restart, backups come back in full, and sync no longer stalls on one damaged record.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Added",
-        "items": [
-          {
-            "lead": "The whole app in English.",
-            "text": "Before, the shell was in English and the rest only where we had got to it. Now English covers: error messages from data, sync and the service (the service returns codes, and the app translates them into the screen language); default categories of a new install, the example data, profile names, the Sheet tab and its templates, investment sectors; the window title, screen reader labels and hints; security names, in Latin script as the exchange writes them."
-          },
-          {
-            "lead": "",
-            "text": "Russian and English devices on the same data understand each other: “Переводы” and “Transfers”, “Импорт расходов” and “Imported expenses” are one category, with no duplicates."
-          },
-          {
-            "lead": "",
-            "text": "An e2e guard: not a single Russian string on 23 screens of the English version."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — data",
-        "items": [
-          {
-            "lead": "What you record survives a restart.",
-            "text": "Some values were accepted and then silently dropped together with their record on the next launch: a transaction with a tag longer than 40 characters, a goal of 0, a template of 0, a statement category longer than 100 characters, a long account or debt name. Now such values are trimmed or rejected with a clear error, and the whole record is validated before it is saved."
-          },
-          {
-            "lead": "“Undo clear”, restoring the local copy and restoring from a file",
-            "text": "lost the entire profile because of one damaged row. Now only that row is dropped."
-          },
-          {
-            "lead": "",
-            "text": "A template switched back on after a pause no longer backfills payments for the whole paused period."
-          },
-          {
-            "lead": "",
-            "text": "Deleting a goal no longer rewrites the net worth history of past months."
-          },
-          {
-            "lead": "",
-            "text": "A subscription created from the detected ones goes to the account it was paid from, not the first one in the list."
-          },
-          {
-            "lead": "",
-            "text": "The Sheet wizard no longer replaces amounts you already typed with averages when the screen reloads its data while the window is open."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — sync",
-        "items": [
-          {
-            "lead": "",
-            "text": "One record on the server that could not be opened no longer stops all your other changes from being sent."
-          },
-          {
-            "lead": "",
-            "text": "Polling again while connecting a device (when the answer got lost on the way) gets the same answer, not “code not found”."
-          },
-          {
-            "lead": "",
-            "text": "“Server storage is full” is shown as such, not as “no connection”."
-          },
-          {
-            "lead": "",
-            "text": "Syncing no longer switches the open profile to the one open on your other device — after “Merge” your records no longer seemed to vanish into another profile."
-          }
-        ]
-      },
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "",
-            "text": "CSV exports of transactions and reports in Russian use “;” and a decimal comma, so Excel opens them in columns."
-          },
-          {
-            "lead": "",
-            "text": "Amounts with kopecks/cents now work in debt payments and purchase splits."
-          },
-          {
-            "lead": "",
-            "text": "Home and other screens show placeholders while loading, not “0 ₽” with Russian headings."
-          },
-          {
-            "lead": "",
-            "text": "The year-over-year comparison without data shows “—”, not “+100 %”."
-          },
-          {
-            "lead": "",
-            "text": "Percentages use a decimal comma in Russian; on a phone it is clear that the tab row scrolls."
-          },
-          {
-            "lead": "",
-            "text": "The trial amount in the price watch is in your main currency; today's payment east of Greenwich is no longer “tomorrow”."
           }
         ]
       }

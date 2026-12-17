@@ -33,6 +33,9 @@ export function useQuickAddDraft(form: QuickAddForm) {
       savedAt: Date.now(),
       type,
       amount,
+      entryCurrency: form.entryCurrency,
+      pair: form.rateOverride?.pair,
+      rate: form.rateOverride?.value,
       categoryId,
       accountId,
       description,
@@ -58,6 +61,8 @@ export function useQuickAddDraft(form: QuickAddForm) {
   /** «Начать заново»: убрать восстановленное и вернуться к пустой форме. */
   function startOver() {
     form.setAmount("");
+    form.setEntryCurrency("");
+    form.setRateOverride(null);
     form.setDescription("");
     form.setTags("");
     form.setSplitParts([]);

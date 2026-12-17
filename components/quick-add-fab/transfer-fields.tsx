@@ -38,7 +38,7 @@ export function TransferToAccountField({
             .filter((a) => a.id !== fromAccountId)
             .map((a) => (
               <SelectItem key={a.id} value={a.id}>
-                {a.name}
+                {a.name} · {a.currency}
               </SelectItem>
             ))}
         </SelectContent>

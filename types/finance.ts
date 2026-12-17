@@ -175,6 +175,8 @@ export type Option = {
 };
 
 export type TransactionRow = {
+  original?: { amount: number; currency: string; rate: number };
+  transferRate?: number;
   id: string;
   amount: number;
   type: TransactionType;

@@ -1,5 +1,8 @@
 "use client";
 
+import { Fragment } from "react";
+import { DayHeader } from "./day-header";
+import type { DayGroup } from "@/lib/transactions/day-groups";
 import { Edit2, Paperclip, Trash2 } from "lucide-react";
 
 import { CategoryIcon } from "@/components/category-icon";
@@ -23,6 +26,7 @@ import {
 
 /** Список операций таблицей — на широком экране (md и шире). */
 export function TransactionTable({
+  dayStarts,
   transactions,
   selectedIds,
   allVisibleSelected,
@@ -35,6 +39,7 @@ export function TransactionTable({
   onRemove
 }: {
   transactions: TransactionRow[];
+  dayStarts: Map<string, DayGroup<TransactionRow>>;
   selectedIds: Set<string>;
   allVisibleSelected: boolean;
   onToggleSelectAll: () => void;
@@ -71,7 +76,13 @@ export function TransactionTable({
         </TableHeader>
         <TableBody>
           {transactions.map((transaction) => (
-            <TableRow key={transaction.id} className={cn(isJustAdded(transaction) && "flash-new")}>
+            <Fragment key={transaction.id}>
+            {dayStarts.has(transaction.id) && (
+              <TableRow><TableCell colSpan={7} className="p-0">
+                <DayHeader desktop group={dayStarts.get(transaction.id)!} />
+              </TableCell></TableRow>
+            )}
+            <TableRow className={cn(isJustAdded(transaction) && "flash-new")}>
               <TableCell>
                 <input
                   type="checkbox"
@@ -102,6 +113,7 @@ export function TransactionTable({
               <TableCell className="text-muted-foreground">
                 <span className="block max-w-[12rem] truncate">
                   {transaction.description ?? "—"}
+                  {transaction.original && <div className="num text-xs text-muted-foreground">{transaction.original.amount} {transaction.original.currency}</div>}
                 </span>
                 {(transaction.tags?.length || transaction.splitGroupId) && (
                   <span className="mt-1 flex flex-wrap gap-1">
@@ -177,6 +189,7 @@ export function TransactionTable({
                 </div>
               </TableCell>
             </TableRow>
+            </Fragment>
           ))}
         </TableBody>
       </Table>

@@ -13,7 +13,7 @@ import type { groupByDay } from "@/lib/transactions/day-groups";
  * день (`sticky-under-topbar`): заголовок стоит первым в обёртке своего дня,
  * так что следующий день вытесняет его, а не ложится сверху.
  */
-export function DayHeader({ group }: { group: ReturnType<typeof groupByDay>[number] }) {
+export function DayHeader({ group, desktop = false }: { desktop?: boolean; group: ReturnType<typeof groupByDay>[number] }) {
   const { t } = useI18n();
   const label =
     group.when === "today"
@@ -23,8 +23,8 @@ export function DayHeader({ group }: { group: ReturnType<typeof groupByDay>[numb
         : formatDate(group.day);
   return (
     <div
-      data-testid="day-header"
-      className="sticky-under-topbar z-10 -mx-1 flex items-baseline justify-between gap-2 bg-card px-1 py-1.5 text-[15px] font-semibold text-foreground"
+      data-testid={desktop ? "day-total" : "day-header"}
+      className={`${desktop ? "" : "sticky-under-topbar z-10"} flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary px-3 py-2 text-sm font-semibold text-foreground`}
     >
       <span className="min-w-0 truncate">
         {label}
@@ -34,11 +34,16 @@ export function DayHeader({ group }: { group: ReturnType<typeof groupByDay>[numb
           </span>
         ) : null}
       </span>
-      <span className="num flex shrink-0 gap-2">
-        {group.income > 0 ? (
-          <span className="text-success">+{formatCurrency(group.income)}</span>
-        ) : null}
-        {group.expense > 0 ? <span>-{formatCurrency(group.expense)}</span> : null}
+      <span className="num ml-auto flex flex-wrap items-center justify-end gap-x-2">
+        {group.income > 0 && group.expense > 0 && (
+          <span className="text-xs font-normal text-muted-foreground">
+            +{formatCurrency(group.income)} · −{formatCurrency(group.expense)}
+          </span>
+        )}
+        <span className="text-xs font-normal text-muted-foreground">{t("fx.day")}</span>
+        <span className={group.income > group.expense ? "text-success" : "text-foreground"}>
+          {group.income > group.expense ? "+" : ""}{formatCurrency(group.income - group.expense)}
+        </span>
       </span>
     </div>
   );

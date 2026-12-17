@@ -117,6 +117,8 @@ export function useQuickAddOpen({
     // управляемые, и обнулять их нужно явно — иначе прошлая сумма встретила бы
     // человека при следующем открытии.
     const openedOn = formatInputDate(new Date());
+    form.setEntryCurrency("");
+    form.setRateOverride(null);
     setAmount("");
     setDescription("");
     setDate(openedOn);
@@ -139,6 +141,9 @@ export function useQuickAddOpen({
     if (draft && (!request.type || request.type === draft.type)) {
       setType(draft.type);
       setAmount(draft.amount);
+      form.setEntryCurrency(draft.entryCurrency ?? "");
+      if (draft.pair && draft.rate !== undefined)
+        form.setRateOverride({ pair: draft.pair, value: draft.rate });
       setDescription(draft.description);
       setTags(draft.tags);
       const known = (fresh ?? refs).categories.some(

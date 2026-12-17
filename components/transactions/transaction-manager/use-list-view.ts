@@ -56,6 +56,10 @@ export function useTransactionListView({
   const dayGroups = isDateSort(sort)
     ? groupByDay(visibleTransactions, new Date(), countableAmount)
     : null;
+  for (const group of dayGroups ?? []) {
+    const totals = pageData.dayTotals?.[group.day];
+    if (totals) Object.assign(group, totals);
+  }
   const dayStarts = new Map((dayGroups ?? []).map((group) => [group.items[0].id, group]));
 
   // Итоги — от данных по всему фильтру (pageData.totals), а не сложением

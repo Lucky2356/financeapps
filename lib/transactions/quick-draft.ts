@@ -11,6 +11,9 @@ export type QuickDraft = {
   savedAt: number;
   type: QuickDraftType;
   amount: string;
+  entryCurrency?: string;
+  pair?: string;
+  rate?: string;
   categoryId: string;
   accountId: string;
   description: string;
@@ -53,6 +56,8 @@ export function readDraft(raw: string | null, now: number): QuickDraft | null {
     savedAt: parsed.savedAt,
     type,
     amount: text(parsed.amount),
+    ...(parsed.entryCurrency ? { entryCurrency: text(parsed.entryCurrency) } : {}),
+    ...(parsed.pair ? { pair: text(parsed.pair), rate: text(parsed.rate) } : {}),
     categoryId: text(parsed.categoryId),
     accountId: text(parsed.accountId),
     description: text(parsed.description),

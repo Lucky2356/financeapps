@@ -1,0 +1,74 @@
+import { expect, it } from "vitest";
+import { createInitialState } from "@/lib/api/local/state";
+import { createSplit, createTransfer, transactionsPage, upsertAccount, upsertTransaction } from "@/lib/api/local/ledger";
+import { openingBalances } from "@/lib/api/local/plan";
+import { transactionRowSchema } from "@/lib/api/local/schemas";
+import { exchange, parseRate } from "@/lib/transactions/fx";
+
+const date = "2026-10-15";
+function fixture(currency = "USD") {
+  const state = createInitialState();
+  const a = upsertAccount(state, { name: "A", balance: "20000", currency: "RUB" }, "POST");
+  const b = upsertAccount(state, { name: "B", balance: "0", currency }, "POST");
+  const transfer = { date, amount: "9500", fromAccountId: a.id, toAccountId: b.id };
+  return { state, a, b, transfer };
+}
+
+it.each(["USD", "EUR"])("records both legs at the chosen %s rate", currency => {
+  const { state, a, b, transfer } = fixture(currency);
+  const rows = createTransfer(state, { ...transfer, fxRate: "95,00" }).transactions;
+  expect(rows.map(r => r.amount)).toEqual([9500, 100]);
+  expect(transactionRowSchema.parse(rows[1]).transferRate).toBe(95);
+  expect(state.accounts.find(x => x.id === b.id)?.balance).toBe(100);
+  expect(state.accounts.find(x => x.id === a.id)?.balance).toBe(10500);
+  expect(transactionsPage(state, new URLSearchParams()).dayTotals?.[date]).toEqual({ income: 0, expense: 0 });
+  createTransfer(state, { fromAccountId: b.id, toAccountId: a.id, amount: "100", date, fxRate: "95" });
+  expect(state.accounts.find(x => x.id === a.id)?.balance).toBe(20000);
+});
+
+it("ignores stale rates on like currencies", () => {
+  const { state, transfer } = fixture("RUB");
+  expect(createTransfer(state, { ...transfer, fxRate: "99" }).transactions[1].amount).toBe(9500);
+});
+
+it.each(["0", "-2", "Infinity", "", "2x"])("rejects rate %s before either leg", fxRate => {
+  const { state, transfer } = fixture();
+  expect(() => createTransfer(state, { ...transfer, fxRate })).toThrow();
+  expect(state.transactions).toHaveLength(0);
+});
+
+it("rounds cross currency pairs", () => {
+  expect(exchange(10, "EUR", "USD", parseRate("1,1255"))).toBe(11.26);
+});
+
+it.each(["EXPENSE", "INCOME"])("books %s in account currency and totals the complete day", type => {
+  const { state, a } = fixture();
+  const categoryId = state.categories.find(c => c.kind === type)!.id;
+  for (let i = 0; i < 12; i++) {
+    const row = upsertTransaction(state, { date, type, accountId: a.id, categoryId,
+      amount: "2", entryCurrency: "EUR", fxRate: "101.25" }, "POST");
+    expect(row.amount).toBe(202.5);
+    expect(transactionRowSchema.parse(row).original?.amount).toBe(2);
+  }
+  const page = transactionsPage(state, new URLSearchParams("limit=10&page=2"));
+  expect(page.transactions).toHaveLength(2);
+  expect(page.dayTotals?.[date]?.[type === "INCOME" ? "income" : "expense"]).toBe(2430);
+});
+
+it("keeps the rounded total across a split", () => {
+  const { state, a } = fixture();
+  const parts = state.categories.filter(c => c.kind === "EXPENSE").slice(0, 2)
+    .map(c => ({ categoryId: c.id, amount: "1" }));
+  const rows = createSplit(state, { date, accountId: a.id, type: "EXPENSE",
+    entryCurrency: "USD", fxRate: "90.005", parts: JSON.stringify(parts) });
+  expect(rows.map(r => r.amount)).toEqual([90.01, 90]);
+});
+
+it("rewinds confirmed purchases and their reversals independently", () => {
+  const { state, a } = fixture();
+  state.investments.purchaseDebits = [{ id: "p", ticker: "T", accountId: a.id,
+    accountName: a.name, amount: 500, date, reversedOn: "2026-11-03" }];
+  const opening = openingBalances(state);
+  expect(["2026-10", "2026-11", "2026-12"].map(month => opening(month, false)))
+    .toEqual([20000, 19500, 20000]);
+});

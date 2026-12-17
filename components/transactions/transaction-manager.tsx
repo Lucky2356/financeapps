@@ -135,6 +135,7 @@ function TransactionList() {
                 />
               ) : null}
               <TransactionTable
+                dayStarts={dayStarts}
                 transactions={visibleTransactions}
                 selectedIds={selectedIds}
                 allVisibleSelected={allVisibleSelected}

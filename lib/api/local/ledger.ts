@@ -8,6 +8,7 @@ import { transactionRowSchema } from "@/lib/api/local/schemas";
 import { criteriaFromParams, matchesCriteria } from "@/lib/transactions/filter";
 import { parseSort, sortTransactions } from "@/lib/transactions/sort";
 import { futureDated, storedTransactionDate } from "@/lib/transactions/date";
+import { exchange, parseRate } from "@/lib/transactions/fx";
 import { convert, isSupportedCurrency } from "@/lib/currency";
 import { isUsableMoney, MAX_MONEY, roundMoney } from "@/lib/utils";
 import { apiCount, apiText, moneyRangeText } from "@/lib/i18n/api-text";
@@ -147,7 +148,14 @@ export function upsertTransaction(
 
   if (method === "PUT" && input.id) deleteTransaction(state, input.id);
 
-  const amount = Number(input.amount);
+  const raw = Number(input.amount);
+  const foreign = input.entryCurrency && input.entryCurrency !== account.currency;
+  if (foreign && (!isSupportedCurrency(input.entryCurrency) || !isUsableMoney(raw) ||
+    input.transferId || (previous && isTransfer(previous)))) throw new Error(moneyRangeText());
+  const rate = parseRate(input.fxRate ?? "");
+  const amount = foreign ? exchange(raw, input.entryCurrency, account.currency, rate) : raw;
+  const original = foreign ? { amount: raw, currency: input.entryCurrency, rate }
+    : previous?.amount === amount && previous.account.id === account.id ? previous.original : undefined;
   // Checked here because the stored schema demands a positive number: a zero
   // or a stray letter used to be written happily and made the whole document
   // unreadable on the next start.
@@ -200,6 +208,8 @@ export function upsertTransaction(
   const transaction: TransactionRow & { recurringId?: string } = {
     id: method === "PUT" && input.id ? input.id : id("tx"),
     amount,
+    ...(original ? { original } : {}),
+    ...(previous?.transferRate ? { transferRate: previous.transferRate } : {}),
     type,
     // The calendar day, always stored the same way — see storedTransactionDate.
     date: storedTransactionDate(input.date),
@@ -322,7 +332,11 @@ function keepTransferInStep(state: LocalState, previous: TransactionRow, edited:
       ? partner.amount
       : sameCurrency
         ? edited.amount
-        : roundMoney((partner.amount * edited.amount) / previous.amount);
+        : previous.transferRate && editedAccount && partnerAccount
+          ? exchange(edited.amount, editedAccount.currency, partnerAccount.currency,
+              editedAccount.currency === "RUB" || partnerAccount.currency === "RUB" || edited.type === "EXPENSE"
+                ? previous.transferRate : 1 / previous.transferRate)
+          : roundMoney((partner.amount * edited.amount) / previous.amount);
   if (!isUsableMoney(amount)) throw new Error(moneyRangeText());
   if (amount === partner.amount && edited.date === partner.date) return;
   const delta = amount - partner.amount;
@@ -364,22 +378,43 @@ export function createSplit(state: LocalState, body: unknown): TransactionRow[] 
     throw new Error(apiText("api.ledger.pickAccountCategory"));
   if (cleaned.some((part) => !isUsableMoney(part.amount))) throw new Error(moneyRangeText());
 
+  const account = state.accounts.find(item => item.id === input.accountId)!;
+  const foreign = input.entryCurrency && input.entryCurrency !== account.currency;
+  if (foreign && !isSupportedCurrency(input.entryCurrency)) throw new Error(moneyRangeText());
+  const rate = parseRate(input.fxRate ?? "");
+  // Round the running total so that all parts add up to the preview.
+  let running = 0;
+  let converted = 0;
+  const booked = cleaned.map(part => {
+    if (!foreign) return part.amount;
+    running = roundMoney(running + part.amount);
+    const next = exchange(running, input.entryCurrency, account.currency, rate);
+    const delta = roundMoney(next - converted);
+    converted = next;
+    return delta;
+  });
+  if (booked.some(value => !isUsableMoney(value)) || (foreign && !isUsableMoney(converted)))
+    throw new Error(moneyRangeText());
+
   const group = id("split");
   const { parts: _parts, action: _action, ...common } = input;
   void _parts;
   void _action;
-  return cleaned.map((part) =>
-    upsertTransaction(
+  return cleaned.map((part, index) => {
+    const row = upsertTransaction(
       state,
       {
         ...common,
         categoryId: part.categoryId,
-        amount: String(part.amount),
+        entryCurrency: account.currency,
+        amount: String(booked[index]),
         splitGroupId: group
       },
       "POST"
-    )
-  );
+    );
+    if (foreign) row.original = { amount: part.amount, currency: input.entryCurrency, rate };
+    return row;
+  });
 }
 
 /**
@@ -580,8 +615,14 @@ export function createTransfer(state: LocalState, body: unknown) {
         100;
   if (!isUsableMoney(amount) || (wanted !== null && !isUsableMoney(wanted)))
     throw new Error(moneyRangeText());
-  const credited =
-    wanted ?? roundMoney(convert(amount, fromAccount.currency, toAccount.currency, rates));
+  if ((input.expectedCurrency && input.expectedCurrency !== fromAccount.currency) ||
+      (input.expectedTarget && input.expectedTarget !== toAccount.currency))
+    throw new Error(apiText("api.ledger.currencyChanged"));
+  const manual = fromAccount.currency !== toAccount.currency && input.fxRate !== undefined && wanted === null;
+  const rate = manual ? parseRate(input.fxRate) : undefined;
+  const credited = rate === undefined
+    ? wanted ?? roundMoney(convert(amount, fromAccount.currency, toAccount.currency, rates))
+    : exchange(amount, fromAccount.currency, toAccount.currency, rate);
 
   if (!isUsableMoney(credited)) throw new Error(moneyRangeText());
   const transferId = id("transfer");
@@ -618,6 +659,10 @@ export function createTransfer(state: LocalState, body: unknown) {
     "POST"
   );
 
+  if (rate !== undefined) {
+    expense.transferRate = rate;
+    income.transferRate = rate;
+  }
   return { transferId, transactions: [expense, income] };
 }
 
@@ -1143,13 +1188,18 @@ export function transactionsPage(
   const transferCategoryIds = state.categories
     .filter((category) => isTransferCategoryLabel(category.label))
     .map((category) => category.id);
+  const dayTotals: NonNullable<TransactionsPageData["dayTotals"]> = {};
   const countTransfers =
     criteria.type === "TRANSFER" ||
     Boolean(criteria.accountId) ||
     transferCategoryIds.some((id) => criteria.categoryIds?.includes(id));
   const totals = { income: 0, expense: 0 };
   for (const row of filtered) {
+    const day = row.date.slice(0, 10);
+    const daily = dayTotals[day] ??= { income: 0, expense: 0 };
     if (!countTransfers && isTransfer(row)) continue;
+    const side = row.type === "INCOME" ? "income" : "expense";
+    daily[side] = roundMoney(daily[side] + amountOf(row));
     if (row.type === "INCOME") totals.income += baseAmountOf(row, context);
     if (row.type === "EXPENSE") totals.expense += baseAmountOf(row, context);
   }
@@ -1166,6 +1216,7 @@ export function transactionsPage(
   return {
     source: "database",
     transactions: rows,
+    dayTotals,
     accounts: accountsPage(state).accounts,
     categories: [...state.categories],
     rules: [...state.rules],
@@ -1191,6 +1242,7 @@ export function importReferences(state: LocalState): ImportPageData {
     source: "database",
     accounts: accountsPage(state).accounts,
     categories: [...state.categories],
+    currencyRates: ratesOf(state),
     lastBackupAt: state.lastBackupAt,
     backupReminderDue: isBackupReminderDue(state.lastBackupAt)
   };
