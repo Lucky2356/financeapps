@@ -8,7 +8,7 @@ import { chartTokens } from "@/lib/charts/palette";
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 
-export function ExpenseCategoryChart({ data }: { data: ChartDatum[] }) {
+export function ExpenseCategoryChart({ data, onSlice }: { data: ChartDatum[]; onSlice?: (index: number) => void }) {
   const { t } = useI18n();
   // The hole in the middle of a ring is where the eye goes first, and it was
   // empty: the sum the slices add up to had to be looked for elsewhere on the
@@ -25,6 +25,8 @@ export function ExpenseCategoryChart({ data }: { data: ChartDatum[] }) {
         <PieChart>
           <Pie
             data={data}
+            onClick={onSlice ? (_, index) => onSlice(index) : undefined}
+            style={onSlice ? { cursor: "pointer" } : undefined}
             dataKey="value"
             nameKey="name"
             innerRadius="48%"

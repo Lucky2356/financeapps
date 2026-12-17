@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.10.0",
+    "date": "2026-12-17",
+    "summary": "A more compact ledger and linked payments for loans and instalments.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Debts.",
+            "text": "Choose a payment category even with automatic posting off. A matching expense suggests the debt. You can opt out or choose among several debts."
+          },
+          {
+            "lead": "Ledger.",
+            "text": "Data opens inside the ledger. Monthly details and additional filters collapse. Category charts lead to the matching transactions."
+          },
+          {
+            "lead": "Overview.",
+            "text": "The default home layout brings the daily budget closer to the top. Portfolio setup explains how to record your first purchase."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.9.0",
     "date": "2026-12-16",
     "summary": "This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.",
@@ -662,40 +687,6 @@
           {
             "lead": "“Merge with the other device's data”",
             "text": "starts with a backup, and the backup used to revalue the investment portfolio against the exchange. If MOEX didn't respond, the button silently hung for up to half a minute. Now the portfolio goes into the backup with the last known prices, and the connection proceeds right away. “Save a copy and replace”, manual backup export and scheduled backups got faster too; quotes refresh the next time you open Investments."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.5",
-    "date": "2026-10-15",
-    "summary": "🧭 The Transactions filters are back where they belong, and on a phone card headings and chart labels are no longer covered by anything.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "The Transactions filters are back where they belong",
-            "text": "— in the Transactions card, under “List / Calendar”. In 2.7.4 they were moved into a separate card at the top of the screen, although only the filter button was meant to move. The new first row — Transactions, the filter button, “All categories” — and the even field edges stayed. As before 2.7.4, the calendar shows the month without the list filters."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "“Balance history” on Accounts:",
-            "text": "on a phone the “All money” and “12 mo.” pickers sat on top of the heading, and the first digits of the axis labels were cut off by the edge (“) k ₽”). Now the heading has its own row, the pickers the next one, and the axis is wider."
-          },
-          {
-            "lead": "“Compare months” in Analytics:",
-            "text": "on a narrow phone the month picker covered the heading — fixed the same way."
-          },
-          {
-            "lead": "The Filters panel near the bottom of a phone screen",
-            "text": "opened downwards — under the bottom navigation bar. Now, if there is no room below, it opens upwards."
           }
         ]
       }

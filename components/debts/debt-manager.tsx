@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { CheckCircle2, CreditCard, Edit2, HandCoins, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -240,7 +242,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
                     <div>
                       <p className="text-xs text-muted-foreground">{t("debt.balance")}</p>
                       <p className="text-sm font-semibold">
-                        {formatCurrency(liability.balance, pageData.currency)}
+                        {formatCurrency(liability.balance, liability.currency)}
                       </p>
                     </div>
                     <div>
@@ -250,14 +252,18 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
                     <div>
                       <p className="text-xs text-muted-foreground">{t("debt.payment")}</p>
                       <p className="text-sm font-semibold">
-                        {formatCurrency(liability.minPayment, pageData.currency)}
+                        {formatCurrency(liability.minPayment, liability.currency)}
                       </p>
                     </div>
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
                     {payoffHint(liability, pageData.currency, t)}
                   </p>
-                  {liability.autoPay && !liability.settledAt ? (
+                  <Link href={`/transactions?period=all&liabilityId=${encodeURIComponent(liability.id)}`}
+                    className="mt-2 block w-fit py-1 text-sm font-medium text-primary hover:underline">
+                    {t("ux.history")} →
+                  </Link>
+                  {liability.lastPaidMonth && !liability.settledAt ? (
                     <p className="mt-1 text-xs text-primary">
                       {liability.lastPaidMonth
                         ? t("debt.autoPay.lastPaid", { month: liability.lastPaidMonth })
@@ -467,6 +473,16 @@ function DebtDialog({
               <span className="block text-xs text-muted-foreground">{t("debt.autoPay.desc")}</span>
             </span>
           </label>
+          <label className="block space-y-1 text-sm font-medium">
+            {t("ux.category")}
+            <select key={categories.length} name="paymentCategoryId" required={autoPay}
+              defaultValue={liability?.paymentCategoryId ?? ""}
+              className="mt-1 block h-11 w-full rounded-md border bg-background px-2">
+              <option value="">{t("ux.unlinked")}</option>
+              {categories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">{t("ux.linkHelp")}</p>
           {autoPay ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2">
@@ -489,26 +505,7 @@ function DebtDialog({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <FieldLabel help={t("help.debt.autoCategory")}>
-                  {t("debt.autoPay.category")}
-                </FieldLabel>
-                <Select
-                  name="paymentCategoryId"
-                  defaultValue={liability?.paymentCategoryId ?? categories[0]?.id}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        {category.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+
             </div>
           ) : null}
         </div>

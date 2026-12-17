@@ -105,17 +105,23 @@ export function DashboardClient({
   const freeCash = data.metrics.find((metric) => metric.key === "freeCash");
   const showDistribute = freeCash?.tone === "success";
 
+  const inlineAllowance = layout.order[0] === "overview" && layout.order[1] === "allowance" &&
+    !isHidden(layout, "overview") && !isHidden(layout, "allowance");
   // Each widget's rendered content; null when its own precondition isn't met.
   const widgets = useMemo<Record<DashboardWidget, ReactNode>>(
     () => ({
-      allowance: (
+      allowance: inlineAllowance ? null : (
         <>
           <DailyAllowanceCard currency={data.currency} />
           <PaydayCard currency={data.currency} />
         </>
       ),
       watchdog: <WatchdogCard currency={data.currency} />,
-      overview: <DashboardOverview data={data} loading={!ready} />,
+      overview: <DashboardOverview data={data} loading={!ready} afterCapital={inlineAllowance ?
+        <div className="grid gap-2 lg:grid-cols-2">
+          <DailyAllowanceCard currency={data.currency} />
+          <PaydayCard currency={data.currency} />
+        </div> : null} />,
       forecast: forecastReady ? (
         <DashboardForecastStrip forecast={forecast} />
       ) : (
@@ -188,7 +194,7 @@ export function DashboardClient({
         </section>
       )
     }),
-    [data, forecast, ready, forecastReady, t]
+    [data, forecast, ready, forecastReady, t, inlineAllowance]
   );
 
   return (
@@ -231,6 +237,7 @@ export function DashboardClient({
         onOpenChange={(next) => {
           if (!next) setDrill(null);
         }}
+        showLedger
         title={drill?.title ?? ""}
         query={
           drill
@@ -282,7 +289,11 @@ function CategoryBreakdownCard({
           <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
         ) : (
           <>
-            <ExpenseCategoryChart data={data} />
+            <ExpenseCategoryChart data={data} onSlice={(index: number) => {
+              const item = data[index];
+              if (item?.categoryId) onDrill({ title: item.name, categoryIds: [item.categoryId] });
+            }} />
+            <p className="text-center text-xs text-muted-foreground">{t("ux.categoryHint")}</p>
             {/* Every slice drawn gets a line here. The legend used to stop at
                 six, so a category could sit in the ring — with its own colour
                 and its own share of the money — and be nowhere in the list
@@ -311,14 +322,14 @@ function CategoryBreakdownCard({
                         item.categoryId &&
                         onDrill({ title: item.name, categoryIds: [item.categoryId] })
                       }
-                      className="flex w-full items-center justify-between gap-3 rounded px-1 py-1.5 text-left text-sm transition-colors enabled:hover:bg-muted/60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex w-full items-center justify-between gap-3 rounded px-1 py-1.5 text-left text-sm transition-colors enabled:cursor-pointer enabled:hover:bg-muted/60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <span
                           className="size-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: item.fill }}
                         />
-                        <span className="truncate">{item.name}</span>
+                        <span className="truncate text-primary underline-offset-4 group-hover:underline">{item.name}</span>
                       </span>
                       <span className="flex shrink-0 items-baseline gap-1.5">
                         <span className="num font-medium">

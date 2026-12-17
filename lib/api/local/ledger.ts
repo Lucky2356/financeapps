@@ -154,8 +154,20 @@ export function upsertTransaction(
   if (!isUsableMoney(amount)) throw new Error(moneyRangeText());
   const type = input.type === "INCOME" ? "INCOME" : "EXPENSE";
   const linkedRecurringId = recurringId ?? previous?.recurringId;
-  const linkedLiabilityId =
-    (typeof input.liabilityId === "string" && input.liabilityId) || previous?.liabilityId;
+  // Только явный выбор формы. Автоплатежи и /debts/pay сами пересчитывают долг.
+  const selected = input.paymentLink === "none" ? "" : input.paymentLink;
+  const linkedLiabilityId = type !== "EXPENSE" ? undefined
+    : selected !== undefined ? (selected || undefined)
+    : input.liabilityId || previous?.liabilityId;
+  if (selected && linkedLiabilityId && selected !== previous?.liabilityId) {
+    const target = state.liabilities.find((item) => item.id === selected);
+    if (!target || target.settledAt || target.balance <= 0 ||
+        target.paymentCategoryId !== category.id || category.kind !== "EXPENSE" ||
+        previous?.splitGroupId || input.splitGroupId || input.transferId ||
+        (previous && isTransfer(previous))) {
+      throw new Error(apiText("api.debt.link"));
+    }
+  }
   // Метка длиннее 40 знаков записывалась, а схема книги её не принимает: при
   // следующем запуске пропадала вся операция, а остаток счёта — с ней.
   //
@@ -177,7 +189,7 @@ export function upsertTransaction(
   if (
     method === "POST" &&
     !recurringId &&
-    !input.liabilityId &&
+    !linkedLiabilityId &&
     !input.transferId &&
     input.noTrip !== "1" &&
     type === "EXPENSE"
@@ -201,7 +213,7 @@ export function upsertTransaction(
     },
     ...(linkedRecurringId ? { recurringId: linkedRecurringId } : {}),
     ...(linkedLiabilityId ? { liabilityId: linkedLiabilityId } : {}),
-    ...(previous?.autoPaid ? { autoPaid: true } : {}),
+    ...(previous?.autoPaid && linkedLiabilityId && linkedLiabilityId === previous.liabilityId ? { autoPaid: true } : {}),
     ...(previous?.debtApplied !== undefined &&
     previous.liabilityId === linkedLiabilityId &&
     previous.account.id === account.id &&
@@ -243,10 +255,9 @@ export function upsertTransaction(
     ...state.transactions.filter((item) => item.id !== transaction.id)
   ];
   applyBalance(state, account.id, type === "INCOME" ? amount : -amount);
-  // Правка платежа по долгу: прежняя сумма уже вернулась долгу при снятии
-  // старой строки (deleteTransaction), новая — уменьшает его. Новый платёж
-  // (POST) долг уменьшает сам вызвавший — payDebt и автоплатёж.
-  if (method === "PUT" && previous?.liabilityId) applyDebtPayment(state, transaction, -1);
+  if (linkedLiabilityId && (method === "PUT" || selected)) {
+    applyDebtPayment(state, transaction, -1);
+  }
   if (method === "PUT" && previous) keepTransferInStep(state, previous, transaction);
   return transaction;
 }
@@ -1080,6 +1091,8 @@ export function transactionsPage(
     ? Number.MAX_SAFE_INTEGER
     : Math.min(100, Math.max(10, Number.isFinite(askedLimit) ? askedLimit : 20));
   const criteria = criteriaFromParams(searchParams);
+  const debtId = searchParams.get("liabilityId");
+  const noTransfers = searchParams.get("excludeTransfers") === "1";
   const filters = {
     from: criteria.from,
     to: criteria.to,
@@ -1101,7 +1114,9 @@ export function transactionsPage(
   // валюте: доллары нельзя ставить рядом с рублями «как есть». Фильтр «от/до»
   // и поиск суммой — тоже: иначе 100 $ (9 000 ₽) не находились по «от 5 000».
   const filtered = sortTransactions(
-    state.transactions.filter((transaction) => matchesCriteria(transaction, criteria, amountOf)),
+    state.transactions.filter((transaction) =>
+      (!debtId || transaction.liabilityId === debtId) && (!noTransfers || !isTransfer(transaction)) && matchesCriteria(transaction, criteria, amountOf)
+    ),
     parseSort(searchParams.get("sort")),
     amountOf
   );

@@ -92,7 +92,7 @@ export function PositionDialog({
     <DialogContent>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
+        <DialogDescription>{position ? description : t("ux.steps")}</DialogDescription>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4">
         <div className="space-y-2">

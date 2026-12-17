@@ -69,6 +69,8 @@ export const ru: Messages = {
   "api.plan.amountRange": "Введите сумму от нуля.",
   "api.goal.notEnough": "В цели меньше денег, чем вы снимаете.",
   "api.goal.notFound": "Цель не найдена.",
+  "api.debt.link": "Долг или категория изменились. Проверьте привязку платежа.",
+  "api.debt.inUse": "Сначала отвяжите категорию платежей в разделе «Долги».",
   "api.debt.notFound": "Такого долга нет.",
   "api.debt.settled": "Этот долг уже закрыт.",
   "api.debt.pickAccount": "Выберите счёт, с которого платите.",

@@ -3,7 +3,6 @@
 import { LineChart, Plus, RefreshCw } from "lucide-react";
 
 import { PortfolioValueChart } from "@/components/charts/lazy";
-import { EmptyState } from "@/components/empty-state";
 import { InfoHint } from "@/components/info-hint";
 import { AllocationBar } from "@/components/investments/allocation-bar";
 import { HoldingCard } from "@/components/investments/holding-card";
@@ -38,10 +37,25 @@ export function OverviewTab({
 }) {
   const { t } = useI18n();
   return data.portfolio.length === 0 ? (
-    // The head of the screen stays put when the portfolio is empty: the
-    // card reads zero instead of vanishing, so adding a first position
-    // does not rebuild the layout under the owner's finger.
     <div className="space-y-4">
+      <Card>
+        <CardContent className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+          <div className="flex flex-col items-start gap-3">
+            <h2 className="text-lg font-semibold">{t("ux.positions")}</h2>
+            <p className="flex-1 text-sm text-muted-foreground">{t("ux.start")}</p>
+            <Button className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={onAddPosition}>
+              <Plus className="size-4" />{t("inv.overviewEmpty.cta")}
+            </Button>
+          </div>
+          <div className="flex flex-col items-start gap-3 border-t pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+            <h2 className="text-lg font-semibold">{t("ux.market")}</h2>
+            <p className="flex-1 text-sm text-muted-foreground">{t("inv.overviewEmpty.desc")}</p>
+            <Button className="min-h-11 w-full" variant="outline" onClick={onGoToMarket}>
+              <LineChart className="size-4" />{t("inv.overviewEmpty.toMarket")}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
@@ -50,26 +64,6 @@ export function OverviewTab({
         totals={data.totals}
         history={data.history}
       />
-      <Card>
-        <CardContent className="py-10">
-          <EmptyState
-            icon={LineChart}
-            title={t("inv.overviewEmpty.title")}
-            description={t("inv.overviewEmpty.desc")}
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={onAddPosition}>
-                  <Plus className="size-4" />
-                  {t("inv.overviewEmpty.cta")}
-                </Button>
-                <Button variant="outline" onClick={onGoToMarket}>
-                  {t("inv.overviewEmpty.toMarket")}
-                </Button>
-              </div>
-            }
-          />
-        </CardContent>
-      </Card>
     </div>
   ) : (
     <div className="space-y-4">

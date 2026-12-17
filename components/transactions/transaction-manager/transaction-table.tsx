@@ -93,7 +93,7 @@ export function TransactionTable({
                   >
                     <CategoryIcon name={transaction.category.icon} className="size-3" />
                   </span>
-                  <span className="truncate">{transaction.category.label}</span>
+                  <span className="truncate">{transaction.category.label}{transaction.liabilityId ? <span className="ml-1 text-xs text-primary">· {t("ux.payment")}</span> : null}</span>
                 </span>
               </TableCell>
               <TableCell>

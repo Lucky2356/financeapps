@@ -471,6 +471,8 @@ export const STATE_DELETES = {
         apiText("api.category.inRecurring", { n: planCount, count: apiCount(planCount) })
       );
     }
+    if (state.liabilities.some((item) => item.paymentCategoryId === itemId))
+      throw new Error(apiText("api.debt.inUse"));
     state.categories = state.categories.filter((c) => c.id !== itemId);
   })
 } satisfies Record<string, (request: DeleteRequest) => boolean>;

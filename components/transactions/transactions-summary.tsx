@@ -39,7 +39,11 @@ export function TransactionsSummary() {
   const biggest = [...data.categoryExpenses].sort((a, b) => b.value - a.value)[0];
 
   return (
-    <>
+    <details className="group min-w-0 rounded-xl border bg-card px-3 open:pb-3" data-testid="month-summary">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 text-sm">
+        <span className="font-medium">{t("ux.summary")} <span className="inline-block text-primary group-open:rotate-180">⌄</span></span>
+        <span className="num text-right text-xs text-muted-foreground">{t("tx.hero.label")} · {loading ? "…" : formatCurrency(expense, currency)}</span>
+      </summary>
       <HeroCard
         label={t("tx.hero.label")}
         value={formatCurrency(expense, currency)}
@@ -83,6 +87,6 @@ export function TransactionsSummary() {
           icon={Tag}
         />
       </StatGrid>
-    </>
+    </details>
   );
 }

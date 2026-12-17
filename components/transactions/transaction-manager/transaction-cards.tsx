@@ -1,6 +1,7 @@
 "use client";
 
-import { Paperclip, Trash2 } from "lucide-react";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Ellipsis, Paperclip, Trash2 } from "lucide-react";
 
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
@@ -73,13 +74,6 @@ export function TransactionCards({
   );
 }
 
-/**
- * Одна операция. Компактная, чтобы на экран телефона влезало больше строк:
- * «скрепка» и «корзина» стояли столбиком под суммой, и корзина занимала целый
- * пустой ряд внизу карточки. Теперь обе — в одном ряду под суммой, рядом с
- * описанием. Зоны нажатия — по 40 px, как и у галочки: она занимает всю левую
- * полосу карточки.
- */
 function TransactionCard({
   transaction,
   showDate,
@@ -119,7 +113,7 @@ function TransactionCard({
         aria-label={t("common.edit")}
         className="min-w-0 flex-1 py-0.5 text-left"
       >
-        <p className="truncate text-sm font-semibold">{transaction.category.label}</p>
+        <p className="truncate text-sm font-semibold">{transaction.category.label}{transaction.liabilityId ? <span className="ml-1 text-xs text-primary">· {t("ux.payment")}</span> : null}</p>
         {/* Обрезается название счёта, а не дата: одной строкой на телефоне
             пропадало и то и другое сразу — «05 сент. 2026 · Дебетовая ка…».
             Дата короткая и всегда одной длины, ей место есть. */}
@@ -163,29 +157,29 @@ function TransactionCard({
           {transaction.type === "INCOME" ? "+" : "-"}
           {rowAmount(transaction)}
         </p>
-        <div className="flex">
-          <button
-            type="button"
-            aria-label={transaction.photo ? t("photo.has") : t("photo.attach")}
-            data-testid="tx-photo-mobile"
-            onClick={() => onPhoto(transaction.id)}
-            className={cn(
-              "inline-flex size-10 items-center justify-center rounded-md",
-              transaction.photo ? "text-primary" : "text-muted-foreground/60"
-            )}
-          >
-            <Paperclip className="size-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={t("common.delete")}
-            disabled={isMutating}
-            onClick={() => void onRemove(transaction)}
-            className="inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-destructive"
-          >
-            <Trash2 className="size-4" />
-          </button>
-        </div>
+        <Dialog>
+          <DialogTrigger asChild>
+            <button type="button" className="flex h-10 min-w-11 items-center justify-center gap-1 rounded-md text-muted-foreground hover:bg-muted" aria-label={t("ux.actions")}>
+              {transaction.photo ? <Paperclip className="size-4 text-primary" /> : null}
+              <Ellipsis className="size-5" />
+            </button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>{transaction.category.label} · {rowAmount(transaction)}</DialogTitle></DialogHeader>
+            <DialogClose asChild>
+              <button type="button" data-testid="tx-photo-mobile" className="flex min-h-11 items-center gap-3 rounded-lg bg-muted px-3"
+                onClick={() => onPhoto(transaction.id)}>
+                <Paperclip className="size-4" />{transaction.photo ? t("photo.has") : t("photo.attach")}
+              </button>
+            </DialogClose>
+            <DialogClose asChild>
+              <button type="button" disabled={isMutating} className="flex min-h-11 items-center gap-3 rounded-lg border px-3 text-destructive"
+                onClick={() => void onRemove(transaction)}>
+                <Trash2 className="size-4" />{t("common.delete")}
+              </button>
+            </DialogClose>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

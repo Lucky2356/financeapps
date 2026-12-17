@@ -52,14 +52,14 @@ export function MobileTopBar() {
             type="button"
             aria-label={t("shell.search")}
             onClick={() => window.dispatchEvent(new Event("command-palette-open"))}
-            className="flex size-9 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
+            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
           >
             <Search className="size-[17px]" />
           </button>
           <Link
             href="/settings"
             aria-label={t("nav.settings")}
-            className="flex size-9 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
+            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
           >
             <Settings className="size-[17px]" />
           </Link>

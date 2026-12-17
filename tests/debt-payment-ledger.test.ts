@@ -402,3 +402,38 @@ describe("возврат из корзины: долг сходится в лю�
     });
   });
 });
+
+describe("расход из журнала", () => {
+  it("привязка, изменение, снятие привязки и история платежей", async () => {
+    const { client, debt, account, cash, ledger } = await setup();
+    const categoryId = (await client.get("/categories")).categories.find(c => c.kind === "EXPENSE")!.id;
+    const id = (await debt()).id;
+    await client.put("/debts", { id, kind: "LOAN", name: "Кредит", balance: "30000", paymentCategoryId: categoryId });
+    const row = { accountId: account.id, categoryId, type: "EXPENSE", amount: "3000", paymentLink: id };
+    await client.post("/transactions", row);
+    expect((await debt()).balance).toBe(27000);
+    expect(await cash()).toBe(47000);
+    const tx = (await ledger())[0];
+    const path = `/transactions?period=all&liabilityId=${id}` as const;
+    expect((await client.get(path)).transactions).toHaveLength(1);
+    await client.put("/transactions", { ...row, id: tx.id, amount: "5000" });
+    expect((await debt()).balance).toBe(25000);
+    expect(await cash()).toBe(45000);
+    await client.put("/transactions", { ...row, id: tx.id, paymentLink: "none" });
+    expect((await debt()).balance).toBe(30000);
+    expect((await client.get(path)).transactions).toHaveLength(0);
+    await client.put("/transactions", { ...row, id: tx.id });
+    expect((await debt()).balance).toBe(27000);
+    await client.delete(`/transactions?id=${tx.id}`);
+    expect((await debt()).balance).toBe(30000);
+    expect(await cash()).toBe(50000);
+  });
+  it("не меняет деньги при устаревшей категории", async () => {
+    const { client, debt, account, cash } = await setup();
+    const categoryId = (await client.get("/categories")).categories.find(c => c.kind === "EXPENSE")!.id;
+    await expect(client.post("/transactions", { accountId: account.id, categoryId, type: "EXPENSE",
+      amount: "2500", paymentLink: (await debt()).id })).rejects.toThrow();
+    expect(await cash()).toBe(50000);
+    expect((await debt()).balance).toBe(30000);
+  });
+});

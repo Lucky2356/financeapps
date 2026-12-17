@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 
 import { makeRowAmount } from "@/components/transactions/transaction-manager/helpers";
@@ -39,6 +41,7 @@ export function AmountDrilldown({
    * them. The operations endpoint can select transfers but not exclude them,
    * and a listed row the figure above does not count is worse than no list.
    */
+  showLedger = false,
   excludeTransfers = false,
   keep,
   currency
@@ -48,6 +51,7 @@ export function AmountDrilldown({
   title: string;
   subtitle?: string;
   query: string;
+  showLedger?: boolean;
   excludeTransfers?: boolean;
   /** Ещё одно условие поверх запроса — то, чего запрос сказать не умеет. */
   keep?: (row: TransactionRow) => boolean;
@@ -138,6 +142,12 @@ export function AmountDrilldown({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
+        {showLedger && query ? (
+          <Link className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 font-medium text-primary-foreground"
+            href={`/transactions?${query}${excludeTransfers ? "&excludeTransfers=1" : ""}`}>
+            {t("ux.ledger")} →
+          </Link>
+        ) : null}
         {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
 
         {nothingToShow !== null || rows === null ? (

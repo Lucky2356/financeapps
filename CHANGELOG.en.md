@@ -6,6 +6,15 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.10.0] — 2026-12-17
+
+A more compact ledger and linked payments for loans and instalments.
+
+### Changed
+- **Debts.** Choose a payment category even with automatic posting off. A matching expense suggests the debt. You can opt out or choose among several debts.
+- **Ledger.** Data opens inside the ledger. Monthly details and additional filters collapse. Category charts lead to the matching transactions.
+- **Overview.** The default home layout brings the daily budget closer to the top. Portfolio setup explains how to record your first purchase.
+
 ## [2.9.0] — 2026-12-16
 
 This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.

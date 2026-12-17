@@ -24,6 +24,7 @@ for (const screen of SCREENS) {
   test(`${screen.route}: карточка суммы и сетка «Обзор»`, async ({ page }) => {
     await openSettled(page, screen.route);
 
+    if (screen.route === "/transactions") await page.getByTestId("month-summary").locator("summary").click();
     const hero = page.getByText(screen.hero, { exact: true }).first();
     await expect(hero, `Нет карточки «${screen.hero}» на ${screen.route}`).toBeVisible();
     await expect(page.getByRole("heading", { name: "Обзор" })).toBeVisible();

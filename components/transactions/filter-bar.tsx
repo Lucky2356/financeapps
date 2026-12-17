@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Search, SlidersHorizontal, Star, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -88,6 +88,8 @@ export function TransactionFilterBar({
     [go, paramsString]
   );
 
+  const [expanded, setExpanded] = useState(false);
+  const debtId = searchParams.get("liabilityId");
   const [query, setQuery] = useDebouncedParam(searchParams.get("q") ?? "", "q", setParam);
 
   // Arriving with nothing said about a period means the current month — written
@@ -115,14 +117,16 @@ export function TransactionFilterBar({
   const accountId = searchParams.get("accountId") || ALL_OPTION;
 
   return (
-    <div className="space-y-2">
-      {/* Первый ряд: «Операции», кнопка фильтров, «Все категории». Кнопка
-          стояла одна в своём ряду под полями — ряд высотой в кнопку ради одной
-          кнопки; её место — между заголовком и категориями, а категории
-          тянутся до правого края, где кончаются и поля ниже. */}
-      <div className="flex min-h-9 items-center gap-2">
+    <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="flex min-h-9 min-w-0 items-center gap-2">
         {title ? <div className="shrink-0">{title}</div> : null}
 
+        <button type="button" aria-label={t("ux.period")} title={t("ux.period")}
+          aria-expanded={expanded} data-testid="tx-period-toggle"
+          onClick={() => setExpanded(!expanded)}
+          className={cn("tap-target inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-md border px-2 text-sm", expanded && "border-primary bg-primary/10 text-primary")}>
+          <CalendarDays className="size-4" /><span className="hidden xl:inline">{t("tx.period")}</span>
+        </button>
         <MoreFilters
           defaultLimit={defaultLimit}
           paramsString={paramsString}
@@ -146,7 +150,7 @@ export function TransactionFilterBar({
           две равные колонки; на широком экране всё это встаёт в один ряд.
           Колонки — minmax(0, …): иначе поле упёрлось бы в ширину своего
           текста и вылезло за край (сторож — e2e/responsive). */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className={cn("order-2 col-span-full grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]", expanded ? "grid" : "hidden")}>
         {/* The period as the two dates it actually is. A named period fills
             both in (the gear holds the names); typing over one of them keeps
             the other. Пара не разрывается никогда: она — одна клетка сетки со
@@ -220,11 +224,12 @@ export function TransactionFilterBar({
         />
       </div>
 
+      {debtId ? <button className="order-3 col-span-full w-fit rounded-full bg-primary/10 px-3 py-1 text-sm text-primary" type="button" onClick={() => setParam("liabilityId", "")}>{t("ux.history")} ×</button> : null}
       {chips.length > 0 || count > 0 ? (
         // Крестик чипа на телефоне — 44 px (tap-target), и чип раздувался в
         // таблетку той же высоты. Отрицательные поля по вертикали оставляют
         // зону нажатия прежней, а сам чип — в строку текста.
-        <div data-testid="filter-chips" className="flex flex-wrap items-center gap-1.5 py-0.5">
+        <div data-testid="filter-chips" className="order-4 col-span-full flex flex-wrap items-center gap-1.5 py-0.5">
           {/* «Сбросить» — первым в ряду выбранного, рядом с тем, что он
               снимает, и только когда снимать есть что. В первом ряду ему нет
               места: там заголовок, кнопка фильтров и категории. Сброс

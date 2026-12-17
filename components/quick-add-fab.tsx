@@ -1,5 +1,8 @@
 "use client";
 
+import { PaymentLink } from "@/components/debts/payment-link";
+
+import { useState } from "react";
 import { Plus, ScanLine } from "lucide-react";
 
 import { FavoriteChips } from "@/components/transactions/favorite-chips";
@@ -118,7 +121,8 @@ export function QuickAddFab({
   const { openDialog, scanReceipt } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
   const { markRecorded, startOver } = useQuickAddDraft(form);
-  const { handleSubmit } = useQuickAddSubmit({
+  const [more, setMore] = useState(false);
+  const { handleSubmit, busy } = useQuickAddSubmit({
     form,
     confirmFutureDate,
     t,
@@ -185,7 +189,7 @@ export function QuickAddFab({
               canTransfer={activeAccounts.length >= 2}
             />
 
-            <form onSubmit={handleSubmit} className="grid gap-4">
+            <form onSubmit={handleSubmit} className="grid min-w-0 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="fab-amount">{t("common.amount")}</Label>
                 <AmountInput
@@ -239,6 +243,9 @@ export function QuickAddFab({
                 />
               </div>
 
+              {type === "EXPENSE" && categoryId && !splitParts.length ? (
+                <PaymentLink key={categoryId} categoryId={categoryId} />
+              ) : null}
               {/* Account — «+ Новый» opens NewAccountDialog over this one. */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -291,7 +298,7 @@ export function QuickAddFab({
                     id="fab-date"
                     name="date"
                     type="date"
-                    className="w-44"
+                    className="w-full sm:w-44"
                     value={date}
                     onChange={(event) => setDate(event.target.value)}
                     required
@@ -313,6 +320,11 @@ export function QuickAddFab({
 
               {type === "EXPENSE" ? <FamilyFields isNew /> : null}
 
+              <button type="button" className="flex min-h-10 items-center justify-between rounded-md bg-muted/50 px-3 text-sm sm:hidden"
+                aria-expanded={more || Boolean(description || tags)} onClick={() => setMore(!more)}>
+                {t("ux.details")} <span aria-hidden>{more || description || tags ? "−" : "+"}</span>
+              </button>
+              <div className={cn("min-w-0 gap-3 sm:grid", more || description || tags ? "grid" : "hidden")}>
               <div className="space-y-2">
                 <Label htmlFor="fab-description">{t("qa.descLabel")}</Label>
                 <Input
@@ -344,11 +356,12 @@ export function QuickAddFab({
                 </div>
               ) : null}
 
-              <DialogFooter>
+              </div>
+              <DialogFooter className="sticky -bottom-6 z-10 grid grid-cols-[auto_1fr] gap-2 border-t bg-card py-3 sm:flex">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                   {t("tx.dialog.cancel")}
                 </Button>
-                <Button type="submit">{t("common.add")}</Button>
+                <Button type="submit" disabled={busy} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
               </DialogFooter>
             </form>
           </div>

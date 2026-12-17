@@ -64,6 +64,8 @@ export const en: Messages = {
   "api.plan.amountRange": "Enter an amount of zero or more.",
   "api.goal.notEnough": "The goal holds less money than you're withdrawing.",
   "api.goal.notFound": "Goal not found.",
+  "api.debt.link": "Debt or category changed. Check the payment before saving.",
+  "api.debt.inUse": "Unlink the payment category in Debts first.",
   "api.debt.notFound": "There's no such debt.",
   "api.debt.settled": "This debt is already paid off.",
   "api.debt.pickAccount": "Choose the account you're paying from.",

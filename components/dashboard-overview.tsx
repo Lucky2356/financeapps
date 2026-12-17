@@ -49,10 +49,12 @@ export function metricHref(key: string, today: Date = new Date()): string | unde
 // русские подписи. Вместо них — заглушки той же формы, чтобы экран не прыгал.
 export function DashboardOverview({
   data,
+  afterCapital,
   loading = false
 }: {
   data: DashboardData;
   loading?: boolean;
+  afterCapital?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const healthTone =
@@ -98,6 +100,7 @@ export function DashboardOverview({
         loading={loading}
       />
 
+      {afterCapital}
       <StatGrid title={t("dash.widget.overview")}>
         {tiles.map((tile) => (
           <StatTile

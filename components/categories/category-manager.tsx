@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Edit2, Lock, Plus, Tag, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -275,7 +277,7 @@ function CategoryTableRow({
         ) : null}
       </TableCell>
       <TableCell className="text-right">
-        <span className="num text-sm text-muted-foreground">{category.transactionCount}</span>
+        <Link className="num text-sm text-primary hover:underline" href={`/transactions?period=all&categoryId=${encodeURIComponent(category.id)}`}>{category.transactionCount} →</Link>
       </TableCell>
       <TableCell>
         <div className="flex justify-end gap-0.5">
@@ -337,9 +339,9 @@ function CategoryCard({
           <p className="font-semibold">{category.name}</p>
           {category.isStandard ? <StandardMark /> : null}
         </div>
-        <span className="text-sm text-muted-foreground">
-          {t("cat.count", { count: category.transactionCount })}
-        </span>
+        <Link className="shrink-0 py-2 text-sm text-primary hover:underline" href={`/transactions?period=all&categoryId=${encodeURIComponent(category.id)}`}>
+          {t("cat.count", { count: category.transactionCount })} →
+        </Link>
       </div>
       {(category.isEssential || category.isSubscription) && (
         <div className="mt-2 flex flex-wrap gap-1">

@@ -97,7 +97,7 @@ export function StatTile({
     </>
   );
 
-  const surface = "rounded-lg border bg-card p-3.5 shadow-soft";
+  const surface = "rounded-lg border bg-card p-3.5 dark:shadow-soft-sm";
 
   if (href) {
     return (

@@ -1,5 +1,7 @@
 "use client";
 
+import { PaymentLink } from "@/components/debts/payment-link";
+
 import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
 
@@ -210,6 +212,9 @@ export function TransactionDialog({
               </SelectContent>
             </Select>
           </div>
+          {selectedType === "EXPENSE" && !transaction?.transferId && !transaction?.splitGroupId ? (
+            <PaymentLink key={effectiveCategoryId} categoryId={effectiveCategoryId} previous={transaction} />
+          ) : null}
           <div className="space-y-2 sm:col-span-2">
             <Label>{t("common.date")}</Label>
             <Input

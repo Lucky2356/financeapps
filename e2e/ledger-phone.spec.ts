@@ -17,15 +17,17 @@ test.describe("карточки и дни", () => {
     const card = page.getByTestId("day-group").first().getByTestId("tx-card").first();
     await expect(card).toBeVisible();
 
-    // Корзина стояла одна в своём ряду под скрепкой — карточка выходила
-    // высотой около 130 px. Теперь обе кнопки в одном ряду.
     const cardBox = (await card.boundingBox())!;
     expect(cardBox.height).toBeLessThanOrEqual(90);
+    await card.getByRole("button", { name: "Действия с операцией" }).tap();
+    const actions = page.getByRole("dialog");
+    await expect(actions).toBeVisible();
     for (const name of [/Фото чека|Есть фото чека/, /^Удалить$/]) {
-      const box = (await card.getByRole("button", { name }).boundingBox())!;
+      const box = (await actions.getByRole("button", { name }).boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(40);
       expect(box.height).toBeGreaterThanOrEqual(40);
     }
+    await page.keyboard.press("Escape");
     // Дата дня — в заголовке; в карточке под ним её не повторяем.
     const day = (await header.textContent()) ?? "";
     const date = day.match(/\d{2} [а-я]+\.? \d{4}/)?.[0];
@@ -100,12 +102,15 @@ for (const width of [360, 390, 430, 1265]) {
 
     // Раскладка на медленной машине может доехать позже открытия экрана
     // (подгрузка карточек выше): замеры повторяются, пока она не устоится.
+    await expect(filters.locator('input[type="date"]').first()).toBeHidden();
+    await filters.getByTestId("tx-period-toggle").click();
     let edges = await rightEdges(page);
     await expect(async () => {
       edges = await rightEdges(page);
       const right = edges.search[0];
       // Первый ряд: «Операции», кнопка фильтров, категории — категории до края.
-      expect(edges.category).toEqual([right]);
+      if (width < 1024) expect(edges.category).toEqual([right]);
+      else expect(edges.category[0]).toBeLessThan(right);
       expect(edges.selects[1]).toBe(right);
       // На телефоне даты — свой ряд во всю ширину. На широком экране даты,
       // счёт и тип встают в один ряд, и до края доходит только последний — тип.

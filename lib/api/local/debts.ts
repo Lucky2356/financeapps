@@ -58,6 +58,9 @@ export function upsertLiability(state: LocalState, body: unknown, method: "POST"
   ) as LiabilityRow["kind"];
   const balance = debtAmount(input.balance);
   const dueDayRaw = Number(input.dueDay);
+  if (input.paymentCategoryId && input.paymentCategoryId !== existing?.paymentCategoryId &&
+      !state.categories.some((item) => item.id === input.paymentCategoryId && item.kind === "EXPENSE"))
+    throw new Error(apiText("api.debt.link"));
   const stored: Omit<LiabilityRow, "progress"> = {
     id: method === "PUT" && input.id ? input.id : id("debt"),
     // Длиннее 100 знаков схема книги не примет — долг пропал бы при запуске.
