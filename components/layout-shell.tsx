@@ -54,7 +54,7 @@ export async function LayoutShell({ children }: { children: ReactNode }) {
             inset, so the last row of any list stays tappable on a phone — and on
             the desktop it clears the floating add button, which used to sit on
             top of the last table row and the pagination under it. */}
-        <div className="mx-auto w-full max-w-[1760px] px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:pb-16 md:pr-[72px] lg:pl-8 2xl:pl-12">
+        <div className="mx-auto w-full max-w-[1760px] px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-2 md:pt-4 sm:px-6 md:pb-16 md:pr-[72px] lg:pl-8 2xl:pl-12">
           <SampleBanner />
           <HubTabs />
           <PageTransition>{children}</PageTransition>

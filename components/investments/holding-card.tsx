@@ -43,7 +43,7 @@ export function HoldingCard({
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center gap-3 rounded-xl p-4 text-left transition-colors hover:bg-muted/40"
+        className="flex w-full items-center gap-2 rounded-xl p-3 sm:p-4 text-left transition-colors hover:bg-muted/40"
         title={t("inv.expandChart")}
       >
         <ChevronDown
@@ -54,7 +54,7 @@ export function HoldingCard({
         />
         <div className="min-w-0 flex-1">
           {/* Тикер и движение за день — рядом: «что это» и «что с ним сегодня». */}
-          <p className="flex items-center gap-2 font-semibold leading-tight">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold leading-tight [overflow-wrap:anywhere]">
             {position.ticker}
             {dayKnown ? (
               <span className={cn("text-xs font-medium tabular-nums", toneClass(dayPositive))}>
@@ -66,7 +66,7 @@ export function HoldingCard({
               человек решает, докупать ли, и сверяет с ценой сейчас. Прятать её
               за нажатие значило заставлять раскрывать каждую бумагу по очереди. */}
           <p
-            className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground"
+            className="mt-1 text-[13px] tabular-nums [overflow-wrap:anywhere] text-muted-foreground"
             data-testid="holding-average"
           >
             {t("inv.card.average", {
@@ -80,7 +80,7 @@ export function HoldingCard({
             {t(`inv.kind.${position.assetKind ?? "STOCK"}`)} · {position.name}
           </p>
         </div>
-        <div className="shrink-0 text-right tabular-nums">
+        <div className="max-w-[44%] shrink-0 text-right tabular-nums [overflow-wrap:anywhere]">
           <p className="font-semibold leading-tight">
             {formatCurrency(position.currentValue, currency)}
           </p>

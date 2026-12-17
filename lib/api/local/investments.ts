@@ -27,7 +27,7 @@ import type {
   TargetAllocation
 } from "@/types/finance";
 import type { LocalState } from "@/lib/api/local/state";
-import { findOrCreateAppCategory, ratesOf } from "@/lib/api/local/money";
+import { applyBalance, findOrCreateAppCategory, ratesOf } from "@/lib/api/local/money";
 import { dataText } from "@/lib/i18n/data-text";
 import { upsertTransaction, deleteTransaction } from "@/lib/api/local/ledger";
 import { apiText, moneyRangeText } from "@/lib/i18n/api-text";
@@ -129,6 +129,15 @@ export function investmentWriteMarket(state: LocalState, body: unknown): Promise
  * само по сети не ходит: оно идёт в очереди записей.
  */
 export const INVESTMENT_ACTIONS = {
+  reversePurchaseDebit: (state: LocalState, body: unknown) => {
+    const row = state.investments.purchaseDebits?.find(d => d.id === toFormObject(body).debitId);
+    if (!row || row.reversedOn) throw new Error(apiText("api.inv.recheck"));
+    const account = state.accounts.find(a => a.id === row.accountId && !a.isArchived && a.currency === "RUB");
+    if (!account) throw new Error(apiText("api.account.pickActive"));
+    applyBalance(state, account.id, row.amount);
+    row.reversedOn = isoDay(new Date());
+    return { updated: 1 };
+  },
   refreshMarket: (state: LocalState, _body: unknown, market: InvestmentMarket) => {
     state.investments = buildInvestmentsPage(state, market);
     // Раньше «MOCK» писалось всегда, когда переменная не равна "moex", — хотя
@@ -231,7 +240,18 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
   // The form sends EITHER a list of purchases (the app works out the weighted
   // average) OR a quantity and an average typed in by hand. Lots win when both
   // arrive, because they are the source the average is derived from.
-  const lots = parsePurchaseLots(input.lots);
+  const purchases = parsePurchaseLots(input.lots);
+  // Only newly entered lots can move cash. Editing the full holding never posts a debit.
+  const buying = action === "purchase";
+  if (buying && (!purchases.length || Number(input.expectedQuantity) !== (held?.quantity ?? 0)))
+    throw new Error(apiText("api.inv.recheck"));
+  if (input.debitAccount && !buying) throw new Error(apiText("api.inv.recheck"));
+  const prior = buying && held
+    ? held.lots?.length ? held.lots : [{
+        date: isoDay(new Date()), quantity: held.quantity, price: held.averageBuyPrice
+      }]
+    : [];
+  const lots = [...prior, ...purchases];
   const fromLots = lots.length > 0 ? summarizeLots(lots) : null;
   const quantity = fromLots ? fromLots.quantity : Number(input.quantity);
   const averageBuyPrice = fromLots ? fromLots.averageBuyPrice : Number(input.averageBuyPrice);
@@ -266,6 +286,19 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
     share: 0,
     risk: security.risk
   };
+  if (input.debitAccount) {
+    const account = state.accounts.find(a => a.id === input.debitAccount && !a.isArchived && a.currency === "RUB");
+    if (!account) throw new Error(apiText("api.account.pickActive"));
+    const amount = summarizeLots(purchases).totalCost;
+    if (!Number.isFinite(amount) || amount <= 0 || amount !== Number(input.confirmedCost) ||
+        Number(input.expectedBalance) !== account.balance || input.confirmTicker !== ticker)
+      throw new Error(apiText("api.inv.recheck"));
+    if (account.balance < amount) throw new Error(apiText("api.inv.noCash"));
+    applyBalance(state, account.id, -amount);
+    (state.investments.purchaseDebits ??= []).unshift({
+      id: id("buy"), ticker, accountId: account.id, accountName: account.name, amount, date: isoDay(new Date())
+    });
+  }
   state.investments.portfolio = [
     position,
     ...state.investments.portfolio.filter((item) => item.ticker !== ticker)
@@ -767,6 +800,7 @@ export function buildInvestmentsPage(state: LocalState, market: InvestmentMarket
     risks: analysis.risks,
     education: analysis.education,
     totals: investmentTotals(state, portfolio),
+    purchaseDebits: state.investments.purchaseDebits,
     history: state.portfolioSnapshots ?? []
   };
 }

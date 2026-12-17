@@ -1,5 +1,9 @@
 "use client";
 
+import { apiClient } from "@/lib/api/client";
+import { formatCurrency, formatDate } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+
 import { ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -84,6 +88,29 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
           onGoToMarket={() => selectTab("market")}
           onRefreshMarket={() => refreshMarketPrices()}
         />
+      ) : null}
+
+      {activeTab === "overview" && data.purchaseDebits?.length ? (
+        <details className="rounded-xl border bg-card p-3" data-testid="purchase-debits">
+          <summary className="cursor-pointer py-2 font-semibold">{t("buy.history")} · {data.purchaseDebits.length}</summary>
+          {data.purchaseDebits.map(row => (
+            <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm">
+              <div className="min-w-0 [overflow-wrap:anywhere]">
+                <strong>{row.ticker} · {formatCurrency(row.amount, "RUB")}</strong>
+                <p className="text-muted-foreground">{row.accountName} · {formatDate(row.date)}</p>
+              </div>
+              {row.reversedOn ? <span>{t("buy.done")} · {formatDate(row.reversedOn)}</span> :
+                <details className="max-w-md">
+                  <summary className="cursor-pointer py-3 text-primary">{t("buy.undo")}</summary>
+                  <p className="mb-2">{t("buy.warning")}</p>
+                  <Button type="button" onClick={() => void run(
+                    () => apiClient.post("/investments", { action: "reversePurchaseDebit", debitId: row.id }),
+                    { success: t("buy.done"), error: t("inv.toast.positionSaveError"), onSuccess: refresh }
+                  )}>{t("buy.undo")} · {formatCurrency(row.amount, "RUB")}</Button>
+                </details>}
+            </div>
+          ))}
+        </details>
       ) : null}
 
       {/* ── Market — watchlist + search + picker ───────────────────────────── */}

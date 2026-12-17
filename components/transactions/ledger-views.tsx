@@ -29,10 +29,11 @@ export function LedgerViews({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2 md:space-y-4">
+      <div className="flex items-center gap-2">
       <Segmented
         ariaLabel={t("cal.view")}
-        className="w-full sm:w-72"
+        className="min-w-0 flex-1 sm:max-w-72"
         value={view}
         onChange={choose}
         options={[
@@ -40,6 +41,12 @@ export function LedgerViews({ children }: { children: ReactNode }) {
           { value: "calendar", label: t("cal.calendar") }
         ]}
       />
+        <button type="button" className="min-h-11 shrink-0 px-1 text-sm font-medium text-primary md:hidden" onClick={() => {
+          const panel = document.getElementById("ledger-insights");
+          panel?.focus({ preventScroll: true });
+          panel?.scrollIntoView({ block: "start" });
+        }}>{t("ux.brief")} ↓</button>
+      </div>
       {view === "calendar" ? <TransactionsCalendar /> : children}
     </div>
   );

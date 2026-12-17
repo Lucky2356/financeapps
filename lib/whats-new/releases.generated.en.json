@@ -1,5 +1,26 @@
 [
   {
+    "version": "2.11.0",
+    "date": "2026-12-17",
+    "summary": "A shorter path to transactions and optional cash debits for purchases.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Portfolio.",
+            "text": "Select a RUB account and confirm the debit for new lots. The debit is excluded from expenses and can be reversed independently."
+          },
+          {
+            "lead": "Mobile.",
+            "text": "Transactions appear higher on the screen. Holding cards show the full average cost."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.10.0",
     "date": "2026-12-17",
     "summary": "A more compact ledger and linked payments for loans and instalments.",
@@ -670,23 +691,6 @@
           {
             "lead": "",
             "text": "Next.js 16.4.3 and zod 4.6.7 — fresh vulnerabilities closed."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.6",
-    "date": "2026-10-21",
-    "summary": "🔗 “Merge” when connecting a device no longer hangs for half a minute when the exchange doesn't respond.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "“Merge with the other device's data”",
-            "text": "starts with a backup, and the backup used to revalue the investment portfolio against the exchange. If MOEX didn't respond, the button silently hung for up to half a minute. Now the portfolio goes into the backup with the last known prices, and the connection proceeds right away. “Save a copy and replace”, manual backup export and scheduled backups got faster too; quotes refresh the next time you open Investments."
           }
         ]
       }

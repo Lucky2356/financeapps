@@ -509,6 +509,10 @@ export type PlanFactPageData = {
 };
 
 export type InvestmentData = {
+  purchaseDebits?: Array<{
+    id: string; ticker: string; date: string; accountId: string; accountName: string;
+    amount: number; reversedOn?: string;
+  }>;
   source: DataSource;
   rubPerUnit?: number;
   currency: string;

@@ -110,3 +110,36 @@ describe("цена покупки при продаже — по FIFO", () => {
     expect(event.buyPrice).toBeCloseTo(217.8571, 3);
   });
 });
+
+describe("подтверждение оплаты бумаг", () => {
+  it("докупает, списывает только новые лоты один раз, исключает из расходов и возвращает деньги", async () => {
+    const storage = new MemoryStorageAdapter();
+    const api = new LocalApiClient(storage);
+    const account = await api.post("/accounts", { name: "Карта", balance: "8000", type: "DEBIT_CARD", currency: "RUB" });
+    const cash = async (client = api) => (await client.get("/accounts")).accounts.find(a => a.id === account.id)!.balance;
+    await api.post("/investments", { ticker: "SBER", quantity: "5", averageBuyPrice: "200" });
+    const buy = {
+      ticker: "SBER", action: "purchase", expectedQuantity: "5",
+      lots: JSON.stringify([{ date: "2026-01-10", quantity: 10, price: 250 }]),
+      debitAccount: account.id, expectedBalance: "8000", confirmTicker: "SBER", confirmedCost: "2500"
+    };
+    for (const patch of [{ confirmedCost: "" }, { confirmTicker: "GAZP" }, { expectedBalance: "3000" },
+      { debitAccount: "gone" }, { action: "" }, { confirmedCost: "9000", lots: JSON.stringify([{ date: "2026-01-10", quantity: 10, price: 900 }]) }]) {
+      await expect(api.post("/investments", { ...buy, ...patch })).rejects.toThrow();
+      expect(await cash()).toBe(8000);
+    }
+    await api.post("/investments", buy);
+    await expect(api.post("/investments", buy)).rejects.toThrow();
+    expect(await cash()).toBe(5500);
+    const fresh = new LocalApiClient(storage);
+    const data = await fresh.get("/investments");
+    expect(data.portfolio.find(row => row.ticker === "SBER")?.quantity).toBe(15);
+    expect(data.purchaseDebits).toHaveLength(1);
+    expect((await fresh.get("/transactions?period=all")).transactions).toHaveLength(0);
+    const reversal = { action: "reversePurchaseDebit", debitId: data.purchaseDebits![0].id };
+    await fresh.post("/investments", reversal);
+    await expect(fresh.post("/investments", reversal)).rejects.toThrow();
+    expect(await cash(fresh)).toBe(8000);
+    expect((await portfolio(fresh)).find(row => row.ticker === "SBER")?.quantity).toBe(15);
+  });
+});

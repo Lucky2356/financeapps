@@ -39,7 +39,7 @@ export function SampleBanner() {
 
   return (
     <div
-      className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-1.5"
+      className="mb-1 md:mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-1.5"
       data-testid="sample-banner"
     >
       <p className="text-sm sm:min-w-48 sm:flex-1">

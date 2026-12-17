@@ -397,11 +397,14 @@ export function balanceHistoryPage(state: LocalState, months: string[]) {
       currency: account.currency,
       balance: account.balance
     })),
-    flows: state.transactions.map((row) => ({
+    flows: [...state.transactions.map((row) => ({
       accountId: row.account.id,
       date: row.date,
       signed: row.type === "INCOME" ? row.amount : -row.amount
-    })),
+    })), ...(state.investments.purchaseDebits ?? []).flatMap(d => [
+      { accountId: d.accountId, date: d.date, signed: -d.amount },
+      ...(d.reversedOn ? [{ accountId: d.accountId, date: d.reversedOn, signed: d.amount }] : [])
+    ])],
     goalsNow: state.goals.reduce((sum, goal) => sum + goal.currentAmount, 0),
     // Пополнение цели снимает деньги со счёта — в истории счёта это видно,
     // а в целях деньги прибывают.

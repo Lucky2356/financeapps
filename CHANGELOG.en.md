@@ -6,6 +6,14 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.11.0] — 2026-12-17
+
+A shorter path to transactions and optional cash debits for purchases.
+
+### Changed
+- **Portfolio.** Select a RUB account and confirm the debit for new lots. The debit is excluded from expenses and can be reversed independently.
+- **Mobile.** Transactions appear higher on the screen. Holding cards show the full average cost.
+
 ## [2.10.0] — 2026-12-17
 
 A more compact ledger and linked payments for loans and instalments.

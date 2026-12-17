@@ -314,6 +314,11 @@ export const targetAllocationSchema = z.object({
 });
 
 export const investmentSchema = z.object({
+  purchaseDebits: z.array(z.object({
+    id: z.string().min(1), ticker: z.string().min(1), date: z.string(),
+    accountId: z.string().min(1), accountName: z.string(),
+    amount: z.number().finite().positive(), reversedOn: z.string().optional()
+  })).optional(),
   source: z.enum(["database", "demo-fallback"]).default("database"),
   currency: z.enum(CURRENCY_CODES).default("RUB"),
   riskProfile: z.string().trim().min(1).default(RISK_PROFILE_LABELS.MODERATE),

@@ -16,11 +16,11 @@ export default async function TransactionsPage() {
   const data = await getTransactionsPageData({});
 
   return (
-    <div className="page-grid">
+    <div className="page-grid max-md:gap-2">
       <div className="hidden md:block">
         <PageHeader titleKey="page.transactions.title" descriptionKey="page.transactions.desc" />
       </div>
-      <div className="ledger-panels grid min-w-0 gap-2">
+      <div id="ledger-insights" tabIndex={-1} className="ledger-panels grid min-w-0 scroll-mt-20 gap-2 max-md:order-last">
         <TransactionsSummary />
         <TransactionsAnalytics />
       </div>

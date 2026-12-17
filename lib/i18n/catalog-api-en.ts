@@ -80,6 +80,8 @@ export const en: Messages = {
   "api.inv.salePrice": "Enter a valid sale price greater than zero.",
   "api.ledger.currencyChanged": "Account currency changed. Check the amount again.",
   "api.inv.quantityPositive": "Enter a quantity greater than zero.",
+  "api.inv.recheck": "Details changed. Reopen the portfolio and check the amount.",
+  "api.inv.noCash": "Insufficient account balance.",
   "api.inv.pricePositive": "Enter an average price greater than zero.",
   "api.inv.sellTooMuch": "The portfolio holds {quantity} {ticker}; you can't sell more.",
   // Кэшбэк, поездки, вычеты, семья
