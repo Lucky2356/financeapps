@@ -1679,6 +1679,7 @@ const ru: Messages = {
   "rev.price": "Искать по названию или тикеру",
   "rev.withTransfers": "С переводами",
   "rev.noSales": "Без продаж бумаг",
+  "rev.defaultOrder": "По порядку",
   "ux.brief": "Сводка",
   "qa.title": "Быстрое добавление",
   "qa.date.today": "Сегодня",

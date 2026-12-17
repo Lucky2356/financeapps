@@ -1663,6 +1663,7 @@ export const en: Messages = {
   "rev.price": "Search by name or ticker",
   "rev.withTransfers": "Including transfers",
   "rev.noSales": "Excluding securities sales",
+  "rev.defaultOrder": "Default order",
   "ux.brief": "Summary",
   "qa.title": "Quick add",
   "qa.date.today": "Today",

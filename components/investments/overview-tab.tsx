@@ -103,7 +103,7 @@ export function OverviewTab({
           <div className="flex min-w-0 items-center gap-2">
             {(data.portfolio.length > 4 || query) && <input type="search" aria-label={t("rev.price")}
               className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm sm:w-64"
-              placeholder={t("rev.price")} value={query} onChange={event => setQuery(event.target.value)} />}
+              placeholder={t("shell.search")} value={query} onChange={event => setQuery(event.target.value)} />}
             <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm md:hidden"
               value={sort} onChange={event => setSort(event.target.value)}>
               <option value="value">{t("inv.col.value")}</option>

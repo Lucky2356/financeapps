@@ -187,11 +187,11 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
               {(pageData.accounts.length > 3 || query || order !== "default") && (
                 <div className="mb-3 flex items-center gap-2">
                   <input type="search" value={query} onChange={event => setQuery(event.target.value)}
-                    aria-label={t("rev.find")} placeholder={t("rev.find")}
+                    aria-label={t("rev.find")} placeholder={t("shell.search")}
                     className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
                   <select value={order} aria-label={t("rev.sort")} onChange={event => setOrder(event.target.value)}
-                    className="h-11 max-w-[44%] rounded-xl border bg-card px-2 text-sm">
-                    <option value="default">{t("acc.title")}</option>
+                    className="h-11 min-w-0 max-w-[52%] rounded-xl border bg-card px-2 text-sm">
+                    <option value="default">{t("rev.defaultOrder")}</option>
                     <option value="balance">{t("rev.byBalance")}</option>
                     <option value="name">{t("rev.byName")}</option>
                   </select>
