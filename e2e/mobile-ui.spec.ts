@@ -41,7 +41,8 @@ for (const [width, height] of sizes) {
       const viewport = { width, height };
       await page.setViewportSize(viewport);
       await seedExampleData(page);
-      await openSettled(page, "/settings");
+      page.setDefaultTimeout(9000);
+      await openSettled(page, "/settings?section=general");
       const skip = page.getByRole("button", { name: "Пропустить обучение" });
       if (await skip.isVisible()) await skip.click();
       await page.getByText(theme === "dark" ? "Тёмная" : "Светлая", { exact: true }).first().click();
@@ -70,6 +71,10 @@ for (const [width, height] of sizes) {
         else expect(new URL(page.url()).pathname.replace(/\/$/, "") || "/").toBe(route);
         await shot(route.slice(1).replace("/", "-") || "home", width === 390);
       }
+      for (const section of ["general", "finance", "sync", "security", "about"]) {
+        await openSettled(page, "/settings?section=" + section);
+        await shot("settings-" + section);
+      }
       await openSettled(page, "/");
       await page.getByRole("navigation").getByRole("button", { name: "Быстрое добавление операции" }).tap();
       const dialog = page.getByRole("dialog");
@@ -86,8 +91,8 @@ for (const [width, height] of sizes) {
       const save = dialog.locator("button[type=submit]").last();
       await save.scrollIntoViewIfNeeded();
       await shot("add-bottom");
-      await openSettled(page, "/transactions");
-      await page.locator('main button[aria-label="Изменить"]').first().tap({ timeout: 6000 });
+      await openSettled(page, "/transactions?period=all");
+      await page.locator('[data-testid=tx-card] button[aria-label="Изменить"]').first().tap({ timeout: 6000 });
       await expect(page.getByRole("dialog").first()).toBeVisible();
       await shot("edit");
     });
