@@ -353,7 +353,7 @@ export function QuickAddFab({
               ) : null}
 
               </div>
-              <DialogFooter className="sticky -bottom-6 z-10 grid grid-cols-[auto_1fr] gap-2 border-t bg-card py-3 sm:flex">
+              <DialogFooter className="sticky -bottom-6 z-10 grid grid-cols-[auto_1fr] gap-2 bg-card pt-2 pb-3 sm:flex">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                   {t("tx.dialog.cancel")}
                 </Button>

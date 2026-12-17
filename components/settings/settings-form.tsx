@@ -32,7 +32,7 @@ import { useUpdateCheck } from "@/components/settings/settings-form/use-update-c
 import { cn } from "@/lib/utils";
 
 export function SettingsForm({ data }: { data: SettingsPageData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { data: pageData, reload } = useApiPageData(data, "/settings");
   const { settings, setSettings, status, persist } = useEditableSettings(pageData, reload);
   const { clearing, loadingSample, loadSampleData, clearAllData } = useDataActions();
@@ -94,6 +94,8 @@ export function SettingsForm({ data }: { data: SettingsPageData }) {
     aboutSection(t, { checkingUpdate, checkForUpdates })
   ];
 
+  const themeName = t(`set.theme.${settings.theme}`);
+  const summary = [settings.currency, locale === "ru" ? "Русский" : "English", themeName].join(" · ");
   const trimmedQuery = query.trim().toLowerCase();
   const matches = trimmedQuery
     ? sections.filter(
@@ -103,7 +105,7 @@ export function SettingsForm({ data }: { data: SettingsPageData }) {
           s.keywords.toLowerCase().includes(trimmedQuery)
       )
     : [];
-  const current = sections.find((section) => section.id === activeId) ?? sections[0];
+  const current = (trimmedQuery ? matches[0] : sections.find(section => section.id === activeId)) ?? sections[0];
 
   function open(id: string) {
     setQuery("");
@@ -118,32 +120,20 @@ export function SettingsForm({ data }: { data: SettingsPageData }) {
   const search = <SettingsSearch query={query} onQueryChange={setQuery} />;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[272px_minmax(0,1fr)] lg:items-start">
+    <div className="grid gap-4 lg:gap-8 lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start">
       <SettingsNav
-        sections={sections}
+        sections={trimmedQuery ? matches : sections}
+        summary={summary}
         currentId={current.id}
-        hidden={Boolean(chosen || trimmedQuery)}
+        hidden={Boolean(chosen && !trimmedQuery)}
         trimmedQuery={trimmedQuery}
         search={search}
         onOpen={open}
       />
 
-      <div className={cn("min-w-0", chosen || trimmedQuery ? "" : "hidden lg:block")}>
-        {trimmedQuery ? (
-          <div className="space-y-6">
-            <div className="lg:hidden">{search}</div>
-            {matches.length === 0 ? (
-              <p className="rounded-xl border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
-                {t("set.nothingFound", { query })}
-              </p>
-            ) : (
-              matches.map((section) => (
-                <SectionView key={section.id} section={section} status={null} />
-              ))
-            )}
-          </div>
-        ) : (
-          <div key={current.id} className="reveal space-y-4">
+      <div className={cn("min-w-0", chosen && !trimmedQuery ? "" : "hidden lg:block")}>
+        {trimmedQuery && matches.length === 0 ? null : (
+          <div key={current.id} className="space-y-2 lg:space-y-4">
             {/* Назад к списку — только на телефоне: на компьютере список и так
                 рядом. Ссылкой на сам экран настроек, а не history.back(): сюда
                 приходят и по ссылке «Данные» из меню, и назад там был бы чужой

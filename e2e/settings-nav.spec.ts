@@ -73,3 +73,19 @@ test("мёртвых настроек больше нет", async ({ page }) => 
   await expect(page.getByText("Режим демо-данных")).toHaveCount(0);
   await expect(page.getByText("Тип операции по умолчанию")).toHaveCount(0);
 });
+
+test("поиск на телефоне сохраняет фокус и открывает выбранный раздел", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSettled(page, "/settings");
+  const search = page.getByRole("searchbox");
+  await search.click();
+  await page.keyboard.type("theme");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("theme");
+  const nav = page.getByTestId("settings-nav");
+  await expect(nav.getByRole("button", { name: /Финансы/ })).toHaveCount(0);
+  await nav.getByRole("button", { name: /Основные/ }).click();
+  await expect(page.getByRole("heading", { name: "Основные" })).toBeVisible();
+  await page.getByRole("button", { name: "Все настройки" }).click();
+  await expect(search).toHaveValue("");
+});

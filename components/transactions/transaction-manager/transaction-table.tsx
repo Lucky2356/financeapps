@@ -55,7 +55,7 @@ export function TransactionTable({
   return (
     <div className="hidden md:block">
       <Table>
-        <TableHeader>
+        <TableHeader className={dayStarts.size ? "[&_tr]:border-0" : undefined}>
           <TableRow>
             <TableHead className="w-8">
               <input
@@ -75,14 +75,14 @@ export function TransactionTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {transactions.map((transaction) => (
+          {transactions.map((transaction, index) => (
             <Fragment key={transaction.id}>
             {dayStarts.has(transaction.id) && (
-              <TableRow><TableCell colSpan={7} className="p-0">
+              <TableRow className="border-0 hover:bg-transparent"><TableCell colSpan={7} className="px-0 py-1">
                 <DayHeader desktop group={dayStarts.get(transaction.id)!} />
               </TableCell></TableRow>
             )}
-            <TableRow className={cn(isJustAdded(transaction) && "flash-new")}>
+            <TableRow className={cn(dayStarts.has(transactions[index + 1]?.id ?? "") && "border-0", isJustAdded(transaction) && "flash-new")}>
               <TableCell>
                 <input
                   type="checkbox"

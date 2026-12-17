@@ -6,6 +6,14 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.13.1] — 2026-12-17
+
+Simpler settings and cleaner transaction lists.
+
+### Changed
+- **Settings.** Search filters sections as you type. On mobile, General shows the currency, language and theme.
+- **Ledger.** Removed stray lines around daily totals and above quick entry buttons.
+
 ## [2.13.0] — 2026-12-17
 
 Currency entry, exchange rates and daily totals.

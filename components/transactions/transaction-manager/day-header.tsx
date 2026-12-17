@@ -22,9 +22,10 @@ export function DayHeader({ group, desktop = false }: { desktop?: boolean; group
         ? t("tx.day.yesterday")
         : formatDate(group.day);
   return (
+    <div className={desktop ? "bg-card" : "sticky-under-topbar z-10 bg-card"}>
     <div
       data-testid={desktop ? "day-total" : "day-header"}
-      className={`${desktop ? "" : "sticky-under-topbar z-10"} flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary px-2 py-1.5 min-[380px]:px-3 min-[380px]:py-2 text-sm font-semibold text-foreground`}
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary px-2 py-1.5 min-[380px]:px-3 min-[380px]:py-2 text-sm font-semibold text-foreground"
     >
       <span className="min-w-0 truncate">
         {label}
@@ -45,6 +46,7 @@ export function DayHeader({ group, desktop = false }: { desktop?: boolean; group
           {group.income > group.expense ? "+" : ""}{formatCurrency(group.income - group.expense)}
         </span>
       </span>
+    </div>
     </div>
   );
 }
