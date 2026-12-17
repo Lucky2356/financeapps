@@ -19,7 +19,7 @@ jobs:
       - run: cp e2e/mobile-ui.spec.ts "$RUNNER_TEMP/capture.ts"
       - uses: actions/checkout@v7
         with:
-          ref: 639026d6f2360b80abc3d85c6e058ce3ee1fc5f9
+          ref: refs/tags/v2.11.0
           persist-credentials: false
       - run: cp "$RUNNER_TEMP/capture.ts" e2e/mobile-ui.spec.ts
       - uses: actions/setup-node@v7
