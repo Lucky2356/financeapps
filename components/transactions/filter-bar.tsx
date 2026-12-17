@@ -491,7 +491,8 @@ function MoreFilters({
         aria-label={t("tx.filters")}
         className={cn(TRIGGER, "min-w-11 md:min-w-9 justify-center px-2.5")}
       >
-        <SlidersHorizontal className="size-4" />
+        <SlidersHorizontal className="hidden size-4 md:block" />
+        <span className="md:hidden" aria-hidden>•••</span>
         {count > 0 ? (
           <span className="num inline-flex min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 text-xs font-semibold text-primary">
             {count}

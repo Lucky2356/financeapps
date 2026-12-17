@@ -122,7 +122,7 @@ for (const width of [360, 390, 430, 1265]) {
 
       // Кнопка фильтров — между заголовком и категориями, в одном ряду с ними.
       const title = (await filters.getByTestId("tx-period-toggle").boundingBox())!;
-      const gear = (await filters.getByRole("button", { name: "Фильтры" }).boundingBox())!;
+      const gear = (await filters.getByRole("button", { name: "Фильтры", exact: true }).boundingBox())!;
       const category = (await filters.getByRole("button", { name: "Категория" }).boundingBox())!;
       expect(gear.x).toBeGreaterThanOrEqual(title.x + title.width);
       expect(gear.x + gear.width).toBeLessThanOrEqual(category.x);
@@ -147,7 +147,7 @@ for (const width of [360, 390, 430, 1265]) {
     // Панель меряется на экране: кнопка — посередине окна, а если раскладка
     // сдвинулась уже после открытия, панель закрывается и открывается снова.
     // Условие то же — никто её не перекрывает.
-    const gearButton = filters.getByRole("button", { name: "Фильтры" });
+    const gearButton = filters.getByRole("button", { name: "Фильтры", exact: true });
     const panel = page.getByTestId("more-filters-panel");
     await expect(async () => {
       await gearButton.evaluate((el) => el.scrollIntoView({ block: "center" }));

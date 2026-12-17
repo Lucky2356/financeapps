@@ -24,12 +24,12 @@ export function DayHeader({ group, desktop = false }: { desktop?: boolean; group
   return (
     <div
       data-testid={desktop ? "day-total" : "day-header"}
-      className={`${desktop ? "" : "sticky-under-topbar z-10"} flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary px-3 py-2 text-sm font-semibold text-foreground`}
+      className={`${desktop ? "" : "sticky-under-topbar z-10"} flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary px-2 py-1.5 min-[380px]:px-3 min-[380px]:py-2 text-sm font-semibold text-foreground`}
     >
       <span className="min-w-0 truncate">
         {label}
         {group.when !== "other" ? (
-          <span className="ml-1.5 text-sm font-normal text-muted-foreground">
+          <span className="ml-1.5 hidden min-[380px]:inline text-sm font-normal text-muted-foreground">
             {formatDate(group.day)}
           </span>
         ) : null}

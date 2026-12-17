@@ -77,10 +77,10 @@ test("легенда описывает каждую долю круга, вкл
   await quickAdd.getByLabel("Сумма").fill("3039");
   // Each list must be closed before the next combobox is clicked: a click that
   // lands while the first is still closing is swallowed by its overlay.
-  await quickAdd.getByRole("combobox").first().click();
+  await quickAdd.getByLabel("Категория").click();
   await page.getByRole("option", { name: "Личные" }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await quickAdd.getByRole("combobox").nth(1).click();
+  await quickAdd.locator("#fab-account").click();
   await page.getByRole("option").first().click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await quickAdd.getByRole("button", { name: "Добавить" }).click();
