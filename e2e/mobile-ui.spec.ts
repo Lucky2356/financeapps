@@ -80,6 +80,7 @@ for (const [width, height] of sizes) {
       await summary.locator("summary").click();
       await expect(summary.getByTestId("stat-grid")).toBeVisible();
       await shot("month");
+      await expect(summary.locator("summary")).toHaveCount(1);
       await summary.locator("summary").click();
       await page.getByTestId("tx-period-toggle").click();
       await shot("expanded-filters");
