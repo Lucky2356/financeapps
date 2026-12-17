@@ -6,6 +6,15 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.12.0] — 2026-12-17
+
+A new look across the app, simpler navigation and a portfolio focused on holdings.
+
+### Changed
+- **Interface.** Updated both themes, menus, forms, lists and tables. Scroll the tab row in Ledger and Plans to reach other sections.
+- **Portfolio.** Value, gains and positions appear first. See the Analysis tab for more detail.
+- **Ledger.** Switch between the list, calendar and monthly summary.
+
 ## [2.11.0] — 2026-12-17
 
 A shorter path to transactions and optional cash debits for purchases.

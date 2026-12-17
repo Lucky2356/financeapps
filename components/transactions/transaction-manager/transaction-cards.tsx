@@ -91,14 +91,14 @@ function TransactionCard({
     <div
       data-testid="tx-card"
       className={cn(
-        "flex items-stretch gap-1 rounded-lg border py-1.5 pr-1",
+        "flex items-stretch gap-1 border-b last:border-b-0 py-1.5 pr-1",
         isJustAdded(transaction) && "flash-new"
       )}
     >
       <label className="flex w-10 shrink-0 cursor-pointer justify-center pt-1.5">
         <input
           type="checkbox"
-          className="size-4 accent-[hsl(var(--primary))]"
+          className="size-4 rounded accent-[hsl(var(--primary))]"
           checked={selectedIds.has(transaction.id)}
           onChange={() => onToggleSelect(transaction.id)}
           aria-label={t("tx.bulk.selectRow")}

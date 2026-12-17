@@ -2,7 +2,7 @@
 
 import { format, subMonths } from "date-fns";
 import { enUS, ru } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, Plus, Repeat, Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Repeat, History, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -242,7 +242,7 @@ export function BudgetManager({
             onClick={fillSuggestedLimits}
             title={t("bud.suggestTitle")}
           >
-            <Sparkles className="size-4" />
+            <History className="size-4" />
             {t("bud.suggest")}
           </Button>
           <Button
@@ -354,15 +354,11 @@ export function BudgetManager({
           </Table>
         </div>
 
-        <div className="stagger grid gap-3 md:hidden">
+        <div className="grid divide-y md:hidden">
           {pageData.budgets.map((budget) => (
             <div
               key={budget.categoryId}
-              className={
-                budget.isExceeded
-                  ? "rounded-lg border border-destructive/40 bg-destructive/5 p-4"
-                  : "rounded-lg border p-4"
-              }
+              className="py-4"
             >
               <div className="flex items-center justify-between gap-3">
                 <Link
@@ -379,7 +375,7 @@ export function BudgetManager({
               </div>
               <Progress
                 value={Math.min(budget.progress, 100)}
-                className="mt-3"
+                className="mt-3 h-2"
                 indicatorClassName={budget.isExceeded ? "bg-destructive" : undefined}
               />
               <div className="mt-3 flex justify-between text-sm text-muted-foreground">

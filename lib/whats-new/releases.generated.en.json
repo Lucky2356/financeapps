@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.12.0",
+    "date": "2026-12-17",
+    "summary": "A new look across the app, simpler navigation and a portfolio focused on holdings.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Interface.",
+            "text": "Updated both themes, menus, forms, lists and tables. Scroll the tab row in Ledger and Plans to reach other sections."
+          },
+          {
+            "lead": "Portfolio.",
+            "text": "Value, gains and positions appear first. See the Analysis tab for more detail."
+          },
+          {
+            "lead": "Ledger.",
+            "text": "Switch between the list, calendar and monthly summary."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.11.0",
     "date": "2026-12-17",
     "summary": "A shorter path to transactions and optional cash debits for purchases.",
@@ -574,123 +599,6 @@
           {
             "lead": "",
             "text": "The trial amount in the price watch is in your main currency; today's payment east of Greenwich is no longer “tomorrow”."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.7",
-    "date": "2026-10-23",
-    "summary": "🛡️ A big review: sync no longer loses changes made on another device, “Merge” brings over all profiles, money adds up correctly across currency changes, transfers and debts, and without the exchange your portfolio is no longer valued at made-up prices.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Fixed — sync and data",
-        "items": [
-          {
-            "lead": "A change from another device could be lost.",
-            "text": "If a write on this device landed right while it was merging with the server, the other device's change was overwritten — on the server and on every other device. Both races are closed."
-          },
-          {
-            "lead": "“Merge” lost every profile except the open one,",
-            "text": "and the merge threw away the plan, notes, portfolio, family members, Sheet, cashback, trips and more. Now all profiles and all sections come across, and category rules point to categories that exist. If your own records could not be added, the screen shows an error and offers to retry or save them to a file, instead of silently reloading."
-          },
-          {
-            "lead": "",
-            "text": "“Save a copy and replace” saves each profile to its own file."
-          },
-          {
-            "lead": "",
-            "text": "A hung request to the service no longer leaves device connection spinning forever: after 30 s it says “no connection”."
-          },
-          {
-            "lead": "",
-            "text": "“Load” from the sync folder always answered “the file doesn't look like a backup” — fixed."
-          },
-          {
-            "lead": "",
-            "text": "Service: request size is limited before sign-in, and the secret's length is checked."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — money",
-        "items": [
-          {
-            "lead": "Changing your main currency",
-            "text": "recalculates goals, limits, the plan and the net worth history. Before, 90,000 ₽ in a goal was read as $90,000."
-          },
-          {
-            "lead": "Editing one half of a transfer",
-            "text": "changes the other half too — the difference no longer vanishes from your net worth."
-          },
-          {
-            "lead": "A loan payment made in advance",
-            "text": "is no longer subtracted a second time in “Safe to spend”, “Until payday” and the forecast."
-          },
-          {
-            "lead": "An overdue unconfirmed scheduled payment",
-            "text": "stays in the forecast instead of disappearing until its next due date."
-          },
-          {
-            "lead": "",
-            "text": "Limit rollover no longer takes the limit from a month where it did not exist."
-          },
-          {
-            "lead": "",
-            "text": "A foreign-currency account's history correctly accounts for goal top-ups."
-          },
-          {
-            "lead": "",
-            "text": "A foreign-currency account's negative balance before archiving is settled with an amount in its own currency."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — investments",
-        "items": [
-          {
-            "lead": "Without a connection to the exchange, the portfolio was valued at made-up prices",
-            "text": "(VTB at 0.02 ₽) and those were saved. Now the last real prices stay."
-          },
-          {
-            "lead": "",
-            "text": "Portfolio work no longer holds up recording transactions while the exchange is silent, and a sale recorded during a price update is no longer undone."
-          },
-          {
-            "lead": "",
-            "text": "Profit in the portfolio header no longer includes bond accrued interest — same as in the rows."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — import and reports",
-        "items": [
-          {
-            "lead": "",
-            "text": "“1 234,56 руб.” in a statement was read as 123,456."
-          },
-          {
-            "lead": "",
-            "text": "Category rules also work for statements with a category column; loading the same statement again no longer doubles it."
-          },
-          {
-            "lead": "",
-            "text": "Reports for periods older than two years no longer show zeros."
-          }
-        ]
-      },
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "",
-            "text": "Months on the income and expense chart are spelled out, percentages in Russian use a decimal comma, and long tile labels on a phone are no longer cut off."
-          },
-          {
-            "lead": "",
-            "text": "Next.js 16.4.3 and zod 4.6.7 — fresh vulnerabilities closed."
           }
         ]
       }

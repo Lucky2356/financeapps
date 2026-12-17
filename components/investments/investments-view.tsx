@@ -24,6 +24,8 @@ import type { InvestmentData } from "@/types/finance";
 
 import { InvestmentsTabBar, type TabId } from "@/components/investments/investments-tabs";
 import { MarketTab } from "@/components/investments/market-tab";
+import { PortfolioHero } from "@/components/investments/portfolio-hero";
+import { AllocationBar } from "@/components/investments/allocation-bar";
 import { OverviewTab } from "@/components/investments/overview-tab";
 import { ownedSecurities } from "@/components/investments/owned-securities";
 import { PositionDialog } from "@/components/investments/position-dialog";
@@ -149,7 +151,9 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
       {/* ── Analytics — structure, sectors, risks & education ──────────────── */}
       {activeTab === "analytics" ? (
         <div className="space-y-4">
-          {/* Полоса распределения — на «Обзоре»; здесь — разбор по разрезам. */}
+          <PortfolioHero detailed portfolio={data.portfolio} currency={data.currency}
+            rubPerUnit={data.rubPerUnit} dayChangeByTicker={dayChangeByTicker} totals={data.totals} />
+          <AllocationBar data={data.structure} />
           <PortfolioBreakdown
             structure={data.structure}
             sectorStructure={data.sectorStructure}

@@ -34,7 +34,7 @@ for (const screen of SCREENS) {
       await form.getByRole("button", { name: "Сохранить" }).click();
       await expect(form).toBeHidden();
     }
-    if (screen.route === "/transactions") await page.getByTestId("month-summary").locator("summary").click();
+    if (screen.route === "/transactions") await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
     const hero = page.getByText(screen.hero, { exact: true }).first();
     await expect(hero, `Нет карточки «${screen.hero}» на ${screen.route}`).toBeVisible();
     await expect(page.getByRole("heading", { name: "Обзор" })).toBeVisible();

@@ -71,7 +71,7 @@ export function StatTile({
           (Icon ? (
             <span
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-md",
+                "hidden size-7 shrink-0 items-center justify-center rounded-full sm:flex",
                 chipTone[tone]
               )}
             >
@@ -97,7 +97,7 @@ export function StatTile({
     </>
   );
 
-  const surface = "rounded-lg border bg-card p-3.5 dark:shadow-soft-sm";
+  const surface = "rounded-xl bg-card p-3.5";
 
   if (href) {
     return (

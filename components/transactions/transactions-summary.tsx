@@ -39,14 +39,7 @@ export function TransactionsSummary() {
   const biggest = [...data.categoryExpenses].sort((a, b) => b.value - a.value)[0];
 
   return (
-    <details onToggle={event => {
-      const section = event.currentTarget;
-      if (section.open && window.innerWidth < 768) section.scrollIntoView({ block: "start" });
-    }} className="scroll-mt-20 group min-w-0 rounded-xl border bg-card px-2 sm:px-3 open:pb-3" data-testid="month-summary">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 text-sm">
-        <span className="font-medium"><span className="sm:hidden">{t("ux.brief")}</span><span className="hidden sm:inline">{t("ux.summary")}</span> <span className="inline-block text-primary group-open:rotate-180">⌄</span></span>
-        <span className="num hidden lg:block text-right text-xs text-muted-foreground">{loading ? null : <><span className="hidden sm:inline">{t("tx.hero.label")} · </span>{formatCurrency(expense, currency)}</>}</span>
-      </summary>
+    <section className="grid min-w-0 gap-4" data-testid="month-summary">
       <HeroCard
         label={t("tx.hero.label")}
         value={formatCurrency(expense, currency)}
@@ -90,13 +83,6 @@ export function TransactionsSummary() {
           icon={Tag}
         />
       </StatGrid>
-      <button type="button" className="mt-2 min-h-11 w-full rounded-md bg-muted text-sm font-medium text-primary md:hidden" onClick={event => {
-        const panel = event.currentTarget.closest("details");
-        if (panel) panel.open = false;
-        const list = document.querySelector<HTMLElement>("[data-testid=tx-filters]") ?? document.querySelector<HTMLElement>("#main-content");
-        list?.scrollIntoView({ block: "start" });
-        list?.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true });
-      }}>{t("ux.rows")} ↑</button>
-    </details>
+    </section>
   );
 }

@@ -42,26 +42,26 @@ export function MobileTopBar() {
     <header className="sticky top-0 z-40 bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),var(--fa-safe-top,0px),0.75rem)] backdrop-blur md:hidden">
       <div className="flex items-center justify-between gap-3">
         <h1 className="min-w-0 truncate text-lg font-semibold">{screenTitle}</h1>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 gap-0.5">
           {/* Состояние синхронизации — и на телефоне: без него об ошибке
               связи узнавали, только зайдя в настройки. Пустое место, если
               синхронизация выключена и споров нет. */}
           <SyncStatusIndicator />
-          <AmountsToggle className="border border-border" />
+          <AmountsToggle className="border-transparent" />
           <button
             type="button"
             aria-label={t("shell.search")}
             onClick={() => window.dispatchEvent(new Event("command-palette-open"))}
-            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
+            className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.07]"
           >
-            <Search className="size-[17px]" />
+            <Search className="size-5" />
           </button>
           <Link
             href="/settings"
             aria-label={t("nav.settings")}
-            className="flex size-11 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
+            className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.07]"
           >
-            <Settings className="size-[17px]" />
+            <Settings className="size-5" />
           </Link>
         </div>
       </div>

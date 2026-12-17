@@ -2,20 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ══════════════════════════════════════════════════════════════════════════
-   Nocturne — the palette from the "Mobile app design plan" design system.
-   Values are the system's own hexes converted to the HSL triples Tailwind
-   consumes; the source of truth is the design project's styles.css.
-
-     ground   #161826   surface #232532   text #e9e9ed
-     accent   #9184d9 (blurple, ramp 100…900)
-     neutrals #f3f5fe … #292b31 on one shared lightness scale
-
-   Nocturne is a DARK system: `.dark` below is the literal transcription. The
-   light theme is derived with the same logic — the neutral ramp read from the
-   other end, the accent darkened to hold its contrast on a light ground — so
-   both themes share one hue family and one set of relationships.
-   ══════════════════════════════════════════════════════════════════════════ */
+/* Neutral surfaces with a single blue accent for actions and navigation.
+   Gains, losses and limits keep distinct semantic colors. */
 @layer base {
   :root {
     /* Make native controls (the <select> dropdown popup, its arrow, date
@@ -24,7 +12,7 @@
     color-scheme: light;
     --shadow-card: 0.09;
     --shadow-panel: 0.15;
-    --background: 240 60% 98%; /* neutral-100 #f3f5fe */
+    --background: 214 24% 97%;
     --foreground: 232 27% 12%; /* the dark ground, used as ink */
     --card: 0 0% 100%;
     --card-foreground: 232 27% 12%;
@@ -32,24 +20,24 @@
     --popover-foreground: 232 27% 12%;
     /* The accent darkened to L 45% so it clears AA as text and as a border on
        a light ground, keeping the blurple hue and chroma proportion. */
-    --primary: 249 45% 45%;
+    --primary: 218 78% 43%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 33% 94%; /* neutral-200 #e4e7f5 */
+    --secondary: 214 28% 93%;
     --secondary-foreground: 232 27% 16%;
-    --muted: 240 33% 94%;
+    --muted: 214 22% 93%;
     --muted-foreground: 230 12% 42%; /* neutral-600 range, AA on light */
-    --accent: 249 45% 45%;
+    --accent: 218 78% 43%;
     --accent-foreground: 0 0% 100%;
     --destructive: 352 62% 46%;
     --destructive-foreground: 0 0% 100%;
-    --border: 233 30% 88%; /* neutral-300 #cfd3e5 */
-    --input: 233 30% 88%;
-    --ring: 249 45% 45%;
+    --border: 215 20% 89%;
+    --input: 215 20% 83%;
+    --ring: 218 78% 43%;
     /* The hero card's two gradient stops. Kept as their own tokens because the
        card carries white text at every point of the sweep, so both ends have to
        stay dark enough for it — a rule the plain --primary cannot express. */
-    --hero-from: 249 48% 38%;
-    --hero-to: 252 52% 56%;
+    --hero-from: 215 52% 19%;
+    --hero-to: 215 52% 19%;
     --success: 168 52% 32%;
     --success-foreground: 0 0% 100%;
     --warning: 36 78% 42%;
@@ -64,7 +52,7 @@
     --sidebar-foreground: 240 10% 92%;
     --sidebar-muted: 230 13% 62%; /* neutral-500 #9397ab */
     --sidebar-border: 227 10% 27%; /* neutral-800 #3f424d */
-    --sidebar-accent: 245 92% 90%; /* accent-300 #d2cefd */
+    --sidebar-accent: 211 95% 78%;
   }
 
   .dark {
@@ -72,34 +60,34 @@
     --shadow-card: 0.55;
     --shadow-panel: 0.65;
     /* Literal Nocturne: every value below is the system's own token. */
-    --background: 232 27% 12%; /* --color-bg #161826 */
+    --background: 216 28% 9%;
     --foreground: 240 10% 92%; /* --color-text #e9e9ed */
-    --card: 232 18% 17%; /* --color-surface #232532 */
+    --card: 215 23% 13%;
     --card-foreground: 240 10% 92%;
     --popover: 232 18% 17%;
     --popover-foreground: 240 10% 92%;
     /* Светлее, чем было (#9184d9): фиолетовым пишут ссылки, названия и выбранное,
        и на тёмных карточках прежний оттенок давал 4,2:1 — ниже нормы 4,5:1. */
-    --primary: 249 60% 76%; /* #a89de7 */
+    --primary: 211 95% 73%;
     --primary-foreground: 232 27% 12%;
-    --secondary: 227 10% 27%; /* neutral-800 #3f424d */
+    --secondary: 216 18% 21%;
     --secondary-foreground: 240 10% 92%;
-    --muted: 225 9% 18%; /* neutral-900 #292b31 */
+    --muted: 216 19% 18%;
     --muted-foreground: 230 18% 75%; /* neutral-400 #b2b6ca */
-    --accent: 245 92% 90%; /* accent-300 #d2cefd — the "positive" tint */
+    --accent: 211 95% 73%;
     --accent-foreground: 232 27% 12%;
     /* Nocturne carries no semantic colours: the mockup marks income and
        breached budgets with the accent and leaves everything else as text. A
        ledger has to separate money in from money out, so the three statuses
        keep their own hues — pulled to the system's lightness band and low
        chroma so they read as part of it, not as bootstrap colours. */
-    --hero-from: 252 44% 46%;
-    --hero-to: 249 56% 66%;
+    --hero-from: 215 54% 21%;
+    --hero-to: 215 54% 21%;
     --destructive: 352 58% 66%;
     --destructive-foreground: 232 27% 12%;
-    --border: 227 10% 27%; /* neutral-800 — the hairline in --shadow-sm */
-    --input: 227 10% 27%;
-    --ring: 249 53% 68%;
+    --border: 215 15% 23%;
+    --input: 215 14% 33%;
+    --ring: 211 95% 73%;
     --success: 168 44% 62%;
     --success-foreground: 232 27% 12%;
     --warning: 36 70% 66%;
@@ -184,7 +172,7 @@
      background-color is what shows if the gradient is ever unsupported. */
   .fa-hero {
     background-color: hsl(var(--hero-from));
-    background-image: linear-gradient(135deg, hsl(var(--hero-from)) 0%, hsl(var(--hero-to)) 100%);
+    background-image: none;
   }
 
   * {
@@ -515,9 +503,6 @@
     .ledger-tools[data-open="false"][data-month="true"] [data-testid="filter-chips"] {
       display: none;
     }
-  }
-  .ledger-panels:not(:has(details[open], [data-analytics-open="true"])) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sticky-under-topbar {
     position: sticky;

@@ -39,11 +39,12 @@ export function HoldingCard({
   const toneClass = (positive: boolean) => (positive ? "text-success" : "text-destructive");
 
   return (
-    <div className={cn("rounded-xl border bg-card", expanded && "ring-1 ring-primary/30")}>
+    <div className={cn("bg-card", expanded && "bg-muted/25")}>
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center gap-2 rounded-xl p-3 sm:p-4 text-left transition-colors hover:bg-muted/40"
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-2 py-4 px-1 text-left transition-colors hover:bg-muted/40"
         title={t("inv.expandChart")}
       >
         <ChevronDown
@@ -94,14 +95,6 @@ export function HoldingCard({
           </p>
         </div>
       </button>
-      {/* Доля в портфеле — полоской: «сколько места занимает» видно без цифр. */}
-      <div className="mx-4 -mt-2 mb-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div
-          className="h-full rounded-full bg-primary/60"
-          style={{ width: `${Math.min(Math.max(position.share, 0), 100)}%` }}
-        />
-      </div>
-
       {expanded ? (
         <div className="border-t p-4 duration-200 animate-in fade-in-0 slide-in-from-top-1">
           <HoldingDetails

@@ -5,7 +5,6 @@ import { LineChart, Plus, RefreshCw } from "lucide-react";
 
 import { PortfolioValueChart } from "@/components/charts/lazy";
 import { InfoHint } from "@/components/info-hint";
-import { AllocationBar } from "@/components/investments/allocation-bar";
 import { HoldingCard } from "@/components/investments/holding-card";
 import { HoldingsTable } from "@/components/investments/holdings-table";
 import { PortfolioHero } from "@/components/investments/portfolio-hero";
@@ -60,6 +59,9 @@ export function OverviewTab({
         </CardContent>
       </Card>
       {historyPanel}
+    </div>
+  ) : (
+    <div className="space-y-3">
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
@@ -68,9 +70,6 @@ export function OverviewTab({
         totals={data.totals}
         history={data.history}
       />
-    </div>
-  ) : (
-    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button className="min-h-11 flex-1 sm:flex-none bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto" onClick={onAddPosition}>
           <Plus className="size-4" />{t("inv.addSecurity")}
@@ -79,30 +78,9 @@ export function OverviewTab({
           title={t("inv.refreshMarket")} aria-label={t("inv.refreshMarket")} onClick={() => onRefreshMarket()}>
           <RefreshCw className="size-4" /><span className="hidden sm:inline">{t("inv.refreshMarket")}</span>
         </Button>
-        <Button type="button" variant="ghost" className="min-h-11 max-sm:w-full sm:ml-auto"
-          onClick={() => {
-            const holdings = document.getElementById("portfolio-holdings");
-            holdings?.focus({ preventScroll: true });
-            holdings?.scrollIntoView({ block: "start" });
-          }}>{t("inv.holdingsTitle")} ({data.portfolio.length}) ↓</Button>
       </div>
       {historyPanel}
-      <PortfolioHero
-        portfolio={data.portfolio}
-        currency={data.currency}
-        rubPerUnit={data.rubPerUnit}
-        dayChangeByTicker={dayChangeByTicker}
-        totals={data.totals}
-        history={data.history}
-      />
-      <PortfolioValueChart
-        portfolio={data.portfolio}
-        history={data.history}
-        currency="RUB"
-      />
-      <AllocationBar data={data.structure} />
-
-      <Card id="portfolio-holdings" tabIndex={-1} className="scroll-mt-20">
+      <Card id="portfolio-holdings">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="flex items-center gap-1.5">
             {t("inv.holdingsTitle")}
@@ -110,7 +88,7 @@ export function OverviewTab({
           </CardTitle>
 
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-md:px-3">
           {/* ПК — таблица с сортировкой; телефон — карточки под палец. */}
           <div className="hidden md:block">
             <HoldingsTable
@@ -123,7 +101,7 @@ export function OverviewTab({
               onRemove={(ticker) => void onRemove(ticker)}
             />
           </div>
-          <div className="stagger grid gap-3 md:hidden">
+          <div className="grid divide-y md:hidden">
             {data.portfolio.map((position) => (
               <HoldingCard
                 key={position.ticker}
@@ -139,6 +117,7 @@ export function OverviewTab({
           </div>
         </CardContent>
       </Card>
+      <PortfolioValueChart portfolio={data.portfolio} history={data.history} currency="RUB" />
     </div>
   );
 }

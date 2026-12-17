@@ -50,7 +50,7 @@ export function Segmented<T extends string>({
           было вариантов, шаг всегда равен одному. */}
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 rounded-md bg-card shadow-sm ring-1 ring-border/60 transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="absolute inset-y-1 left-1 rounded-[10px] bg-card shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none"
         style={{
           width: `calc((100% - 0.5rem) / ${options.length})`,
           transform: `translateX(${index * 100}%)`

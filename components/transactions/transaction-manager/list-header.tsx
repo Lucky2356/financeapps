@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -60,8 +61,8 @@ export function TransactionListHeader({
           полоска, и итоги ломались в четыре строки; с sm он встаёт справа. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-          className="min-h-11 min-w-0 flex-1 text-left text-sm font-medium text-primary sm:hidden">
-          {t("ux.totals")} ({visibleCount}) {expanded ? "↑" : "↓"}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium text-primary sm:hidden">
+          {t("ux.totals")} ({visibleCount}) <ChevronDown aria-hidden className={expanded ? "size-4 rotate-180" : "size-4"} />
         </button>
         <p className={`num min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm max-sm:order-last max-sm:w-full sm:flex ${expanded ? "flex" : "hidden"}`}>
           <span className="text-muted-foreground">{t("tx.shown", { count: visibleCount })}</span>

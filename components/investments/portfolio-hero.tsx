@@ -2,7 +2,7 @@
 
 import { Coins, HandCoins, TrendingUp, Wallet } from "lucide-react";
 
-import { HeroCard } from "@/components/ui/hero-card";
+import { AnimatedValue } from "@/components/ui/animated-value";
 import { StatGrid } from "@/components/ui/stat-grid";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatCurrency, formatDecimal } from "@/lib/format";
@@ -18,6 +18,7 @@ export function PortfolioHero({
   rubPerUnit = 1,
   dayChangeByTicker,
   totals,
+  detailed = false,
   history
 }: {
   portfolio: InvestmentData["portfolio"];
@@ -25,6 +26,7 @@ export function PortfolioHero({
   rubPerUnit?: number;
   dayChangeByTicker: Map<string, number>;
   totals?: InvestmentData["totals"];
+  detailed?: boolean;
   history?: InvestmentData["history"];
 }) {
   const { t } = useI18n();
@@ -51,17 +53,37 @@ export function PortfolioHero({
   }
   const dayPct = dayBase > 0 ? (dayAbs / dayBase) * 100 : 0;
 
+  if (!detailed) {
+    const values = history?.slice(-60).map(point => point.value) ?? [];
+    const min = Math.min(...values);
+    const span = Math.max(...values) - min;
+    return (
+      <section className="flex items-center justify-between gap-4 py-2 sm:py-4">
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">{t("inv.hero.value")}</p>
+          <p className="num mt-1 text-[clamp(1.75rem,7vw,2.5rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
+            <AnimatedValue text={formatCurrency(value / rubPerUnit, currency)} />
+          </p>
+          <p className="num mt-2 flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className={pnl >= 0 ? "font-semibold text-success" : "font-semibold text-destructive"}>
+              {pnl >= 0 ? "+" : ""}{formatCurrency(pnl / rubPerUnit, currency)} ({formatDecimal(returnPct, 2)}%)
+            </span>
+            <span className="text-muted-foreground">{t("design.result")}</span>
+          </p>
+          <p className="num mt-1 text-sm text-muted-foreground">
+            {t("inv.invested")} {formatCurrency(cost / rubPerUnit, currency)}
+            {dayBase > 0 && <> · {t("design.day")} {dayPct >= 0 ? "+" : ""}{formatDecimal(dayPct, 2)}%</>}
+          </p>
+        </div>
+        {values.length > 1 && <svg viewBox="0 0 240 72" className="hidden h-20 w-1/3 shrink-0 text-primary sm:block" aria-hidden="true">
+          <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"
+            points={values.map((v,i) => [240*i/(values.length-1),span ? 68-(v-min)*64/span : 36].join(",")).join(" ")} />
+        </svg>}
+      </section>
+    );
+  }
   return (
     <>
-      <HeroCard
-        label={t("inv.hero.value")}
-        value={formatCurrency(value / rubPerUnit, currency)}
-        caption={t("inv.hero.caption", { count: portfolio.length })}
-        changePercent={dayBase > 0 ? dayPct : null}
-        // Спарклайн — из снимков по дням. Раньше сюда шли стоимости позиций
-        // подряд, и «график» рисовал не время, а порядок бумаг в списке.
-        trend={history && history.length >= 2 ? history.slice(-60).map((p) => p.value) : undefined}
-      />
       <StatGrid title={t("dash.widget.overview")}>
         <StatTile
           label={t("inv.pnlLabel")}

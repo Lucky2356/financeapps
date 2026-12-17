@@ -1,7 +1,5 @@
 "use client";
 
-import { LayoutGrid } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -75,16 +73,12 @@ function StripBar({
   }, [pathname]);
 
   return (
-    <div className={cn("min-w-0 items-start gap-2", className)}>
     <div
       ref={stripRef}
       data-testid="hub-tabs"
       data-surface={surface}
       data-fade={fadeAttribute(edges)}
-      // The design's strip: pills on the ground (no card, no border), scrolling
-      // sideways with proximity snap and no visible scrollbar. The owner chose
-      // this over the wrapping rows the app had.
-      className={cn("fa-hubstrip min-w-0 flex-1 -mx-1 mb-1 md:mb-3 gap-1.5 overflow-x-auto px-1 pb-1", className)}
+      className={cn("fa-hubstrip min-w-0 gap-5 overflow-x-auto border-b mb-2 md:mb-4", className)}
     >
       {tabs.map((tab) => {
         const active = pathname === tab.href;
@@ -95,36 +89,16 @@ function StripBar({
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-10 items-center shrink-0 snap-start whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+              "inline-flex min-h-11 items-center shrink-0 snap-start whitespace-nowrap border-b-2 px-0.5 text-sm font-medium transition-colors",
               active
-                ? "bg-secondary text-foreground"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {t(tab.labelKey)}
           </Link>
         );
       })}
-    </div>
-    {surface === "mobile" ? (
-      <Dialog key={pathname}>
-        <DialogTrigger asChild>
-          <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-card text-primary" aria-label={t("ux.all")}>
-            <LayoutGrid className="size-5" />
-          </button>
-        </DialogTrigger>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{t("ux.all")}</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-2 gap-2">
-            {tabs.map(({ href, labelKey, icon: Icon }) => (
-              <Link key={href} href={href} className={cn("flex min-h-14 items-center gap-2 rounded-xl border px-2 text-sm [overflow-wrap:anywhere]", pathname === href && "border-primary bg-primary/10 text-primary")}>
-                <Icon className="size-4 shrink-0" />{t(labelKey)}
-              </Link>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-    ) : null}
     </div>
   );
 }
