@@ -107,7 +107,7 @@ function StripBar({
       })}
     </div>
     {surface === "mobile" ? (
-      <Dialog>
+      <Dialog key={pathname}>
         <DialogTrigger asChild>
           <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-card text-primary" aria-label={t("ux.all")}>
             <LayoutGrid className="size-5" />

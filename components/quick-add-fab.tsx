@@ -146,7 +146,7 @@ export function QuickAddFab({
         // screen on any background and in either theme.
         className={cn(
           FAB_RING,
-          "fixed bottom-6 right-6 z-40 hidden size-[52px] !px-0",
+          "fixed bottom-6 right-2.5 z-40 hidden size-[52px] !px-0",
           !onSheet && "md:flex"
         )}
         onClick={() => void openDialog()}

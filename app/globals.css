@@ -22,6 +22,8 @@
        pickers, scrollbars) follow the app theme. Without this they render in the
        OS light scheme — a jarring white list inside the dark app. */
     color-scheme: light;
+    --shadow-card: 0.09;
+    --shadow-panel: 0.15;
     --background: 240 60% 98%; /* neutral-100 #f3f5fe */
     --foreground: 232 27% 12%; /* the dark ground, used as ink */
     --card: 0 0% 100%;
@@ -67,6 +69,8 @@
 
   .dark {
     color-scheme: dark;
+    --shadow-card: 0.55;
+    --shadow-panel: 0.65;
     /* Literal Nocturne: every value below is the system's own token. */
     --background: 232 27% 12%; /* --color-bg #161826 */
     --foreground: 240 10% 92%; /* --color-text #e9e9ed */

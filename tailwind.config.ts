@@ -85,9 +85,9 @@ const config: Config = {
       // The ring is painted from --border so it holds in both themes instead of
       // being a hard-coded dark-theme grey.
       boxShadow: {
-        soft: "0 0 0 1px hsl(var(--border)), 0 6px 18px -6px rgb(0 0 0 / 0.55)",
+        soft: "0 0 0 1px hsl(var(--border)), 0 6px 18px -6px rgb(0 0 0 / var(--shadow-card))",
         "soft-sm": "0 0 0 1px hsl(var(--border))",
-        "soft-lg": "0 0 0 1px hsl(var(--border)), 0 16px 40px -12px rgb(0 0 0 / 0.65)",
+        "soft-lg": "0 0 0 1px hsl(var(--border)), 0 16px 40px -12px rgb(0 0 0 / var(--shadow-panel))",
         "glow-primary": "0 0 24px -4px hsl(var(--primary) / 0.35)"
       }
     }

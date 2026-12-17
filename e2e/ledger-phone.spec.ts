@@ -117,7 +117,7 @@ for (const width of [360, 390, 430, 1265]) {
       if (width < 1024) expect(edges.dates[1]).toBe(right);
 
       // Кнопка фильтров — между заголовком и категориями, в одном ряду с ними.
-      const title = (await filters.getByText("Операции", { exact: true }).first().boundingBox())!;
+      const title = (await filters.getByTestId("tx-period-toggle").boundingBox())!;
       const gear = (await filters.getByRole("button", { name: "Фильтры" }).boundingBox())!;
       const category = (await filters.getByRole("button", { name: "Категория" }).boundingBox())!;
       expect(gear.x).toBeGreaterThanOrEqual(title.x + title.width);

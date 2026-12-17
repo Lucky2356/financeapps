@@ -44,13 +44,7 @@ type SavedFilter = { name: string; params: string };
 /**
  * The filters of the operations list: a title row and a grid of fields under it.
  *
- * They used to hide behind a window — the owner had to open it, change
- * something, and close it again to see the result. Nothing hides now: category,
- * the two ends of the period, account and type are in the grid itself, and the
- * gear on the title row holds only what is asked for rarely (named periods,
- * amount range, tag, page size, saved filters). Every control writes its
- * parameter the moment it is touched; there is no "apply" anywhere.
- *
+ * Keep category and search visible. Dates, account and type expand together.
  * The screen opens on the current month rather than on the whole ledger: the
  * question people arrive with is what has happened this month. "За всё время"
  * is one click away and says so in the URL, which is how it is told apart from
@@ -119,13 +113,13 @@ export function TransactionFilterBar({
   return (
     <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div className="flex min-h-9 min-w-0 items-center gap-2">
-        {title ? <div className="shrink-0">{title}</div> : null}
+        {title ? <div className="hidden shrink-0 md:block">{title}</div> : null}
 
         <button type="button" aria-label={t("ux.period")} title={t("ux.period")}
           aria-expanded={expanded} data-testid="tx-period-toggle"
           onClick={() => setExpanded(!expanded)}
-          className={cn("tap-target inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-md border px-2 text-sm", expanded && "border-primary bg-primary/10 text-primary")}>
-          <CalendarDays className="size-4" /><span className="hidden xl:inline">{t("tx.period")}</span>
+          className={cn("inline-flex h-11 min-w-11 md:h-9 md:min-w-9 shrink-0 items-center justify-center gap-2 rounded-md border px-2 text-sm", expanded && "border-primary bg-primary/10 text-primary")}>
+          <CalendarDays className="size-4" /><span className="hidden min-[360px]:inline md:hidden xl:inline">{t("tx.period")}</span>
         </button>
         <MoreFilters
           defaultLimit={defaultLimit}
@@ -220,7 +214,7 @@ export function TransactionFilterBar({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("tx.search.placeholder")}
-          className="h-9 pl-9"
+          className="h-11 md:h-9 pl-9"
         />
       </div>
 
@@ -419,7 +413,7 @@ function usePlacement(anchor: RefObject<HTMLElement | null>, align: "start" | "e
 }
 
 const TRIGGER =
-  "flex h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:border-ring/40 focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2";
+  "flex h-11 md:h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:border-ring/40 focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2";
 
 // ── The gear ────────────────────────────────────────────────────────────────
 // What the line has no room for and the owner asks for rarely. Everything here
@@ -477,7 +471,7 @@ function MoreFilters({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={t("tx.filters")}
-        className={cn(TRIGGER, "min-w-9 justify-center px-2.5")}
+        className={cn(TRIGGER, "min-w-11 md:min-w-9 justify-center px-2.5")}
       >
         <SlidersHorizontal className="size-4" />
         {count > 0 ? (
