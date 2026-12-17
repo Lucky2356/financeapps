@@ -160,6 +160,9 @@ for (const [width, height] of sizes) {
       await journal.click();
       await expect(page).toHaveURL(/transactions.*category/i);
       await shot("category-journal");
+      await openSettled(page, "/settings");
+      await page.getByRole("searchbox").fill("тема");
+      await shot("settings-search");
       for (const section of ["general", "finance", "sync", "security", "about"]) {
         await openSettled(page, "/settings?section=" + section);
         await shot("settings-" + section);
@@ -181,6 +184,12 @@ for (const [width, height] of sizes) {
       const save = dialog.locator("button[type=submit]").last();
       await save.scrollIntoViewIfNeeded();
       await shot("add-bottom");
+      await dialog.getByRole("button", { name: "Перевод", exact: true }).click();
+      if (!await dialog.locator("#fab-description").isVisible())
+        await dialog.getByRole("button", {name:/Описание и теги/}).click();
+      await dialog.locator("#fab-description").scrollIntoViewIfNeeded();
+      await save.scrollIntoViewIfNeeded();
+      await shot("transfer-description");
       await openSettled(page, "/transactions?period=all");
       if (width < 768) {
       await page.locator('[data-testid=tx-card] button[aria-label="Изменить"]').first().tap({ timeout: 6000 });
