@@ -42,7 +42,7 @@ export function TransactionListHeader({
   const { t } = useI18n();
 
   return (
-    <CardHeader className="gap-1.5 space-y-0 max-sm:p-2 sm:gap-3">
+    <CardHeader className="ledger-head gap-1.5 space-y-0 max-sm:p-2 sm:gap-3">
       {/* Every way of adding something — an operation, a transfer, a split
           receipt — is the round "+" button. What stands here instead are
           the filters that decide which rows are below. */}

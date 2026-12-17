@@ -103,7 +103,11 @@ for (const width of [360, 390, 430, 1265]) {
     // Раскладка на медленной машине может доехать позже открытия экрана
     // (подгрузка карточек выше): замеры повторяются, пока она не устоится.
     await expect(filters.locator('input[type="date"]').first()).toBeHidden();
-    await filters.getByTestId("tx-period-toggle").click();
+    if (width < 768) {
+      await expect(page.getByTestId("tx-sort")).toBeHidden();
+      await filters.locator(".ledger-toggle").click();
+      await expect(page.getByTestId("tx-sort")).toBeVisible();
+    } else await filters.getByTestId("tx-period-toggle").click();
     let edges = await rightEdges(page);
     await expect(async () => {
       edges = await rightEdges(page);

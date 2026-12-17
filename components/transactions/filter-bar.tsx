@@ -208,12 +208,19 @@ export function TransactionFilterBar({
         </Select>
       </div>
 
-      <div className="ledger-search flex min-w-0 gap-2">
+      <div className="ledger-search flex min-w-0 gap-1.5">
+        {!toolsOpen && <button type="button" aria-label={t("ux.period")} aria-expanded={expanded}
+          className={cn("flex h-11 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs md:hidden", expanded && "border-primary bg-primary/10 text-primary")}
+          onClick={() => setExpanded(!expanded)}>
+          <CalendarDays aria-hidden className="size-4" />
+          <span className="hidden min-[380px]:inline">{preset === "thisMonth" ? t("tx.period.thisMonth") : t("tx.period")}</span>
+        </button>}
         <button type="button" className="ledger-toggle hidden min-h-11 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium text-primary"
           aria-label={t("ux.tools")} aria-expanded={toolsOpen}
-          onClick={() => setToolsOpen(!toolsOpen)}>
+          onClick={() => { setToolsOpen(!toolsOpen); setExpanded(!toolsOpen); }}>
           <SlidersHorizontal className="size-4" />
-          {monthOnly ? t("tx.period.thisMonth") : t("tx.filters")}
+          {t("tx.filters")}
+          {!monthOnly && count > 0 && <span className="num font-semibold">{count}</span>}
         </button>
         <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -223,7 +230,7 @@ export function TransactionFilterBar({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("tx.search.placeholder")}
-          className="h-11 md:h-9 pl-9"
+          className="h-11 md:h-9 pl-9 pr-1 md:pr-3"
         />
         {!query ? <span aria-hidden className="ledger-placeholder pointer-events-none absolute left-9 top-1/2 hidden -translate-y-1/2 text-sm text-muted-foreground">{t("tx.search")}</span> : null}
         </div>

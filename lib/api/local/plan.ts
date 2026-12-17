@@ -379,7 +379,8 @@ export function openingBalances(state: LocalState, purchases = purchaseFlows(sta
 
   // Everything recorded since, per month and per group — in base currency, or
   // a foreign-currency account would be wound back by raw units of its own.
-  const flow = new Map(Array.from(purchases, ([month, values]) => [month, { ...values }] as const));
+  const flow = new Map<string, { main: number; savings: number }>();
+  for (const [month, values] of purchases) flow.set(month, { ...values });
   for (const transaction of state.transactions) {
     const savings = group.get(transaction.account.id);
     if (savings === undefined) continue; // archived, or an account since gone
