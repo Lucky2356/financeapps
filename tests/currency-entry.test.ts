@@ -1,4 +1,7 @@
 import { expect, it } from "vitest";
+import { debtsPage, upsertLiability } from "@/lib/api/local/debts";
+import { budgetWarningFor, upsertBudget } from "@/lib/api/local/budgets";
+import { CashflowForecastService } from "@/services/CashflowForecastService";
 import { createInitialState } from "@/lib/api/local/state";
 import { createSplit, createTransfer, transactionsPage, upsertAccount, upsertTransaction } from "@/lib/api/local/ledger";
 import { openingBalances } from "@/lib/api/local/plan";
@@ -71,4 +74,39 @@ it("rewinds confirmed purchases and their reversals independently", () => {
   const opening = openingBalances(state);
   expect(["2026-10", "2026-11", "2026-12"].map(month => opening(month, false)))
     .toEqual([20000, 19500, 20000]);
+});
+
+it("uses the actual debt currency paid and caps the final payment", () => {
+  const { state, a } = fixture();
+  const categoryId = state.categories.find(c => c.kind === "EXPENSE")!.id;
+  const debt = upsertLiability(state, { name: "Loan", currency: "USD", balance: "15",
+    minPayment: "10", paymentCategoryId: categoryId }, "POST");
+  upsertTransaction(state, { accountId: a.id, categoryId, amount: "10", type: "EXPENSE",
+    entryCurrency: "USD", fxRate: "95", paymentLink: debt.id, date }, "POST");
+  expect(state.liabilities[0].balance).toBe(5);
+  expect(debtsPage(state).totals?.monthly).toBe(450);
+});
+
+it("warns only above the carried limit", () => {
+  const { state, a } = fixture();
+  const categoryId = state.categories.find(c => c.kind === "EXPENSE")!.id;
+  upsertBudget(state, { categoryId, month: "2026-09", rollover: "true", limitAmount: "100" });
+  const add = (amount: string) => upsertTransaction(state, { accountId: a.id, categoryId,
+    amount, date, type: "EXPENSE" }, "POST");
+  expect(budgetWarningFor(state, add("200"))).toBeNull();
+  expect(budgetWarningFor(state, add("0.01"))).toMatchObject({ spent: 200.01, limit: 200 });
+});
+
+it("reserves the unpaid monthly instalment after its due date, only once", () => {
+  const { state } = fixture();
+  const debt = upsertLiability(state, { name: "Loan", balance: "100",
+    minPayment: "10", dueDay: "1", autoPay: "false" }, "POST");
+  const forecast = (lastPaidMonth?: string) => new CashflowForecastService().build({
+    source: "database", currency: "RUB", today: new Date(2026, 9, 15), horizonDays: 5,
+    accounts: state.accounts, goals: [], recurringTransactions: [],
+    liabilities: [{ ...debt, lastPaidMonth }]
+  });
+  expect(forecast().events.map(e => e.amount)).toEqual([10]);
+  expect(forecast("2026-10").events).toEqual([]);
+  expect(state.transactions).toHaveLength(0);
 });

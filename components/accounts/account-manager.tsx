@@ -17,6 +17,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { useApiPageData } from "@/hooks/use-api-page-data";
 import { Button } from "@/components/ui/button";
+import { AnimatedMoney } from "@/components/ui/animated-value";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -204,7 +205,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                         </TableCell>
                         <TableCell>{account.currency}</TableCell>
                         <TableCell className="text-right font-semibold">
-                          {formatCurrency(account.balance, account.currency)}
+                          <AnimatedMoney value={account.balance} currency={account.currency} />
                         </TableCell>
                         <TableCell>
                           <div className="flex justify-end gap-1">
@@ -276,7 +277,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                         <InterestNote account={account} />
                       </div>
                       <p className="font-semibold">
-                        {formatCurrency(account.balance, account.currency)}
+                        <AnimatedMoney value={account.balance} currency={account.currency} />
                       </p>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">

@@ -334,7 +334,7 @@ function trips({ state }: ReadRequest) {
         .filter((row) => row.type === "EXPENSE" && row.tags?.length)
         .map((row) => ({
           date: row.date,
-          amount: convert(row.amount, state.currency, tripCurrency, rates),
+          amount: row.original?.currency === tripCurrency ? row.original.amount : convert(row.amount, state.currency, tripCurrency, rates),
           categoryId: row.category.id,
           category: row.category.label,
           color: row.category.color,

@@ -53,7 +53,7 @@ test("незнакомое место — окно с суммой; знаком
   await expect(page.getByTestId("bank-suggestions")).toBeHidden();
 
   await openSettled(page, "/transactions?period=all&q=Лавка-проверки");
-  await expect(page.locator("tbody tr")).toHaveCount(2);
+  await expect(page.locator("tbody tr:has(td:nth-child(6))")).toHaveCount(2);
 });
 
 test("«Не записывать» убирает предложение", async ({ page }) => {

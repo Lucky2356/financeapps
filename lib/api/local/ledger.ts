@@ -774,7 +774,7 @@ export function reverseTransaction(state: LocalState, existing: TransactionRow) 
  */
 export function applyDebtPayment(
   state: LocalState,
-  row: Pick<TransactionRow, "id" | "amount" | "type" | "account" | "liabilityId" | "debtApplied" | "date">,
+  row: Pick<TransactionRow, "id" | "amount" | "type" | "account" | "liabilityId" | "debtApplied" | "date" | "original">,
   sign: 1 | -1
 ) {
   if (!row.liabilityId || row.type !== "EXPENSE") return;
@@ -821,9 +821,10 @@ export function applyDebtPayment(
 /** Сумма платежа в валюте долга: операция записана в валюте своего счёта. */
 function debtCurrencyAmount(
   state: LocalState,
-  row: Pick<TransactionRow, "amount" | "account">,
+  row: Pick<TransactionRow, "amount" | "account" | "original">,
   debtCurrency: string
 ) {
+  if (row.original?.currency === debtCurrency) return row.original.amount;
   const currency =
     state.accounts.find((item) => item.id === row.account.id)?.currency ?? debtCurrency;
   return convert(row.amount, currency, debtCurrency, ratesOf(state));

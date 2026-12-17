@@ -5,7 +5,7 @@
 import type { BudgetsPageData } from "@/lib/data";
 import { monthKeyOf, toFormObject } from "@/lib/api/local/helpers";
 import { clamp, percent, roundMoney } from "@/lib/utils";
-import { baseAmountContext, toBaseRows } from "@/lib/transactions/base-amount";
+import { isTransfer } from "@/lib/transactions/transfers";
 import { suggestedLimitFor } from "@/lib/budget-suggest";
 import { budgetInForce, effectiveLimit, rolloverCarry } from "@/lib/budget-rollover";
 import type { TransactionRow } from "@/types/finance";
@@ -15,7 +15,7 @@ import {
   spendingPlan,
   monthStart
 } from "@/lib/api/local/state";
-import { ratesOf } from "@/lib/api/local/money";
+import { countingState, inBase } from "@/lib/api/local/money";
 import { apiText } from "@/lib/i18n/api-text";
 
 // Returns budget overflow info when an EXPENSE pushes its category over the limit.
@@ -23,25 +23,17 @@ export function budgetWarningFor(
   state: LocalState,
   tx: TransactionRow
 ): { category: string; spent: number; limit: number } | null {
-  if (tx.type !== "EXPENSE") return null;
-  // Лимит того месяца, в котором операция, — а не первая попавшаяся запись
-  // категории: с тех пор как у лимитов есть месяц, их у категории несколько.
+  if (tx.type !== "EXPENSE" || isTransfer(tx)) return null;
   const month = tx.date.slice(0, 7);
-  const limit = spendingPlan(state, tx.category.id, month) ?? 0;
-  if (limit <= 0) return null;
-  const context = baseAmountContext(state.accounts, ratesOf(state), state.currency);
-  const spent = toBaseRows(state.transactions, context)
-    .filter(
-      (item) =>
-        item.type === "EXPENSE" &&
-        item.category.id === tx.category.id &&
-        item.date.startsWith(month)
-    )
-    .reduce((sum, item) => sum + item.amount, 0);
-  if (spent > limit) {
-    return { category: tx.category.label, spent: roundMoney(spent), limit };
-  }
-  return null;
+  const category = state.categories.find(item => item.id === tx.category.id);
+  if (!category) return null;
+  const limit = spendingPlan(state, category.id, month) ?? 0;
+  const rollover = budgetInForce(state.budgets, category.id, month)?.rollover ?? false;
+  if (limit <= 0 && !rollover) return null;
+  const row = buildBudgetRow(countingState(inBase(state), false), category, limit, month, rollover, false);
+  return row.isExceeded
+    ? { category: tx.category.label, spent: row.spent, limit: effectiveLimit(limit, row.rolloverAmount ?? 0) }
+    : null;
 }
 
 export function upsertBudget(state: LocalState, body: unknown) {
@@ -138,7 +130,7 @@ export function buildBudgetRow(
 ): BudgetsPageData["budgets"][number] {
   const now = new Date();
   const month = monthKey ?? monthKeyOf(now);
-  const spent = spentInMonth(state, category.id, month);
+  const spent = roundMoney(spentInMonth(state, category.id, month));
   // Previous month (single-month carryover).
   const [y, m] = month.split("-").map(Number);
   const prevMonthKey = monthKeyOf(new Date(y, m - 2, 1));

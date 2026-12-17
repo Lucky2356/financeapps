@@ -11,7 +11,7 @@ test("удаление операции спрашивает подтвержд�
   await seedExampleData(page);
   await openSettled(page, "/transactions");
 
-  const rows = page.locator("tbody tr");
+  const rows = page.locator("tbody tr:has(td:nth-child(6))");
   // The static shell paints an empty table and the device's own operations
   // arrive a moment later; reading the count right away caught the empty one.
   await expect.poll(() => rows.count(), { timeout: 20_000 }).toBeGreaterThan(0);

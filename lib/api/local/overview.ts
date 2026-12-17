@@ -14,6 +14,7 @@ import { intlLocale } from "@/lib/i18n/display-locale";
 import { CashflowForecastService } from "@/services/CashflowForecastService";
 import { categoryBreakdown, topCategories } from "@/lib/categories/breakdown";
 import { pickBestWorstMonth } from "@/lib/analytics/best-month";
+import { paymentAmount } from "@/lib/debts/auto-pay";
 import { countableRows } from "@/lib/transactions/transfers";
 import { isDiscretionaryCategory } from "@/lib/categories/known";
 import { FinanceRecommendationService } from "@/services/FinanceRecommendationService";
@@ -484,7 +485,7 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
     monthlyDebtPayments: sumInBase(
       state,
       activeDebts(state.liabilities).map((item) => ({
-        balance: item.minPayment,
+        balance: paymentAmount(item),
         currency: item.currency
       }))
     ),
@@ -549,7 +550,7 @@ export function whatIfBase(state: LocalState): WhatIfBase {
     debtPayments: sumInBase(
       state,
       activeDebts(state.liabilities).map((item) => ({
-        balance: item.minPayment,
+        balance: paymentAmount(item),
         currency: item.currency
       }))
     ),

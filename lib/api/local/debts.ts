@@ -266,7 +266,7 @@ export function autoPayDebts(state: LocalState) {
       item.id === liability.id
         ? {
             ...item,
-            balance: Math.max(0, Math.round((item.balance - amount) * 100) / 100),
+            balance: Math.max(0, roundMoney(item.balance - amount)),
             lastPaidMonth: monthKey(today)
           }
         : item
@@ -307,7 +307,7 @@ export function debtsPage(state: LocalState): LiabilitiesPageData {
       original,
       repaid: roundMoney(Math.max(0, original - balance)),
       monthly: roundMoney(
-        active.reduce((sum, debt) => sum + inAppCurrency(debt.minPayment, debt.currency), 0)
+        active.reduce((sum, debt) => sum + inAppCurrency(paymentAmount(debt), debt.currency), 0)
       ),
       rate:
         balance > 0

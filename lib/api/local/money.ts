@@ -137,7 +137,7 @@ export function findOrCreateAppAccount(state: LocalState, key: string) {
 // the built-in defaults if a refresh has not populated it yet.
 export function ratesOf(state: LocalState): CurrencyRates {
   const rates = state.currencyRates;
-  return rates && Object.keys(rates).length > 0 ? rates : DEFAULT_CURRENCY_RATES;
+  return { ...DEFAULT_CURRENCY_RATES, ...rates };
 }
 
 // Sums a list of {balance, currency} items into the base currency (RUB) so a

@@ -194,7 +194,8 @@ test.describe("пара дат", () => {
       await seedExampleData(page);
       await openSettled(page, "/transactions");
 
-      await page.getByTestId("tx-period-toggle").click();
+      if (size.width < 768) await page.locator(".ledger-toggle").click();
+      else await page.getByTestId("tx-period-toggle").click();
       const from = await page.getByLabel("С", { exact: true }).first().boundingBox();
       const to = await page.getByLabel("По", { exact: true }).first().boundingBox();
       expect(from, "поля «с» нет на экране").not.toBeNull();

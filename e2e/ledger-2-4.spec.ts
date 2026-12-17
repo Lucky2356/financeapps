@@ -87,7 +87,7 @@ test.describe("удаление", () => {
     await expect(form).toBeHidden();
 
     await openSettled(page, "/transactions?period=all&q=проверка-отмены");
-    const rows = page.locator("tbody tr");
+    const rows = page.locator("tbody tr:has(td:nth-child(6))");
     await expect(rows).toHaveCount(1);
     await rows.first().getByRole("button", { name: "Удалить операцию" }).click();
     const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
@@ -132,7 +132,7 @@ test.describe("корзина", () => {
     await expect(form).toBeHidden();
 
     await openSettled(page, "/transactions?period=all&q=в-корзину");
-    const rows = page.locator("tbody tr");
+    const rows = page.locator("tbody tr:has(td:nth-child(6))");
     await expect(rows).toHaveCount(1);
     await rows.first().getByRole("button", { name: "Удалить операцию" }).click();
     const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
