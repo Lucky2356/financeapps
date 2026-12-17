@@ -88,10 +88,10 @@ for (const [width, height] of sizes) {
       await shot("month");
       await view.getByText("Список").click();
       await expect(page.getByTestId("tx-filters")).toBeVisible();
-      if (height <= 680) await page.locator(".ledger-toggle").click();
-      await page.getByTestId("tx-period-toggle").click();
-      await shot("expanded-filters");
-      await page.getByTestId("tx-period-toggle").click();
+      if (width < 768) await page.locator(".ledger-toggle").click();
+      if (width >= 768) await page.getByTestId("tx-period-toggle").click();
+      await shot("expanded-filters"); if (width < 768) await page.locator(".ledger-toggle").click();
+      if (width >= 768) await page.getByTestId("tx-period-toggle").click();
       if(width < 768) {
       await page.getByTestId("tx-card").first().scrollIntoViewIfNeeded();
       await page.getByTestId("tx-card").first().evaluate(el => el.scrollIntoView({ block: "center" }));
