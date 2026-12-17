@@ -160,7 +160,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
       <div className="flex items-center justify-end gap-3">
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
           <DialogTrigger asChild>
-            <Button className={pageData.liabilities.length ? "min-h-11" : "hidden"}>
+            <Button className={pageData.liabilities.length ? "min-h-11" : "min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto"}>
               <Plus className="size-4" />
               {t("debt.add")}
             </Button>
@@ -174,12 +174,6 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
           icon={CreditCard}
           title={t("debt.empty.title")}
           description={t("debt.empty.desc")}
-          action={
-            <Button className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setAddOpen(true)}>
-              <Plus className="size-4" />
-              {t("debt.add")}
-            </Button>
-          }
         />
       ) : (
         <div className="stagger grid gap-4 lg:grid-cols-2">

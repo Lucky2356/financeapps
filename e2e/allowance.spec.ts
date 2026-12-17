@@ -22,10 +22,10 @@ test("главная показывает, сколько можно трати�
       .first()
   ).toBeVisible();
 
-  // Под сводкой, а не над ней.
+  // Дневной бюджет виден раньше общей сводки.
   const cardTop = (await card.boundingBox())!.y;
   const overviewTop = (await page.getByRole("heading", { name: "Обзор" }).first().boundingBox())!.y;
-  expect(cardTop).toBeGreaterThan(overviewTop);
+  expect(cardTop).toBeLessThan(overviewTop);
   // Узкая: одна строка, а не карточка на полэкрана.
   expect((await card.boundingBox())!.height).toBeLessThan(90);
 
