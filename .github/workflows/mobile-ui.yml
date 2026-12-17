@@ -27,6 +27,27 @@ jobs:
         env:
           MOBILE_AUDIT: "1"
         run: npx playwright test e2e/mobile-ui.spec.ts --workers=3 --retries=0
+      - name: Offline gallery
+        if: always()
+        run: |
+          cd mobile-audit
+          node <<'JS'
+          const fs = require('node:fs');
+          const dirs = fs.readdirSync('.').filter(d => fs.existsSync(d+'/screens.json')).sort();
+          const sets = dirs.map(d => JSON.parse(fs.readFileSync(d+'/screens.json')));
+          let html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Мобильный интерфейс</title><style>body{background:#141520;color:#fff;font:16px system-ui;margin:2%}section{display:flex;gap:12px;overflow:auto}figure{margin:0;flex:0 0 min(320px,74vw)}img{width:100%}figcaption{padding:10px 0;color:#ddd}a{color:#c3b9ff}</style><h1>Мобильный интерфейс</h1><p>Демонстрационные данные · Chromium · Нажмите на снимок для просмотра. Для основных страниц при ширине 390 px откроется полная версия.</p>';
+          for(const name of new Set(sets.flat().map(x=>x.name))){
+            html += '<h2>'+name+'</h2><section>';
+            for(const dir of dirs){
+              const src = dir+'/'+name;
+              if(!fs.existsSync(src+'.png')) continue;
+              const href=fs.existsSync(src+'-full.png')?src+'-full.png':src+'.png';
+              html += '<figure><figcaption>'+dir+'</figcaption><a href="'+href+'"><img loading="lazy" src="'+src+'.png" alt="'+name+'"></a></figure>';
+            }
+            html+='</section>';
+          }
+          fs.writeFileSync('index.html',html);
+          JS
       - uses: actions/upload-artifact@v7
         if: always()
         with:

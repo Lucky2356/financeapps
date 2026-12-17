@@ -50,7 +50,8 @@ for (const [width, height] of sizes) {
 
       async function shot(name: string, full = false) {
         await page.evaluate(() => document.fonts.ready.then(() => true));
-        await page.waitForTimeout(350);
+        await expect(page.locator('[data-testid="stat-skeleton"]:visible').first()).toBeHidden({ timeout: 35000 });
+        await page.waitForTimeout(650);
         await expect(page.locator("html")).toHaveClass(new RegExp("\\b" + theme + "\\b"));
         const info = await page.evaluate(() => ({
           path: location.pathname + location.search, width: innerWidth, height: innerHeight,
@@ -71,6 +72,15 @@ for (const [width, height] of sizes) {
         else expect(new URL(page.url()).pathname.replace(/\/$/, "") || "/").toBe(route);
         await shot(route.slice(1).replace("/", "-") || "home", width === 390);
       }
+      await openSettled(page, "/transactions?period=all");
+      await page.getByTestId("tx-card").first().scrollIntoViewIfNeeded();
+      await page.getByTestId("tx-card").first().evaluate(el => el.scrollIntoView({ block: "center" }));
+      await shot("ledger");
+      await openSettled(page, "/");
+      await expect(page.getByTestId("stat-skeleton").first()).toBeHidden({ timeout: 35000 });
+      await page.waitForTimeout(700);
+      await page.evaluate(() => window.scrollBy(0, innerHeight * 0.75));
+      await shot("home-scroll");
       for (const section of ["general", "finance", "sync", "security", "about"]) {
         await openSettled(page, "/settings?section=" + section);
         await shot("settings-" + section);
