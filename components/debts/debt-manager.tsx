@@ -1,5 +1,6 @@
 "use client";
 
+import { NewCategoryDialog } from "@/components/transactions/quick-create";
 import Link from "next/link";
 
 import { CheckCircle2, CreditCard, Edit2, HandCoins, Plus, Trash2 } from "lucide-react";
@@ -159,7 +160,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
       <div className="flex items-center justify-end gap-3">
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
           <DialogTrigger asChild>
-            <Button>
+            <Button className={pageData.liabilities.length ? "min-h-11" : "hidden"}>
               <Plus className="size-4" />
               {t("debt.add")}
             </Button>
@@ -174,7 +175,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
           title={t("debt.empty.title")}
           description={t("debt.empty.desc")}
           action={
-            <Button onClick={() => setAddOpen(true)}>
+            <Button className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setAddOpen(true)}>
               <Plus className="size-4" />
               {t("debt.add")}
             </Button>
@@ -326,6 +327,9 @@ function DebtDialog({
   // Auto-payment needs an account to charge and an expense category to file it
   // under; both are loaded lazily (they aren't part of the debts payload).
   const [autoPay, setAutoPay] = useState(liability?.autoPay ?? false);
+  const [creating, setCreating] = useState(false);
+  const [categoryId, setCategoryId] = useState(liability?.paymentCategoryId ?? "");
+  const [loaded, setLoaded] = useState(false);
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
   const [categories, setCategories] = useState<Array<{ id: string; label: string }>>([]);
 
@@ -337,6 +341,7 @@ function DebtDialog({
         apiClient.get("/categories").catch(() => null)
       ]);
       if (cancelled) return;
+      setLoaded(true);
       setAccounts(accountsData?.accounts ?? []);
       setCategories(
         (categoriesData?.categories ?? [])
@@ -474,15 +479,20 @@ function DebtDialog({
               <span className="block text-xs text-muted-foreground">{t("debt.autoPay.desc")}</span>
             </span>
           </label>
-          <label className="block space-y-1 text-sm font-medium">
-            {t("ux.category")}
-            <select key={categories.length} name="paymentCategoryId" required={autoPay}
-              defaultValue={liability?.paymentCategoryId ?? ""}
+          <div className="space-y-1 text-sm font-medium">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="debt-category">{t("ux.category")}</label>
+              <button type="button" className="min-h-11 shrink-0 text-primary" disabled={!loaded}
+                onClick={() => setCreating(true)}>{t("tx.dialog.newCategory")}</button>
+            </div>
+            <select id="debt-category" name="paymentCategoryId" required={autoPay}
+              value={categoryId} onChange={event => setCategoryId(event.target.value)}
               className="mt-1 block h-11 w-full rounded-md border bg-background px-2">
               <option value="">{t("ux.unlinked")}</option>
+              {categoryId && !categories.some(item => item.id === categoryId) ? <option value={categoryId}>{liability?.paymentCategoryName ?? t("ux.checking")}</option> : null}
               {categories.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
             </select>
-          </label>
+          </div>
           <p className="text-xs text-muted-foreground">{t("ux.linkHelp")}</p>
           {autoPay ? (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -511,9 +521,14 @@ function DebtDialog({
           ) : null}
         </div>
         <DialogFooter>
-          <Button type="submit">{t("common.save")}</Button>
+          <Button type="submit" disabled={!loaded} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{t("common.save")}</Button>
         </DialogFooter>
       </form>
+      <NewCategoryDialog kind="EXPENSE" open={creating} onOpenChange={setCreating}
+        onCreated={(id, label) => {
+          setCategories(items => [...items, { id, label }]);
+          setCategoryId(id);
+        }} />
     </DialogContent>
   );
 }

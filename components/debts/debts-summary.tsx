@@ -20,6 +20,7 @@ export function DebtsSummary({ data }: { data: LiabilitiesPageData }) {
   const loading = !ready;
   const currency = pageData.currency;
 
+  if (ready && !pageData.liabilities.length) return null;
   const active = activeDebts(pageData.liabilities);
   // Totalled by the API, where the exchange rates are: debts are kept each in
   // its own currency, and the rate is weighted by what is still owed so a big

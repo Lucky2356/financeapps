@@ -20,10 +20,12 @@ export default async function TransactionsPage() {
       <div className="hidden md:block">
         <PageHeader titleKey="page.transactions.title" descriptionKey="page.transactions.desc" />
       </div>
-      <TransactionsSummary />
+      <div className="grid min-w-0 grid-cols-2 gap-2 has-[details[open]]:grid-cols-1 has-[[data-analytics-open=true]]:grid-cols-1">
+        <TransactionsSummary />
+        <TransactionsAnalytics />
+      </div>
       <TransferPairsCard />
       <AiQuickAdd />
-      <TransactionsAnalytics />
       <Suspense fallback={<LoadingCard messageKey="loading.transactions" />}>
         <LedgerViews>
           <TransactionManager data={data} />

@@ -154,7 +154,7 @@ export function NewCategoryDialog({
   onOpenChange: (open: boolean) => void;
   kind: "INCOME" | "EXPENSE";
   /** Категория заведена: перечитать списки и выбрать её. */
-  onCreated: (id: string) => void | Promise<void>;
+  onCreated: (id: string, label: string) => void | Promise<void>;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
@@ -172,7 +172,7 @@ export function NewCategoryDialog({
         isEssential: false,
         isSubscription: false
       });
-      await onCreated(created.id);
+      await onCreated(created.id, name.trim());
       toast.success(t("tx.toast.categoryCreated"));
       setName("");
       onOpenChange(false);

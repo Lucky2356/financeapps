@@ -21,6 +21,7 @@ import { useApiPageData } from "@/hooks/use-api-page-data";
 import { useDataVersion } from "@/hooks/use-data-version";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { EmptyState } from "@/components/empty-state";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard } from "@/components/ui/hero-card";
@@ -174,7 +175,8 @@ export function SubscriptionsView({ data }: { data: RecurringTransactionsPageDat
           value={formatCurrency(0, pageData.currency)}
           caption={t("sub.hero.caption", { count: 0 })}
         />
-        <EmptyState icon={Repeat} title={t("sub.empty.title")} description={t("sub.empty.desc")} />
+        <EmptyState icon={Repeat} title={t("sub.empty.title")} description={t("sub.empty.desc")}
+          action={<Button asChild className="min-h-11"><Link href="/recurring">{t("page.recurring.title")} →</Link></Button>} />
       </div>
     );
   }
