@@ -143,7 +143,10 @@ describe("CashflowForecastService", () => {
 
       const days = forecast.events.map((event) => `${event.title}: ${event.date.slice(0, 10)}`);
       expect(days).toContain("Зарплата: 2026-10-05");
-      expect(days.filter((entry) => entry.includes("Кредит"))[0]).toContain("2026-10-10");
+      // September is overdue, so reserve it today and keep October on its own due date.
+      const loans = days.filter((entry) => entry.includes("Кредит"));
+      expect(loans[0]).toContain("2026-09-26");
+      expect(loans[1]).toContain("2026-10-10");
     } finally {
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;

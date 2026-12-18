@@ -21,6 +21,7 @@ const EMPTY: ProfileList = { profiles: [], activeProfileId: "" };
 export function SampleBanner() {
   const { t } = useI18n();
   const { data } = useApiPageData(EMPTY, "/profiles");
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (data.activeProfileId !== SAMPLE_PROFILE_ID) return null;
@@ -38,21 +39,25 @@ export function SampleBanner() {
 
   return (
     <div
-      className="mb-4 flex flex-col gap-3 rounded-lg border border-primary/40 bg-primary/10 p-3 sm:flex-row sm:items-center"
+      className="mb-1 md:mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-1.5"
       data-testid="sample-banner"
     >
-      <p className="flex-1 text-sm">
-        <span className="font-medium">{t("sample.title")}</span>{" "}
-        <span className="text-muted-foreground">{t("sample.desc")}</span>
+      <p className="text-sm sm:min-w-48 sm:flex-1">
+        <span className="hidden font-medium sm:inline">{t("sample.title")}</span>
+        <button type="button" className="min-h-10 font-medium text-primary sm:hidden" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {t("sample.title")} {expanded ? "−" : "+"}
+        </button>{" "}
+        <span className={expanded ? "block text-muted-foreground sm:inline" : "hidden text-muted-foreground sm:inline"}>{t("sample.desc")}</span>
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={busy} onClick={() => void leave(false)}>
+      <div className="flex flex-wrap gap-1">
+        <Button type="button" size="sm" className="min-h-10" disabled={busy} onClick={() => void leave(false)}>
           {t("sample.back")}
         </Button>
         <Button
           type="button"
           size="sm"
           variant="outline"
+          className={expanded ? "min-h-10" : "min-h-10 max-sm:hidden"}
           disabled={busy}
           onClick={() => void leave(true)}
         >

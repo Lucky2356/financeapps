@@ -21,6 +21,7 @@ import { useApiPageData } from "@/hooks/use-api-page-data";
 import { useDataVersion } from "@/hooks/use-data-version";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { EmptyState } from "@/components/empty-state";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard } from "@/components/ui/hero-card";
@@ -84,10 +85,15 @@ export function SubscriptionsView({ data }: { data: RecurringTransactionsPageDat
         .map((row) => normalizeMerchant(row.description))
         .filter(Boolean)
     );
-    return detectSubscriptions(transactions).filter(
-      (item) => !tracked.has(item.key) && !dismissed.has(item.key)
+    const today = formatInputDate(new Date());
+    return pageData.accounts.flatMap(account =>
+      detectSubscriptions(transactions.filter(row => !row.transferId &&
+        row.date.slice(0, 10) <= today && row.account.id === account.id))
+        .filter(item => !tracked.has(item.key) && !dismissed.has(item.key))
+        .map(item => ({ ...item, key: JSON.stringify([account.id, item.key]) }))
+        .filter(item => !dismissed.has(item.key))
     );
-  }, [transactions, pageData.recurringTransactions, dismissed]);
+  }, [transactions, pageData.recurringTransactions, pageData.accounts, dismissed]);
 
   async function createRecurring(item: DetectedSubscription) {
     const categoryId =
@@ -95,8 +101,7 @@ export function SubscriptionsView({ data }: { data: RecurringTransactionsPageDat
         pageData.categories.find((category) => category.id === item.categoryId)?.id) ||
       pageData.categories.find((category) => category.kind === "EXPENSE")?.id;
     const accountId =
-      (item.accountId && pageData.accounts.find((account) => account.id === item.accountId)?.id) ||
-      pageData.accounts[0]?.id;
+      pageData.accounts.find((account) => account.id === item.accountId)?.id;
     if (!categoryId || !accountId) {
       return;
     }
@@ -174,7 +179,8 @@ export function SubscriptionsView({ data }: { data: RecurringTransactionsPageDat
           value={formatCurrency(0, pageData.currency)}
           caption={t("sub.hero.caption", { count: 0 })}
         />
-        <EmptyState icon={Repeat} title={t("sub.empty.title")} description={t("sub.empty.desc")} />
+        <EmptyState icon={Repeat} title={t("sub.empty.title")} description={t("sub.empty.desc")}
+          action={<Button asChild className="min-h-11"><Link href="/recurring">{t("page.recurring.title")} →</Link></Button>} />
       </div>
     );
   }
@@ -307,7 +313,7 @@ export function SubscriptionsView({ data }: { data: RecurringTransactionsPageDat
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-semibold">
-                    {formatCurrency(item.averageAmount, pageData.currency)}
+                    {formatCurrency(item.averageAmount, pageData.accounts.find(a => a.id === item.accountId)?.currency ?? pageData.currency)}
                   </span>
                   <Button
                     size="sm"

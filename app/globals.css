@@ -22,6 +22,8 @@
        pickers, scrollbars) follow the app theme. Without this they render in the
        OS light scheme — a jarring white list inside the dark app. */
     color-scheme: light;
+    --shadow-card: 0.09;
+    --shadow-panel: 0.15;
     --background: 240 60% 98%; /* neutral-100 #f3f5fe */
     --foreground: 232 27% 12%; /* the dark ground, used as ink */
     --card: 0 0% 100%;
@@ -67,6 +69,8 @@
 
   .dark {
     color-scheme: dark;
+    --shadow-card: 0.55;
+    --shadow-panel: 0.65;
     /* Literal Nocturne: every value below is the system's own token. */
     --background: 232 27% 12%; /* --color-bg #161826 */
     --foreground: 240 10% 92%; /* --color-text #e9e9ed */
@@ -180,7 +184,8 @@
      background-color is what shows if the gradient is ever unsupported. */
   .fa-hero {
     background-color: hsl(var(--hero-from));
-    background-image: linear-gradient(135deg, hsl(var(--hero-from)) 0%, hsl(var(--hero-to)) 100%);
+    background-image: linear-gradient(135deg, hsl(var(--hero-from)), hsl(var(--hero-to)));
+    background-image: none;
   }
 
   * {
@@ -199,9 +204,6 @@
       BlinkMacSystemFont,
       "Segoe UI",
       sans-serif;
-    /* Nocturne's ground is flat: the only gradient in the system is the hero
-       card below, and it only reads as a highlight because nothing else on the
-       page is shaded. */
   }
 
   html {
@@ -498,11 +500,23 @@
 
   /* Прилипнуть сразу под шапкой телефона (MobileTopBar), а не под краем
      экрана — иначе шапка накрыла бы прилипшее. Высота шапки — её же формула:
-     отступ сверху (строка состояния) + ряд кнопок size-9 + pb-3. С md шапки
+     отступ сверху (строка состояния) + ряд кнопок size-11 + pb-3. С md шапки
      нет, и прилипает к самому верху. */
+  @media (max-width: 767px) {
+    .ledger-tools .ledger-toggle { display: inline-flex; }
+    .ledger-tools .ledger-search { order: -1; }
+    .ledger-search #tx-search::placeholder { color: transparent; }
+    .ledger-search .ledger-placeholder { display: block; }
+    .ledger-query:focus-within .ledger-placeholder { display: none; }
+    .ledger-tools[data-open="false"] .ledger-options,
+    .ledger-tools[data-open="false"] [data-testid="filter-chips"],
+    .ledger-head:has(.ledger-tools[data-open="false"]) [data-testid="tx-sort"] {
+      display: none;
+    }
+  }
   .sticky-under-topbar {
     position: sticky;
-    top: calc(max(env(safe-area-inset-top), var(--fa-safe-top, 0px), 0.75rem) + 3rem);
+    top: calc(max(env(safe-area-inset-top), var(--fa-safe-top, 0px), 0.75rem) + 3.5rem);
   }
   @media (min-width: 768px) {
     .sticky-under-topbar {
@@ -620,6 +634,24 @@
     display: none !important;
   }
 
+  /* Month columns double as controls on screen and data on paper. */
+  #year-recap .annual-bar {
+    display: block !important;
+  }
+  #year-recap {
+    break-inside: avoid;
+  }
+  #year-recap .fa-hero {
+    background: #fff !important;
+    border: 1px solid #ccc;
+  }
+  #year-recap .fa-hero, #year-recap .fa-hero * {
+    color: #14142a !important;
+  }
+  #year-recap .fa-hero > svg {
+    display: none;
+  }
+
   /* Shown only on paper — the report's own cover block. */
   .print-only {
     display: block !important;
@@ -689,4 +721,17 @@
   @page {
     margin: 14mm;
   }
+}
+
+/* A full year needs two rows for legible, touchable month labels. */
+@media screen and (max-width: 639px) {
+  #year-recap .annual-full {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    row-gap: .625rem;
+  }
+  .annual-full .annual-bar > span:first-child { height: 4.5rem; }
+}
+@media screen and (min-width: 768px) {
+  .page-grid { row-gap: .75rem; }
+  .page-grid td { padding-block: min(var(--density-row-y), .4rem); }
 }

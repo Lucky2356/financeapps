@@ -5,21 +5,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-[color,background-color,border-color,transform,box-shadow] duration-200 motion-safe:active:scale-[0.96] motion-safe:hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
-      // Nocturne buttons are OUTLINES, not fills — even the primary one. The
-      // system paints with the ground and reserves solid accent for the one
-      // floating action button, so a page of filled buttons would out-shout it.
       variant: {
-        default: "border border-primary text-primary hover:bg-primary/12 active:bg-primary/[0.22]",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85",
         destructive:
-          "border border-destructive text-destructive hover:bg-destructive/12 active:bg-destructive/20",
+          "bg-destructive/5 text-destructive hover:bg-destructive/12 active:bg-destructive/20",
         outline: "border border-border hover:bg-foreground/[0.07] active:bg-foreground/[0.14]",
-        secondary: "border border-border hover:bg-foreground/[0.07] active:bg-foreground/[0.14]",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/75 active:bg-muted",
         ghost: "text-primary hover:bg-primary/10 active:bg-primary/[0.18]",
         link: "text-primary underline-offset-4 hover:underline",
-        // The one solid control in the system: the round add button.
         accent: "bg-primary text-primary-foreground shadow-soft hover:brightness-110"
       },
       size: {

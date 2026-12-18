@@ -55,9 +55,7 @@ jobs:
           rustc --edition 2021 --test src-tauri/src/window_fit.rs -o "$RUNNER_TEMP/window_fit"
           "$RUNNER_TEMP/window_fit"
 
-      - name: Build static shell
-        run: npm run build:static
-
+  # E2E builds the same static shell and fails if compilation fails.
   e2e:
     name: E2E (static shell)
     runs-on: ubuntu-latest

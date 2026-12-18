@@ -21,9 +21,11 @@ function changes(base: Book, book: Book) {
 
   // Считаем только разницу. Так старый платёж без debtApplied или валютное
   // пополнение до последнего обмена не мешают сверить новые движения.
-  function compare(field: string, post: (row: Row, sign: number) => void) {
-    const earlier = indexRows(base[field], byId);
-    const later = indexRows(book[field], byId);
+  function compare(field: string, post: (row: Row, sign: number) => void, nested = false) {
+    const get = (source: Book) =>
+      nested ? (source.investments as Row | undefined)?.[field] : source[field];
+    const earlier = indexRows(get(base), byId);
+    const later = indexRows(get(book), byId);
     for (const [id, row] of earlier) {
       const current = later.get(id);
       if (current && sameRow(row, current)) continue;
@@ -32,6 +34,14 @@ function changes(base: Book, book: Book) {
     }
     for (const [id, row] of later) if (!earlier.has(id)) post(row, 1);
   }
+
+  compare(
+    "purchaseDebits",
+    (item, sign) => {
+      if (!item.reversedOn) add(accounts, item.accountId, -sign * cents(item.amount));
+    },
+    true
+  );
 
   compare("transactions", (tx, sign) => {
     const amount = sign * cents(tx.amount);
@@ -55,6 +65,38 @@ function changes(base: Book, book: Book) {
     add(accounts, move.accountId, currency === book.currency ? -amount : NaN);
   });
   return { accounts, goals, liabilities };
+}
+
+// Только доля платежа, ушедшая на основной долг, ограничена остатком.
+// Денежная операция остаётся целой. При повторном слиянии порядок тот же.
+function trimExcess(base: Book, merged: Book, id: string, excess: number) {
+  const prior = indexRows(base.transactions, byId);
+  const rows = indexRows(merged.transactions, byId);
+  const applied = new Map<string, number>();
+  const newest = [...rows.entries()]
+    .filter(([, tx]) => tx.liabilityId === id && tx.type === "EXPENSE" && cents(tx.debtApplied) > 0)
+    .sort(([a, x], [b, y]) => {
+      const left = [x.date, x.createdAt, a].join("/");
+      const right = [y.date, y.createdAt, b].join("/");
+      return left === right ? 0 : left < right ? 1 : -1;
+    });
+  for (const [key, tx] of newest) {
+    const was = prior.get(key);
+    const original = was?.liabilityId === id ? cents(was.debtApplied) : 0;
+    const amount = cents(tx.debtApplied);
+    if (!Number.isSafeInteger(original) || amount <= original) continue;
+    const cut = Math.min(amount - original, excess);
+    applied.set(key, (amount - cut) / 100);
+    excess -= cut;
+    if (!excess) break;
+  }
+  if (excess) return false;
+  merged.transactions = (merged.transactions as Row[]).map((tx) =>
+    typeof tx.id === "string" && applied.has(tx.id)
+      ? { ...tx, debtApplied: applied.get(tx.id) }
+      : tx
+  );
+  return true;
 }
 
 export function reconcileBalances(base: Book, mine: Book, theirs: Book, merged: Book) {
@@ -84,7 +126,12 @@ export function reconcileBalances(base: Book, mine: Book, theirs: Book, merged: 
         return row;
       }
       const value = opening + result;
-      if (!Number.isSafeInteger(value) || (name !== "accounts" && value < 0)) return row;
+      if (!Number.isSafeInteger(value)) return row;
+      if (value < 0 && name !== "accounts") {
+        if (name === "liabilities" && trimExcess(base, merged, id, -value))
+          return { ...row, balance: 0 };
+        return row;
+      }
       return value / 100 === row[field] ? row : { ...row, [field]: value / 100 };
     });
   }

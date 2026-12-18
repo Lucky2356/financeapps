@@ -28,7 +28,7 @@ export function deviceMember(type: string): { memberId?: string } {
   return memberId ? { memberId } : {};
 }
 
-export type FamilyPage = { members: Member[]; picture: FamilyPicture | null };
+export type FamilyPage = { currency?: string; members: Member[]; picture: FamilyPicture | null };
 
 export const EMPTY_FAMILY: FamilyPage = { members: [], picture: null };
 

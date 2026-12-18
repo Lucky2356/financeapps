@@ -27,6 +27,7 @@ export function StatTile({
   visual,
   href,
   hint,
+  compact = false,
   loading = false
 }: {
   label: string;
@@ -45,6 +46,7 @@ export function StatTile({
    */
   hint?: string;
   /** Число ещё не прочитано — заглушка вместо него (см. HeroCard). */
+  compact?: boolean;
   loading?: boolean;
 }) {
   const body = (
@@ -63,7 +65,7 @@ export function StatTile({
             Одно длинное слово («Накопительный») переносу не поддаётся и
             обрезалось посреди слова без многоточия: такие слова переносятся
             по слогам, а в крайнем случае — где угодно. */}
-        <p className="line-clamp-3 min-h-[2.6em] min-w-0 text-[13px] leading-[1.3] text-muted-foreground hyphens-auto [overflow-wrap:anywhere]">
+        <p className={cn("line-clamp-3 min-w-0 text-[13px] leading-[1.3] text-muted-foreground hyphens-auto [overflow-wrap:anywhere]", compact ? "sm:min-h-[2.6em]" : "min-h-[2.6em]")}>
           {label}
           {hint && !href ? <InfoHint text={hint} className="ml-1" /> : null}
         </p>
@@ -71,7 +73,8 @@ export function StatTile({
           (Icon ? (
             <span
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-md",
+                "flex size-6 shrink-0 items-center justify-center rounded-lg sm:size-8",
+                compact ? "max-sm:hidden" : "max-[400px]:hidden",
                 chipTone[tone]
               )}
             >
@@ -82,7 +85,7 @@ export function StatTile({
       {loading ? (
         <Skeleton data-testid="stat-skeleton" className="mt-2 h-6 w-24 sm:h-7" />
       ) : (
-        <p className="stat num mt-2 truncate text-lg sm:text-xl">
+        <p className={cn("stat num mt-2 leading-tight [overflow-wrap:anywhere]", value.length > 11 ? "text-base sm:text-lg" : "text-lg sm:text-xl")}>
           <AnimatedValue text={value} />
         </p>
       )}
@@ -92,12 +95,12 @@ export function StatTile({
           обрезать которую нельзя вовсе, здесь дешевле отдать лишнюю строку:
           ряд всё равно выравнивается по самой высокой плитке. */}
       {caption ? (
-        <p className="mt-0.5 line-clamp-3 text-xs text-muted-foreground">{caption}</p>
+        <p className={cn("mt-0.5 line-clamp-3 text-xs text-muted-foreground", compact && "max-sm:hidden")}>{caption}</p>
       ) : null}
     </>
   );
 
-  const surface = "rounded-lg border bg-card p-3.5 shadow-soft";
+  const surface = cn("reveal rounded-xl bg-card p-3.5 transition-shadow hover:shadow-soft-sm", compact && "max-sm:py-2 max-sm:px-3");
 
   if (href) {
     return (

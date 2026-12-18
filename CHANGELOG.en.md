@@ -6,6 +6,101 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.2] — 2026-12-18
+
+Improved debt and trade reconciliation across devices.
+
+### Fixed
+- **Debts.** Keep both expenses after an overpayment and cap principal repayments at the outstanding balance.
+- **Investments.** Match purchases by trade ID and reconcile simultaneous sales by lot. If holdings are insufficient, merging pauses with an explanation.
+- **Transactions.** Protect sale proceeds from bulk deletion. Reversing a sale no longer puts the isolated credit into the trash.
+- **Currencies.** Existing accounts keep their currency. Transfer the balance to a new account for conversion. Long amounts get their own line on mobile.
+
+Back up both devices before testing and update both to the same version. The fixes cannot recover previously lost entries.
+
+## [2.16.1] — 2026-12-18
+
+Fixed account merging when pairing devices by QR code.
+
+### Fixed
+- **Sync.** The app reads the newly received data before merging. Previously, only one set of accounts could remain in the main profile.
+- **First launch.** Joining another device no longer prompts you to start from scratch again.
+
+## [2.16.0] — 2026-12-18
+
+Improved calculations and mobile navigation.
+
+### Fixed
+- **Sync.** Purchases of the same security on two devices are combined. Scheduled debt payments count once per month.
+- **Debts and currencies.** Forecasts reserve the unpaid part of an instalment. Frequent transactions respect account currency. Corrected subscription totals, deductions and dividends.
+- **Investments.** Undo a sale and its cash credit together in the investment log.
+
+### Changed
+- **Interface.** Open all tabs in Ledger and Plans, expand account totals by type, and keep quick entry actions clear of form fields.
+
+## [2.15.0] — 2026-12-18
+
+Year in review, monthly comparisons and more accurate balances.
+
+### Changed
+- **Reports.** Select a month in the chart or open a spending category to see its transactions. Compare cash and savings at the start and end of the period.
+- **Calculations.** Year-to-date reports exclude future entries and compare matching dates. Period totals use the full ledger. Monthly limits include rollover and reserve estimates use months with data.
+- **Navigation.** Open the year from Home. Account actions fit in a row and single-page lists no longer show disabled navigation.
+- **Investments.** The dividend tracker and portfolio convert payments to the same currency and use the same twelve-month period.
+
+## [2.14.0] — 2026-12-17
+
+Faster navigation, account transfers and more accurate financial reports.
+
+### Changed
+- **Home.** Jump to categories, compare shares and open the monthly ledger.
+- **Accounts.** Find and sort accounts or start a transfer. Swipe a transaction left to edit it.
+- **Investments.** Sort positions on mobile. Daily change uses the previous close. Sale proceeds credit the account without inflating monthly income.
+- **Currencies.** Reports respect the entered amount in the reporting currency. Future transactions are converted before adding them up.
+
+## [2.13.1] — 2026-12-17
+
+Simpler settings and cleaner transaction lists.
+
+### Changed
+- **Settings.** Search filters sections as you type. On mobile, General shows the currency, language and theme.
+- **Ledger.** Removed stray lines around daily totals and above quick entry buttons.
+
+## [2.13.0] — 2026-12-17
+
+Currency entry, exchange rates and daily totals.
+
+### Changed
+- **Quick entry.** Enter an amount first. Choose a currency and review the amount to be booked. Set a rate for transfers between different currencies.
+- **Ledger.** Daily totals cover all matching pages. Plan balances reflect security purchases and reversals.
+- **Appearance.** The purple palette, icons and animations return. Settings are easier to scan.
+
+## [2.12.0] — 2026-12-17
+
+A new look across the app, simpler navigation and a portfolio focused on holdings.
+
+### Changed
+- **Interface.** Updated both themes, menus, forms, lists and tables. Scroll the tab row in Ledger and Plans to reach other sections.
+- **Portfolio.** Value, gains and positions appear first. See the Analysis tab for more detail.
+- **Ledger.** Switch between the list, calendar and monthly summary.
+
+## [2.11.0] — 2026-12-17
+
+A shorter path to transactions and optional cash debits for purchases.
+
+### Changed
+- **Portfolio.** Select a RUB account and confirm the debit for new lots. The debit is excluded from expenses and can be reversed independently.
+- **Mobile.** Transactions appear higher on the screen. Holding cards show the full average cost.
+
+## [2.10.0] — 2026-12-17
+
+A more compact ledger and linked payments for loans and instalments.
+
+### Changed
+- **Debts.** Choose a payment category even with automatic posting off. A matching expense suggests the debt. You can opt out or choose among several debts.
+- **Ledger.** Data opens inside the ledger. Monthly details and additional filters collapse. Category charts lead to the matching transactions.
+- **Overview.** The default home layout brings the daily budget closer to the top. Portfolio setup explains how to record your first purchase.
+
 ## [2.9.0] — 2026-12-16
 
 This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.

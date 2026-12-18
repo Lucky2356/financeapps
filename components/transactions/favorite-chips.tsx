@@ -24,6 +24,7 @@ import { formatCurrency, formatInputDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { readMine, writeMine } from "@/lib/storage/mine";
 import {
+  favoriteKey,
   sameKey,
   suggestFavorites,
   type Favorite,
@@ -56,25 +57,37 @@ export function writeFavoritePrefs(prefs: FavoritePrefs) {
 export function FavoriteChips({
   type,
   accountId,
+  currency,
   onRecorded
 }: {
   type: "INCOME" | "EXPENSE";
   /** Счёт, выбранный в форме: кнопка пишет на него, а не на «свой». */
   accountId?: string;
+  currency?: string;
   onRecorded: () => void;
 }) {
   const { t } = useI18n();
   const [favorites, setFavorites] = useState<Favorite[]>([]);
   const [menu, setMenu] = useState<Favorite | null>(null);
   const [busy, setBusy] = useState(false);
+  const [prefsWithCurrency, setPrefsWithCurrency] = useState<FavoritePrefs | null>(null);
 
   async function load() {
     const since = formatInputDate(new Date(Date.now() - 60 * 86_400_000));
     const ledger = await apiClient.get(`/transactions?from=${since}&limit=all`).catch(() => null);
     if (!ledger) return;
+    const currencies = new Map(ledger.accounts.map(a => [a.id, a.currency]));
+    const prefs = readFavoritePrefs();
+    const pinned = prefs.pinned.flatMap(item => {
+      const currency = item.currency ?? currencies.get(item.accountId);
+      if (!currency) return [];
+      return [{ ...item, currency, key: favoriteKey({ ...item, currency }) }];
+    });
+    setPrefsWithCurrency({ ...prefs, pinned });
     setFavorites(
       suggestFavorites(
-        ledger.transactions.map((row) => ({
+        ledger.transactions.filter(row => !row.liabilityId && !row.investmentSale).map((row) => ({
+          currency: currencies.get(row.account.id),
           type: row.type === "INCOME" ? "INCOME" : "EXPENSE",
           date: row.date,
           amount: row.amount,
@@ -86,7 +99,7 @@ export function FavoriteChips({
           transferId: row.transferId ?? null,
           splitGroupId: row.splitGroupId ?? null
         })),
-        readFavoritePrefs()
+        { ...prefs, pinned }
       )
     );
   }
@@ -96,7 +109,7 @@ export function FavoriteChips({
     void Promise.resolve().then(load);
   }, []);
 
-  const shown = favorites.filter((item) => item.type === type);
+  const shown = favorites.filter((item) => item.type === type && !!currency && item.currency === currency);
   if (shown.length === 0) return null;
 
   async function record(item: Favorite) {
@@ -107,12 +120,14 @@ export function FavoriteChips({
         accountId: accountId || item.accountId,
         categoryId: item.categoryId,
         amount: String(item.amount),
+        expectedCurrency: item.currency,
+        fromFavorite: "1",
         date: formatInputDate(new Date()),
         description: item.description,
         ...deviceMember(item.type)
       });
       toast.success(
-        t("fav.recorded", { name: item.description, amount: formatCurrency(item.amount) }),
+        t("fav.recorded", { name: item.description, amount: formatCurrency(item.amount, item.currency) }),
         {
           action: {
             label: t("fav.undo"),
@@ -120,7 +135,7 @@ export function FavoriteChips({
               void apiClient
                 .delete(`/transactions?id=${encodeURIComponent(created.id)}`)
                 .then(() => toast.success(t("fav.undone")))
-                .catch(() => undefined)
+                .catch(() => toast.error(t("tx.toast.saveError")))
           }
         }
       );
@@ -133,7 +148,7 @@ export function FavoriteChips({
   }
 
   function change(next: (prefs: FavoritePrefs) => FavoritePrefs) {
-    writeFavoritePrefs(next(readFavoritePrefs()));
+    writeFavoritePrefs(next(prefsWithCurrency ?? readFavoritePrefs()));
     setMenu(null);
     void load();
   }
@@ -165,7 +180,7 @@ export function FavoriteChips({
             />
             {item.description}
             <span className="tabular-nums text-muted-foreground">
-              {formatCurrency(item.amount)}
+              {formatCurrency(item.amount, item.currency)}
             </span>
           </button>
         ))}
@@ -174,7 +189,7 @@ export function FavoriteChips({
         <DialogContent className="sm:max-w-xs">
           <DialogHeader>
             <DialogTitle>{menu?.description}</DialogTitle>
-            <DialogDescription>{menu ? formatCurrency(menu.amount) : ""}</DialogDescription>
+            <DialogDescription>{menu ? formatCurrency(menu.amount, menu.currency) : ""}</DialogDescription>
           </DialogHeader>
           {menu ? (
             <div className="grid gap-2">
@@ -209,6 +224,7 @@ export function FavoriteChips({
                           categoryId: menu.categoryId,
                           categoryLabel: menu.categoryLabel,
                           color: menu.color,
+                          currency: menu.currency,
                           accountId: menu.accountId
                         }
                       ]

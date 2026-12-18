@@ -24,6 +24,18 @@ for (const screen of SCREENS) {
   test(`${screen.route}: карточка суммы и сетка «Обзор»`, async ({ page }) => {
     await openSettled(page, screen.route);
 
+    if (screen.route === "/debts") {
+      const add = page.getByRole("button", { name: "Добавить долг" });
+      await expect(add).toBeInViewport();
+      await add.click();
+      const form = page.getByRole("dialog");
+      await form.locator('[name=name]').fill("Ноутбук");
+      await form.locator('[name=balance]').fill("30000");
+      await form.getByRole("button", { name: "Сохранить" }).click();
+      await expect(form).toBeHidden();
+    }
+    if (screen.route === "/transactions") await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
+    if (screen.route === "/accounts") await page.getByText("По типам счетов", { exact: true }).click();
     const hero = page.getByText(screen.hero, { exact: true }).first();
     await expect(hero, `Нет карточки «${screen.hero}» на ${screen.route}`).toBeVisible();
     await expect(page.getByRole("heading", { name: "Обзор" })).toBeVisible();

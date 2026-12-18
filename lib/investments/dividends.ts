@@ -1,8 +1,8 @@
 // Dividend income tracking. Summarizes realized dividend payments (from the
 // investment events journal) into an annual income figure, and orders the
-// upcoming expected payouts. Pure and testable; FX is intentionally ignored —
-// amounts are summed as-entered (most portfolios are single-currency).
+// upcoming expected payouts. The caller supplies amounts in one currency.
 
+import { subMonths } from "date-fns";
 import { todayDay } from "@/lib/transactions/date";
 
 export type DividendEvent = {
@@ -34,22 +34,23 @@ function round2(value: number): number {
 }
 
 export function summarizeDividendIncome(
-  events: DividendEvent[],
+  events: readonly DividendEvent[],
   now: Date = new Date()
 ): DividendIncomeSummary {
-  const dividends = events.filter((event) => event.type === "DIVIDEND");
+  const today = todayDay(now);
+  const dividends = events.filter(event => event.type === "DIVIDEND" && event.date.slice(0, 10) <= today);
   const byYearMap = new Map<number, number>();
   let total = 0;
   let lastTwelveMonths = 0;
-  const cutoff = new Date(now);
-  cutoff.setFullYear(cutoff.getFullYear() - 1);
+  // Trailing twelve calendar months, open on the left and closed today.
+  const cutoff = todayDay(subMonths(now, 12));
 
   for (const event of dividends) {
     const amount = Math.abs(event.amount);
     const year = Number(event.date.slice(0, 4));
     if (!Number.isNaN(year)) byYearMap.set(year, (byYearMap.get(year) ?? 0) + amount);
     total += amount;
-    if (new Date(event.date) >= cutoff) lastTwelveMonths += amount;
+    if (event.date.slice(0, 10) > cutoff) lastTwelveMonths += amount;
   }
 
   const byYear = [...byYearMap.entries()]

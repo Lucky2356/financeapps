@@ -1,6 +1,7 @@
 "use client";
 
-import { Eye, EyeOff, ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
+import { CalendarRange, ChartPie, Eye, EyeOff, ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { CashflowChart, ExpenseCategoryChart, NetWorthChart } from "@/components/charts/lazy";
@@ -105,17 +106,23 @@ export function DashboardClient({
   const freeCash = data.metrics.find((metric) => metric.key === "freeCash");
   const showDistribute = freeCash?.tone === "success";
 
+  const inlineAllowance = layout.order[0] === "overview" && layout.order[1] === "allowance" &&
+    !isHidden(layout, "overview") && !isHidden(layout, "allowance");
   // Each widget's rendered content; null when its own precondition isn't met.
   const widgets = useMemo<Record<DashboardWidget, ReactNode>>(
     () => ({
-      allowance: (
+      allowance: inlineAllowance ? null : (
         <>
           <DailyAllowanceCard currency={data.currency} />
           <PaydayCard currency={data.currency} />
         </>
       ),
       watchdog: <WatchdogCard currency={data.currency} />,
-      overview: <DashboardOverview data={data} loading={!ready} />,
+      overview: <DashboardOverview includeTransfers={includeTransfers} data={data} loading={!ready} afterCapital={inlineAllowance ?
+        <div className="grid gap-2 lg:grid-cols-2">
+          <DailyAllowanceCard currency={data.currency} />
+          <PaydayCard currency={data.currency} />
+        </div> : null} />,
       forecast: forecastReady ? (
         <DashboardForecastStrip forecast={forecast} />
       ) : (
@@ -136,7 +143,7 @@ export function DashboardClient({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <NetWorthChart data={data.netWorthTrend} />
+              <NetWorthChart currency={data.currency} data={data.netWorthTrend} />
               <NetWorthBreakdownCard breakdown={data.netWorthBreakdown} currency={data.currency} />
             </CardContent>
           </Card>
@@ -157,22 +164,24 @@ export function DashboardClient({
           <WidgetSkeleton className="h-80" />
         </section>
       ) : (
-        <section className="space-y-4">
+        <section id="expense-categories" className="scroll-mt-24 space-y-4">
           {/* Two halves of the same month, side by side: what came in and what
               went out. Reading one without the other only tells half a story. */}
           <div className="stagger grid gap-4 lg:grid-cols-2">
-            <CategoryBreakdownCard
-              title={t("dash.categoryIncome")}
-              empty={t("dash.categoryIncome.empty")}
-              data={data.categoryIncome}
-              currency={data.currency}
-              onDrill={setDrill}
-            />
             <CategoryBreakdownCard
               title={t("dash.categoryExpenses")}
               empty={t("dash.categoryExpenses.empty")}
               data={data.categoryExpenses}
               currency={data.currency}
+              kind="EXPENSE" includeTransfers={includeTransfers}
+              onDrill={setDrill}
+            />
+            <CategoryBreakdownCard
+              title={t("dash.categoryIncome")}
+              empty={t("dash.categoryIncome.empty")}
+              data={data.categoryIncome}
+              currency={data.currency}
+              kind="INCOME" includeTransfers={includeTransfers}
               onDrill={setDrill}
             />
           </div>
@@ -182,13 +191,13 @@ export function DashboardClient({
               <CardTitle>{t("dash.incomeExpenseByMonth")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <CashflowChart data={data.monthlyCashflow} />
+              <CashflowChart currency={data.currency} data={data.monthlyCashflow} />
             </CardContent>
           </Card>
         </section>
       )
     }),
-    [data, forecast, ready, forecastReady, t]
+    [data, forecast, ready, forecastReady, t, inlineAllowance, includeTransfers]
   );
 
   return (
@@ -202,8 +211,19 @@ export function DashboardClient({
       <BankSuggestionsCard currency={data.currency} />
       <MonthRecapCard currency={data.currency} />
       <WeekRecapCard currency={data.currency} />
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-1 sm:justify-end sm:gap-3">
+        {!isHidden(layout, "charts") && (
+          <button type="button" className="inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline"
+            onClick={() => document.getElementById("expense-categories")?.scrollIntoView({ block: "start" })}>
+            <ChartPie aria-hidden className="size-4" />{t("rev.categories")}
+          </button>
+        )}
         <MonthRecapButton currency={data.currency} />
+        <Link href="/reports" aria-label={t("annual.open")} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline">
+          <CalendarRange aria-hidden className="size-4" />
+          <span className="sm:hidden">{t("annual.year")}</span>
+          <span className="hidden sm:inline">{t("annual.open")}</span>
+        </Link>
       </div>
 
       {layout.order.map((widget) => {
@@ -231,6 +251,7 @@ export function DashboardClient({
         onOpenChange={(next) => {
           if (!next) setDrill(null);
         }}
+        showLedger
         title={drill?.title ?? ""}
         query={
           drill
@@ -261,8 +282,10 @@ function CategoryBreakdownCard({
   empty,
   data,
   currency,
-  onDrill
+  kind, includeTransfers, onDrill
 }: {
+  kind: "INCOME" | "EXPENSE";
+  includeTransfers: boolean;
   title: string;
   empty: string;
   onDrill: (target: { title: string; categoryIds: string[] }) => void;
@@ -270,19 +293,29 @@ function CategoryBreakdownCard({
   currency: string;
 }) {
   const { t } = useI18n();
+  const month = periodRange("thisMonth");
+  const journal = new URLSearchParams({ type: kind, from: month?.from ?? "", to: month?.to ?? "" });
+  journal.set(includeTransfers ? "includeTransfers" : "excludeTransfers", "1");
   const total = data.reduce((sum, item) => sum + item.value, 0);
 
   return (
     <Card data-testid="breakdown-card">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>{title}</CardTitle>
+          <Link className="inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline" href={`/transactions?${journal}`}>{t("rev.journal")} →</Link>
+        </div>
       </CardHeader>
       <CardContent>
         {data.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
         ) : (
           <>
-            <ExpenseCategoryChart data={data} />
+            <ExpenseCategoryChart currency={currency} data={data} onSlice={(index: number) => {
+              const item = data[index];
+              if (item?.categoryId) onDrill({ title: item.name, categoryIds: [item.categoryId] });
+            }} />
+            <p className="text-center text-xs text-muted-foreground">{t("ux.categoryHint")}</p>
             {/* Every slice drawn gets a line here. The legend used to stop at
                 six, so a category could sit in the ring — with its own colour
                 and its own share of the money — and be nowhere in the list
@@ -303,7 +336,7 @@ function CategoryBreakdownCard({
                 <div key={index} className="space-y-2">
                   {column.map((item) => (
                     <button
-                      key={item.name}
+                      key={item.categoryId ?? item.name}
                       type="button"
                       disabled={!item.categoryId}
                       title={item.categoryId ? t("drill.open") : undefined}
@@ -311,14 +344,17 @@ function CategoryBreakdownCard({
                         item.categoryId &&
                         onDrill({ title: item.name, categoryIds: [item.categoryId] })
                       }
-                      className="flex w-full items-center justify-between gap-3 rounded px-1 py-1.5 text-left text-sm transition-colors enabled:hover:bg-muted/60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="relative flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1 pb-2 pt-1.5 text-left text-sm transition-colors enabled:cursor-pointer enabled:hover:bg-muted/60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
+                      <span aria-hidden className="absolute inset-x-1 bottom-0 h-1 overflow-hidden rounded-full bg-muted">
+                        <span className="block h-full rounded-full" style={{ backgroundColor: item.fill, width: (total > 0 ? item.value / total * 100 : 0) + "%" }} />
+                      </span>
                       <span className="flex min-w-0 items-center gap-2">
                         <span
                           className="size-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: item.fill }}
                         />
-                        <span className="truncate">{item.name}</span>
+                        <span className="truncate text-primary underline-offset-4 group-hover:underline">{item.name}</span>
                       </span>
                       <span className="flex shrink-0 items-baseline gap-1.5">
                         <span className="num font-medium">

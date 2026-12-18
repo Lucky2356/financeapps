@@ -1,11 +1,10 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import { LineChart, Plus, RefreshCw } from "lucide-react";
 
 import { PortfolioValueChart } from "@/components/charts/lazy";
-import { EmptyState } from "@/components/empty-state";
 import { InfoHint } from "@/components/info-hint";
-import { AllocationBar } from "@/components/investments/allocation-bar";
 import { HoldingCard } from "@/components/investments/holding-card";
 import { HoldingsTable } from "@/components/investments/holdings-table";
 import { PortfolioHero } from "@/components/investments/portfolio-hero";
@@ -17,6 +16,7 @@ import type { InvestmentData } from "@/types/finance";
 /** Overview — value, today's move, trend, allocation, holdings. */
 export function OverviewTab({
   data,
+  historyPanel,
   dayChangeByTicker,
   expandedTicker,
   onToggle,
@@ -27,6 +27,7 @@ export function OverviewTab({
   onRefreshMarket
 }: {
   data: InvestmentData;
+  historyPanel?: ReactNode;
   dayChangeByTicker: Map<string, number>;
   expandedTicker: string | null;
   onToggle: (ticker: string) => void;
@@ -37,42 +38,44 @@ export function OverviewTab({
   onRefreshMarket: () => void;
 }) {
   const { t } = useI18n();
+  const [sort, setSort] = useState("value");
+  const [query, setQuery] = useState("");
+  const found = data.portfolio.filter(item =>
+    (item.ticker + " " + item.name).toLowerCase().includes(query.trim().toLowerCase()));
+  const mobile = [...found].sort((a, b) => {
+    if (sort === "day") {
+      const first = dayChangeByTicker.get(a.ticker);
+      const second = dayChangeByTicker.get(b.ticker);
+      return first === undefined ? (second === undefined ? 0 : 1) : second === undefined ? -1 : second - first;
+    }
+    if (sort === "pnl") return b.pnl - a.pnl;
+    if (sort === "name") return a.ticker.localeCompare(b.ticker);
+    return b.currentValue - a.currentValue;
+  });
   return data.portfolio.length === 0 ? (
-    // The head of the screen stays put when the portfolio is empty: the
-    // card reads zero instead of vanishing, so adding a first position
-    // does not rebuild the layout under the owner's finger.
     <div className="space-y-4">
-      <PortfolioHero
-        portfolio={data.portfolio}
-        currency={data.currency}
-        rubPerUnit={data.rubPerUnit}
-        dayChangeByTicker={dayChangeByTicker}
-        totals={data.totals}
-        history={data.history}
-      />
       <Card>
-        <CardContent className="py-10">
-          <EmptyState
-            icon={LineChart}
-            title={t("inv.overviewEmpty.title")}
-            description={t("inv.overviewEmpty.desc")}
-            action={
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={onAddPosition}>
-                  <Plus className="size-4" />
-                  {t("inv.overviewEmpty.cta")}
-                </Button>
-                <Button variant="outline" onClick={onGoToMarket}>
-                  {t("inv.overviewEmpty.toMarket")}
-                </Button>
-              </div>
-            }
-          />
+        <CardContent className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+          <div className="flex flex-col items-start gap-3">
+            <h2 className="text-lg font-semibold">{t("ux.positions")}</h2>
+            <p className="flex-1 text-sm text-muted-foreground">{t("ux.start")}</p>
+            <Button className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90" onClick={onAddPosition}>
+              <Plus className="size-4" />{t("inv.overviewEmpty.cta")}
+            </Button>
+          </div>
+          <div className="flex flex-col items-start gap-3 border-t pt-4 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+            <h2 className="text-lg font-semibold">{t("ux.market")}</h2>
+            <p className="flex-1 text-sm text-muted-foreground">{t("inv.overviewEmpty.desc")}</p>
+            <Button className="min-h-11 w-full" variant="outline" onClick={onGoToMarket}>
+              <LineChart className="size-4" />{t("inv.overviewEmpty.toMarket")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
+      {historyPanel}
     </div>
   ) : (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PortfolioHero
         portfolio={data.portfolio}
         currency={data.currency}
@@ -81,35 +84,41 @@ export function OverviewTab({
         totals={data.totals}
         history={data.history}
       />
-      <PortfolioValueChart
-        portfolio={data.portfolio}
-        history={data.history}
-        currency="RUB"
-      />
-      <AllocationBar data={data.structure} />
-
-      <Card>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button className="min-h-11 flex-1 sm:flex-none bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto" onClick={onAddPosition}>
+          <Plus className="size-4" />{t("inv.addSecurity")}
+        </Button>
+        <Button className="min-h-11 min-w-11 px-2 sm:px-4" type="button" variant="outline"
+          title={t("inv.refreshMarket")} aria-label={t("inv.refreshMarket")} onClick={() => onRefreshMarket()}>
+          <RefreshCw className="size-4" /><span className="hidden sm:inline">{t("inv.refreshMarket")}</span>
+        </Button>
+      </div>
+      {historyPanel}
+      <Card id="portfolio-holdings">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="flex items-center gap-1.5">
             {t("inv.holdingsTitle")}
             <InfoHint text="tip.inv.holdingsTitle" />
           </CardTitle>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => onRefreshMarket()}>
-              <RefreshCw className="size-4" />
-              {t("inv.refreshMarket")}
-            </Button>
-            <Button onClick={onAddPosition}>
-              <Plus className="size-4" />
-              {t("inv.addSecurity")}
-            </Button>
+          <div className="flex min-w-0 items-center gap-2">
+            {(data.portfolio.length > 4 || query) && <input type="search" aria-label={t("rev.price")}
+              className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm sm:w-64"
+              placeholder={t("shell.search")} value={query} onChange={event => setQuery(event.target.value)} />}
+            <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm md:hidden"
+              value={sort} onChange={event => setSort(event.target.value)}>
+              <option value="value">{t("inv.col.value")}</option>
+              <option value="pnl">{t("inv.col.pnl")}</option>
+              <option value="day">{t("inv.col.day")}</option>
+              <option value="name">{t("inv.col.security")}</option>
+            </select>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-md:px-3">
+          {!found.length && <p className="py-3 text-center text-sm text-muted-foreground" role="status">{t("set.nothingFound", { query })}</p>}
           {/* ПК — таблица с сортировкой; телефон — карточки под палец. */}
           <div className="hidden md:block">
             <HoldingsTable
-              portfolio={data.portfolio}
+              portfolio={found}
               currency="RUB"
               dayChangeByTicker={dayChangeByTicker}
               expandedTicker={expandedTicker}
@@ -118,8 +127,8 @@ export function OverviewTab({
               onRemove={(ticker) => void onRemove(ticker)}
             />
           </div>
-          <div className="stagger grid gap-3 md:hidden">
-            {data.portfolio.map((position) => (
+          <div className="grid divide-y md:hidden">
+            {mobile.map((position) => (
               <HoldingCard
                 key={position.ticker}
                 position={position}
@@ -134,6 +143,7 @@ export function OverviewTab({
           </div>
         </CardContent>
       </Card>
+      <PortfolioValueChart portfolio={data.portfolio} history={data.history} currency="RUB" />
     </div>
   );
 }

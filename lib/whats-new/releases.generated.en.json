@@ -1,5 +1,264 @@
 [
   {
+    "version": "2.16.2",
+    "date": "2026-12-18",
+    "summary": "Improved debt and trade reconciliation across devices.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Debts.",
+            "text": "Keep both expenses after an overpayment and cap principal repayments at the outstanding balance."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Match purchases by trade ID and reconcile simultaneous sales by lot. If holdings are insufficient, merging pauses with an explanation."
+          },
+          {
+            "lead": "Transactions.",
+            "text": "Protect sale proceeds from bulk deletion. Reversing a sale no longer puts the isolated credit into the trash."
+          },
+          {
+            "lead": "Currencies.",
+            "text": "Existing accounts keep their currency. Transfer the balance to a new account for conversion. Long amounts get their own line on mobile."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.16.1",
+    "date": "2026-12-18",
+    "summary": "Fixed account merging when pairing devices by QR code.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "The app reads the newly received data before merging. Previously, only one set of accounts could remain in the main profile."
+          },
+          {
+            "lead": "First launch.",
+            "text": "Joining another device no longer prompts you to start from scratch again."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.16.0",
+    "date": "2026-12-18",
+    "summary": "Improved calculations and mobile navigation.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "Purchases of the same security on two devices are combined. Scheduled debt payments count once per month."
+          },
+          {
+            "lead": "Debts and currencies.",
+            "text": "Forecasts reserve the unpaid part of an instalment. Frequent transactions respect account currency. Corrected subscription totals, deductions and dividends."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Undo a sale and its cash credit together in the investment log."
+          }
+        ]
+      },
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Interface.",
+            "text": "Open all tabs in Ledger and Plans, expand account totals by type, and keep quick entry actions clear of form fields."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.15.0",
+    "date": "2026-12-18",
+    "summary": "Year in review, monthly comparisons and more accurate balances.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Reports.",
+            "text": "Select a month in the chart or open a spending category to see its transactions. Compare cash and savings at the start and end of the period."
+          },
+          {
+            "lead": "Calculations.",
+            "text": "Year-to-date reports exclude future entries and compare matching dates. Period totals use the full ledger. Monthly limits include rollover and reserve estimates use months with data."
+          },
+          {
+            "lead": "Navigation.",
+            "text": "Open the year from Home. Account actions fit in a row and single-page lists no longer show disabled navigation."
+          },
+          {
+            "lead": "Investments.",
+            "text": "The dividend tracker and portfolio convert payments to the same currency and use the same twelve-month period."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.14.0",
+    "date": "2026-12-17",
+    "summary": "Faster navigation, account transfers and more accurate financial reports.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Home.",
+            "text": "Jump to categories, compare shares and open the monthly ledger."
+          },
+          {
+            "lead": "Accounts.",
+            "text": "Find and sort accounts or start a transfer. Swipe a transaction left to edit it."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Sort positions on mobile. Daily change uses the previous close. Sale proceeds credit the account without inflating monthly income."
+          },
+          {
+            "lead": "Currencies.",
+            "text": "Reports respect the entered amount in the reporting currency. Future transactions are converted before adding them up."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.13.1",
+    "date": "2026-12-17",
+    "summary": "Simpler settings and cleaner transaction lists.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Settings.",
+            "text": "Search filters sections as you type. On mobile, General shows the currency, language and theme."
+          },
+          {
+            "lead": "Ledger.",
+            "text": "Removed stray lines around daily totals and above quick entry buttons."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.13.0",
+    "date": "2026-12-17",
+    "summary": "Currency entry, exchange rates and daily totals.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Quick entry.",
+            "text": "Enter an amount first. Choose a currency and review the amount to be booked. Set a rate for transfers between different currencies."
+          },
+          {
+            "lead": "Ledger.",
+            "text": "Daily totals cover all matching pages. Plan balances reflect security purchases and reversals."
+          },
+          {
+            "lead": "Appearance.",
+            "text": "The purple palette, icons and animations return. Settings are easier to scan."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.12.0",
+    "date": "2026-12-17",
+    "summary": "A new look across the app, simpler navigation and a portfolio focused on holdings.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Interface.",
+            "text": "Updated both themes, menus, forms, lists and tables. Scroll the tab row in Ledger and Plans to reach other sections."
+          },
+          {
+            "lead": "Portfolio.",
+            "text": "Value, gains and positions appear first. See the Analysis tab for more detail."
+          },
+          {
+            "lead": "Ledger.",
+            "text": "Switch between the list, calendar and monthly summary."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.11.0",
+    "date": "2026-12-17",
+    "summary": "A shorter path to transactions and optional cash debits for purchases.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Portfolio.",
+            "text": "Select a RUB account and confirm the debit for new lots. The debit is excluded from expenses and can be reversed independently."
+          },
+          {
+            "lead": "Mobile.",
+            "text": "Transactions appear higher on the screen. Holding cards show the full average cost."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "2.10.0",
+    "date": "2026-12-17",
+    "summary": "A more compact ledger and linked payments for loans and instalments.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Debts.",
+            "text": "Choose a payment category even with automatic posting off. A matching expense suggests the debt. You can opt out or choose among several debts."
+          },
+          {
+            "lead": "Ledger.",
+            "text": "Data opens inside the ledger. Monthly details and additional filters collapse. Category charts lead to the matching transactions."
+          },
+          {
+            "lead": "Overview.",
+            "text": "The default home layout brings the daily budget closer to the top. Portfolio setup explains how to record your first purchase."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.9.0",
     "date": "2026-12-16",
     "summary": "This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.",
@@ -52,650 +311,6 @@
           {
             "lead": "Investments.",
             "text": "Net worth, portfolio totals and sale costs use the display currency. Market prices are shown in roubles. A fee cannot silently consume an entire payout to an account."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.6",
-    "date": "2026-12-16",
-    "summary": "The forecast includes manual debt payments. Merging profiles with different base currencies now asks for confirmation.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Debt payments.",
-            "text": "A scheduled manual payment appears in the forecast without an automatic debit. Restoring a payment keeps the original amount applied to the debt and prevents another payment that month."
-          },
-          {
-            "lead": "Currencies.",
-            "text": "Check the Central Bank rate before merging. Imports and transfers flag currency conflicts. Savings interest and unusual expenses are shown in the base currency."
-          },
-          {
-            "lead": "Goals and investments.",
-            "text": "Goal history keeps more than 2,000 movements. The tax estimate uses the rouble threshold in other currencies too. A sale requires a positive price and quantity."
-          },
-          {
-            "lead": "Transaction entry.",
-            "text": "AI drafts show the account currency and ask for confirmation when it differs from the original amount."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.5",
-    "date": "2026-12-16",
-    "summary": "Two separate purchases for the same amount now both count after syncing.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Balances after offline changes.",
-            "text": "When both devices reach the same balance, the app checks which transactions they have in common. Syncing again does not count the same purchase twice."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.4",
-    "date": "2026-10-31",
-    "summary": "🔐 Backups can be locked with a password, the app now has exactly the permissions it needs, and plan vs actual no longer counts transfers.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Plan vs actual no longer counts transfers between your own accounts.",
-            "text": "A transfer from a card to a deposit that arrived as two bank statements was counted as income and spending: “Transfers” columns appeared and “To savings” showed zero. Import now links such pairs itself when the bank called both halves a transfer; other similar pairs can be linked right on plan vs actual (“Looks like transfers…” → “Link all”)."
-          }
-        ]
-      },
-      {
-        "title": "Security",
-        "items": [
-          {
-            "lead": "Password-protected backups.",
-            "text": "“Download a copy” offers to lock the file with a password; scheduled backups can too (“Encrypt with a password”). Restoring recognises a locked file and asks for the password; a locked backup opens on any device with just the password. Unlocked backups work as before."
-          },
-          {
-            "lead": "File access only where you choose.",
-            "text": "The app can no longer read, write or delete files across your whole home folder: the page sees only what you picked in an open or save dialog. Scheduled backups and the cloud-folder sync file are written by dedicated commands that touch only the app's own files."
-          },
-          {
-            "lead": "",
-            "text": "On Android, the app's own data is out of the page's reach."
-          },
-          {
-            "lead": "",
-            "text": "A stricter page security policy: only the app's own inline scripts are allowed, by fingerprint."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.3",
-    "date": "2026-10-30",
-    "summary": "🛡️ Money no longer disappears or appears from nowhere, receipt photos come back with their operations, statements import more accurately, and the Sheet no longer shows “not a number”.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed — money",
-        "items": [
-          {
-            "lead": "",
-            "text": "A transfer involving an archived account can no longer be deleted or changed: before, the money dropped out of your net worth and couldn't be brought back."
-          },
-          {
-            "lead": "",
-            "text": "Half of a transfer can't become income or an expense — net worth no longer grows from nothing."
-          },
-          {
-            "lead": "",
-            "text": "Autopay no longer charges a different account when the chosen one is archived. Deleting a manual payment made by mistake lets autopay run this month again."
-          },
-          {
-            "lead": "",
-            "text": "Selling a security you don't hold credits the chosen account; undoing a partial sale no longer loses shares on the next purchase."
-          },
-          {
-            "lead": "",
-            "text": "A recurring transaction switched from weekly to monthly counts its day from the new date; one on an archived account can be paused."
-          },
-          {
-            "lead": "",
-            "text": "Account balances, debt amounts and rates stay within sensible limits."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — backups and “Merge”",
-        "items": [
-          {
-            "lead": "Receipt photos come back with their operations",
-            "text": "— after restoring a local copy, undoing a clear, or restoring a file on the same device."
-          },
-          {
-            "lead": "",
-            "text": "“Merge” updates the balances of matching accounts, goals and debts."
-          },
-          {
-            "lead": "",
-            "text": "A backup from a newer version of the app now says to update the app."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — statements",
-        "items": [
-          {
-            "lead": "",
-            "text": "The duplicate check no longer drops real rows, and re-importing your own export no longer duplicates operations."
-          },
-          {
-            "lead": "",
-            "text": "Dates like “05-10-2026”, “2026/10/05” and Excel serial numbers, and amounts like “1234.5678” and “1.2E+3” are read correctly; one bad amount no longer rejects the whole file."
-          },
-          {
-            "lead": "",
-            "text": "The account currency from your own export is kept; an archived account's operations are not duplicated."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — Sheet",
-        "items": [
-          {
-            "lead": "",
-            "text": "“0.1+0.2−0.3” no longer turns a month's total — and every month after it — into “not a number”; card numbers in a free sheet stay text."
-          },
-          {
-            "lead": "",
-            "text": "“=1200 x3” is 3,600 again; the formula bar saves once and doesn't interfere with the next edit; clicking another cell while editing selects it."
-          },
-          {
-            "lead": "",
-            "text": "Delete after an edit on the budget sheet clears only the selected cell."
-          },
-          {
-            "lead": "",
-            "text": "CSV files in cp1251 and the app's own column names (English too) import correctly; “(500)” is minus 500."
-          },
-          {
-            "lead": "",
-            "text": "Huge sheets and ranges no longer crash; MIN and MAX of an empty range are 0."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.2",
-    "date": "2026-10-30",
-    "summary": "📊 Totals on the operations screen match Analytics with no extra checkboxes, the Sheet is closer to Excel, and the window opens the way you closed it.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Fixed — operations",
-        "items": [
-          {
-            "lead": "The total above the list covers the whole filter, not just the page.",
-            "text": "A month and category showed one total here and another in Analytics, and they only matched with “On one page” ticked. That checkbox is no longer needed and is gone. Transfers between your own accounts are left out of the total, as in Analytics (unless you filter by account or by transfers)."
-          },
-          {
-            "lead": "",
-            "text": "Bulk category changes, rules and AI no longer wipe an operation's tags."
-          },
-          {
-            "lead": "",
-            "text": "A page past the end of the list (after deleting or narrowing a filter) no longer shows an empty list with no buttons."
-          },
-          {
-            "lead": "",
-            "text": "Deleting one part of a split purchase now says that all its parts will be deleted; bulk delete behaves the same way."
-          },
-          {
-            "lead": "",
-            "text": "The from/to amount filter and amount search work in the base currency."
-          },
-          {
-            "lead": "",
-            "text": "A saved filter no longer remembers the page number."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — figures across screens",
-        "items": [
-          {
-            "lead": "",
-            "text": "The breakdown dialog (dashboard, plan vs actual) no longer adds dollars to roubles."
-          },
-          {
-            "lead": "",
-            "text": "The “Cards / Cash / Savings” tiles on Accounts are in the base currency."
-          },
-          {
-            "lead": "",
-            "text": "“Income” and “Spending this month” on the dashboard open the month's operations, not all-time ones."
-          },
-          {
-            "lead": "",
-            "text": "Month comparison no longer adds payments recorded in advance to the running month."
-          },
-          {
-            "lead": "",
-            "text": "Category trends in Analytics leave transfers out; cashback is computed from amounts in the base currency; the totals at the top of Budgets follow the selected month."
-          }
-        ]
-      },
-      {
-        "title": "Sheet",
-        "items": [
-          {
-            "lead": "Delete a sheet with the cross on its tab",
-            "text": ", rename it with a double click. The main sheet is linked to your plan — its menu explains why it can't be deleted."
-          },
-          {
-            "lead": "The free sheet works like Excel:",
-            "text": "cell references in formulas: =A1*2, =SUM(B1:B10), AVERAGE, COUNT; references follow their cells when rows are inserted or removed; range selection — Shift + arrows, Shift + click, dragging, a column letter or row number — with the sum, average and count shown below; Ctrl+C / Ctrl+X / Ctrl+V as a block, Delete clears the selection, Ctrl+Z and an “Undo” button; a formula bar with the cell address; “Row above” and “Column left”."
-          },
-          {
-            "lead": "The budget sheet",
-            "text": "selects ranges too and shows the sum of the selection; Delete, Ctrl+C and Ctrl+V work on the whole block."
-          }
-        ]
-      },
-      {
-        "title": "Window",
-        "items": [
-          {
-            "lead": "",
-            "text": "A window closed maximized opens maximized again."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.1",
-    "date": "2026-10-30",
-    "summary": "🔒 A security review of the sync service, sync that survives a restart, correct dates in any time zone, and fast statement import.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Fixed — sync and “Merge”",
-        "items": [
-          {
-            "lead": "An edit made offline is sent after a restart.",
-            "text": "Before, it waited for the next edit on that device while the badge said “everything is on the server”."
-          },
-          {
-            "lead": "“Merge” no longer mixes profiles.",
-            "text": "A “Business” or “Example” profile that was open when joining was poured into the shared main profile and spread to every device. Now each profile finds its match or arrives whole."
-          },
-          {
-            "lead": "",
-            "text": "“Merge” waits for the shared data to arrive: on a slow connection, categories and accounts are no longer duplicated."
-          },
-          {
-            "lead": "",
-            "text": "One damaged record with a local edit no longer blocks sending the rest; an error that doesn't go away retries less and less often instead of pulling the data from the server every minute."
-          },
-          {
-            "lead": "",
-            "text": "Russian and English devices no longer overwrite each other's security names."
-          },
-          {
-            "lead": "",
-            "text": "A change stream that closes right away no longer reconnects every second."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — money and dates",
-        "items": [
-          {
-            "lead": "“Safe to spend today” and the calendar count payments due today",
-            "text": "and overdue unconfirmed ones — the rent no longer disappears from the budget."
-          },
-          {
-            "lead": "",
-            "text": "The forecast, net worth trend, limit suggestion, cashback, account reconciliation and portfolio chart no longer shift dates by a day west of Greenwich or around midnight."
-          },
-          {
-            "lead": "",
-            "text": "Selling a fractional quantity of a security no longer wipes out the rest."
-          },
-          {
-            "lead": "",
-            "text": "Family goal shares and alert thresholds accept a decimal comma; account balances accept “1 000,50”; an empty alert value is an error, not zero."
-          },
-          {
-            "lead": "",
-            "text": "Percentages no longer show as “-0 %”."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — sync service",
-        "items": [
-          {
-            "lead": "",
-            "text": "Every sign-in shows up in the device list and can be revoked; a revoked device and signing out close the change stream at once."
-          },
-          {
-            "lead": "",
-            "text": "An answer to QR pairing is handed out only once."
-          },
-          {
-            "lead": "",
-            "text": "Someone else's wrong passwords no longer lock the owner out; IPv6 limits count by network, not by address."
-          },
-          {
-            "lead": "",
-            "text": "Version history counts toward the storage quota; concurrent writes are limited; a deeply nested request is refused instead of failing the service."
-          }
-        ]
-      },
-      {
-        "title": "Improved",
-        "items": [
-          {
-            "lead": "",
-            "text": "Importing a statement without a category column is dozens of times faster (1000 rows: 0.2 s instead of 15 s)."
-          },
-          {
-            "lead": "",
-            "text": "Android: pressing “Update” again doesn't start a second download; the downloaded APK is removed after the update."
-          },
-          {
-            "lead": "",
-            "text": "Desktop: a failed update download is shown with a “Retry” button."
-          },
-          {
-            "lead": "",
-            "text": "Blocked browser storage no longer crashes the app."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.0",
-    "date": "2026-10-27",
-    "summary": "🌍 A complete English version: every screen, message, category and example is in English. Plus a big review: what you record no longer disappears on restart, backups come back in full, and sync no longer stalls on one damaged record.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Added",
-        "items": [
-          {
-            "lead": "The whole app in English.",
-            "text": "Before, the shell was in English and the rest only where we had got to it. Now English covers: error messages from data, sync and the service (the service returns codes, and the app translates them into the screen language); default categories of a new install, the example data, profile names, the Sheet tab and its templates, investment sectors; the window title, screen reader labels and hints; security names, in Latin script as the exchange writes them."
-          },
-          {
-            "lead": "",
-            "text": "Russian and English devices on the same data understand each other: “Переводы” and “Transfers”, “Импорт расходов” and “Imported expenses” are one category, with no duplicates."
-          },
-          {
-            "lead": "",
-            "text": "An e2e guard: not a single Russian string on 23 screens of the English version."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — data",
-        "items": [
-          {
-            "lead": "What you record survives a restart.",
-            "text": "Some values were accepted and then silently dropped together with their record on the next launch: a transaction with a tag longer than 40 characters, a goal of 0, a template of 0, a statement category longer than 100 characters, a long account or debt name. Now such values are trimmed or rejected with a clear error, and the whole record is validated before it is saved."
-          },
-          {
-            "lead": "“Undo clear”, restoring the local copy and restoring from a file",
-            "text": "lost the entire profile because of one damaged row. Now only that row is dropped."
-          },
-          {
-            "lead": "",
-            "text": "A template switched back on after a pause no longer backfills payments for the whole paused period."
-          },
-          {
-            "lead": "",
-            "text": "Deleting a goal no longer rewrites the net worth history of past months."
-          },
-          {
-            "lead": "",
-            "text": "A subscription created from the detected ones goes to the account it was paid from, not the first one in the list."
-          },
-          {
-            "lead": "",
-            "text": "The Sheet wizard no longer replaces amounts you already typed with averages when the screen reloads its data while the window is open."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — sync",
-        "items": [
-          {
-            "lead": "",
-            "text": "One record on the server that could not be opened no longer stops all your other changes from being sent."
-          },
-          {
-            "lead": "",
-            "text": "Polling again while connecting a device (when the answer got lost on the way) gets the same answer, not “code not found”."
-          },
-          {
-            "lead": "",
-            "text": "“Server storage is full” is shown as such, not as “no connection”."
-          },
-          {
-            "lead": "",
-            "text": "Syncing no longer switches the open profile to the one open on your other device — after “Merge” your records no longer seemed to vanish into another profile."
-          }
-        ]
-      },
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "",
-            "text": "CSV exports of transactions and reports in Russian use “;” and a decimal comma, so Excel opens them in columns."
-          },
-          {
-            "lead": "",
-            "text": "Amounts with kopecks/cents now work in debt payments and purchase splits."
-          },
-          {
-            "lead": "",
-            "text": "Home and other screens show placeholders while loading, not “0 ₽” with Russian headings."
-          },
-          {
-            "lead": "",
-            "text": "The year-over-year comparison without data shows “—”, not “+100 %”."
-          },
-          {
-            "lead": "",
-            "text": "Percentages use a decimal comma in Russian; on a phone it is clear that the tab row scrolls."
-          },
-          {
-            "lead": "",
-            "text": "The trial amount in the price watch is in your main currency; today's payment east of Greenwich is no longer “tomorrow”."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.7",
-    "date": "2026-10-23",
-    "summary": "🛡️ A big review: sync no longer loses changes made on another device, “Merge” brings over all profiles, money adds up correctly across currency changes, transfers and debts, and without the exchange your portfolio is no longer valued at made-up prices.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Fixed — sync and data",
-        "items": [
-          {
-            "lead": "A change from another device could be lost.",
-            "text": "If a write on this device landed right while it was merging with the server, the other device's change was overwritten — on the server and on every other device. Both races are closed."
-          },
-          {
-            "lead": "“Merge” lost every profile except the open one,",
-            "text": "and the merge threw away the plan, notes, portfolio, family members, Sheet, cashback, trips and more. Now all profiles and all sections come across, and category rules point to categories that exist. If your own records could not be added, the screen shows an error and offers to retry or save them to a file, instead of silently reloading."
-          },
-          {
-            "lead": "",
-            "text": "“Save a copy and replace” saves each profile to its own file."
-          },
-          {
-            "lead": "",
-            "text": "A hung request to the service no longer leaves device connection spinning forever: after 30 s it says “no connection”."
-          },
-          {
-            "lead": "",
-            "text": "“Load” from the sync folder always answered “the file doesn't look like a backup” — fixed."
-          },
-          {
-            "lead": "",
-            "text": "Service: request size is limited before sign-in, and the secret's length is checked."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — money",
-        "items": [
-          {
-            "lead": "Changing your main currency",
-            "text": "recalculates goals, limits, the plan and the net worth history. Before, 90,000 ₽ in a goal was read as $90,000."
-          },
-          {
-            "lead": "Editing one half of a transfer",
-            "text": "changes the other half too — the difference no longer vanishes from your net worth."
-          },
-          {
-            "lead": "A loan payment made in advance",
-            "text": "is no longer subtracted a second time in “Safe to spend”, “Until payday” and the forecast."
-          },
-          {
-            "lead": "An overdue unconfirmed scheduled payment",
-            "text": "stays in the forecast instead of disappearing until its next due date."
-          },
-          {
-            "lead": "",
-            "text": "Limit rollover no longer takes the limit from a month where it did not exist."
-          },
-          {
-            "lead": "",
-            "text": "A foreign-currency account's history correctly accounts for goal top-ups."
-          },
-          {
-            "lead": "",
-            "text": "A foreign-currency account's negative balance before archiving is settled with an amount in its own currency."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — investments",
-        "items": [
-          {
-            "lead": "Without a connection to the exchange, the portfolio was valued at made-up prices",
-            "text": "(VTB at 0.02 ₽) and those were saved. Now the last real prices stay."
-          },
-          {
-            "lead": "",
-            "text": "Portfolio work no longer holds up recording transactions while the exchange is silent, and a sale recorded during a price update is no longer undone."
-          },
-          {
-            "lead": "",
-            "text": "Profit in the portfolio header no longer includes bond accrued interest — same as in the rows."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — import and reports",
-        "items": [
-          {
-            "lead": "",
-            "text": "“1 234,56 руб.” in a statement was read as 123,456."
-          },
-          {
-            "lead": "",
-            "text": "Category rules also work for statements with a category column; loading the same statement again no longer doubles it."
-          },
-          {
-            "lead": "",
-            "text": "Reports for periods older than two years no longer show zeros."
-          }
-        ]
-      },
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "",
-            "text": "Months on the income and expense chart are spelled out, percentages in Russian use a decimal comma, and long tile labels on a phone are no longer cut off."
-          },
-          {
-            "lead": "",
-            "text": "Next.js 16.4.3 and zod 4.6.7 — fresh vulnerabilities closed."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.6",
-    "date": "2026-10-21",
-    "summary": "🔗 “Merge” when connecting a device no longer hangs for half a minute when the exchange doesn't respond.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "“Merge with the other device's data”",
-            "text": "starts with a backup, and the backup used to revalue the investment portfolio against the exchange. If MOEX didn't respond, the button silently hung for up to half a minute. Now the portfolio goes into the backup with the last known prices, and the connection proceeds right away. “Save a copy and replace”, manual backup export and scheduled backups got faster too; quotes refresh the next time you open Investments."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.7.5",
-    "date": "2026-10-15",
-    "summary": "🧭 The Transactions filters are back where they belong, and on a phone card headings and chart labels are no longer covered by anything.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "The Transactions filters are back where they belong",
-            "text": "— in the Transactions card, under “List / Calendar”. In 2.7.4 they were moved into a separate card at the top of the screen, although only the filter button was meant to move. The new first row — Transactions, the filter button, “All categories” — and the even field edges stayed. As before 2.7.4, the calendar shows the month without the list filters."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "“Balance history” on Accounts:",
-            "text": "on a phone the “All money” and “12 mo.” pickers sat on top of the heading, and the first digits of the axis labels were cut off by the edge (“) k ₽”). Now the heading has its own row, the pickers the next one, and the axis is wider."
-          },
-          {
-            "lead": "“Compare months” in Analytics:",
-            "text": "on a narrow phone the month picker covered the heading — fixed the same way."
-          },
-          {
-            "lead": "The Filters panel near the bottom of a phone screen",
-            "text": "opened downwards — under the bottom navigation bar. Now, if there is no room below, it opens upwards."
           }
         ]
       }

@@ -337,7 +337,7 @@ describe("слова карточки", () => {
     );
     expect(
       paydayMoneyLine({ status: "ok", free: 9000, perDay: 3000, daysLeft: 3 }, "ru", money)
-    ).toBe("Свободно 9000 ₽ — 3000 ₽ в день");
+    ).toBe("Свободно 9000 ₽ · в среднем 3000 ₽ в день");
     expect(
       paydayMoneyLine({ status: "short", free: -700, perDay: 0, daysLeft: 3 }, "ru", money)
     ).toBe("До зарплаты не хватает 700 ₽");

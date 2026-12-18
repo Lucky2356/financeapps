@@ -1,7 +1,7 @@
 "use client";
 
 import type { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import type { useConfirmFutureDate } from "@/hooks/use-confirm-future-date";
@@ -40,7 +40,22 @@ export function useQuickAddSubmit({
     setOpen
   } = form;
 
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      await save(event);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
     // В журнал уходит описание без того, что разбор уже разложил по полям:
@@ -81,8 +96,8 @@ export function useQuickAddSubmit({
         toast.warning(
           t("tx.toast.budgetWarning", {
             category: result.budgetWarning.category,
-            spent: formatCurrency(result.budgetWarning.spent),
-            limit: formatCurrency(result.budgetWarning.limit)
+            spent: formatCurrency(result.budgetWarning.spent, form.refs.currency),
+            limit: formatCurrency(result.budgetWarning.limit, form.refs.currency)
           })
         );
       }
@@ -145,6 +160,9 @@ export function useQuickAddSubmit({
       await apiClient.post("/transactions", {
         action: "transfer",
         amount: payload.amount,
+        ...(payload.fxRate !== undefined ? { fxRate: payload.fxRate } : {}),
+        expectedCurrency: payload.expectedCurrency,
+        expectedTarget: payload.expectedTarget,
         date: payload.date,
         description: payload.description,
         fromAccountId: accountId,
@@ -159,5 +177,5 @@ export function useQuickAddSubmit({
     }
   }
 
-  return { handleSubmit };
+  return { handleSubmit, busy };
 }

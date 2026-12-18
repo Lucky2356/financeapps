@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { useApiPageData } from "@/hooks/use-api-page-data";
 import { useState, type FormEvent } from "react";
 
 import { SecuritySearch } from "@/components/investments/security-search";
@@ -35,6 +36,7 @@ type LotDraft = { date: string; quantity: string; price: string };
 
 export function PositionDialog({
   title,
+  data,
   description,
   position,
   currency,
@@ -47,7 +49,7 @@ export function PositionDialog({
   position?: InvestmentData["portfolio"][number];
   currency: string;
   owned: Array<{ ticker: string; name: string }>;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
 }) {
   const { t, locale } = useI18n();
   // For a new position the user can pick ANY security listed on MOEX via live
@@ -84,6 +86,16 @@ export function PositionDialog({
   const summary = summarizeLots(parsedLots);
   const usableLots = parsedLots.filter((lot) => lot.date !== "" && isUsableLot(lot));
 
+  const held = data.portfolio.find(row => row.ticker === ticker);
+  const { data: accountData } = useApiPageData<"/accounts">(null, "/accounts");
+  const accounts = (accountData?.accounts ?? []).filter(a => a.currency === "RUB");
+  const [source, setSource] = useState("");
+  const account = accounts.find(row => row.id === source);
+  const purchase = !position && byLots;
+  const debit = purchase && account;
+  const cost = summary.totalCost;
+  const [saving, setSaving] = useState(false);
+
   function updateLot(index: number, patch: Partial<LotDraft>) {
     setLots((prev) => prev.map((lot, i) => (i === index ? { ...lot, ...patch } : lot)));
   }
@@ -92,9 +104,18 @@ export function PositionDialog({
     <DialogContent>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
+        <DialogDescription>{position ? description : t("ux.steps")}</DialogDescription>
       </DialogHeader>
-      <form onSubmit={onSubmit} className="grid gap-4">
+      <form onSubmit={async event => {
+        event.preventDefault();
+        if (saving) return;
+        setSaving(true);
+        try { await onSubmit(event); } finally { setSaving(false); }
+      }} className="grid gap-4">
+        {purchase && <>
+          <input type="hidden" name="action" value="purchase" />
+          <input type="hidden" name="expectedQuantity" value={held?.quantity ?? 0} />
+        </>}
         <div className="space-y-2">
           <Label>{t("inv.security")}</Label>
           {ticker ? <input type="hidden" name="ticker" value={ticker} /> : null}
@@ -275,12 +296,41 @@ export function PositionDialog({
           </Select>
         </div>
 
-        <div className="rounded-lg border border-info/30 bg-info/12 p-3 text-sm text-muted-foreground">
-          {t("inv.positionNote")}
+        <div className="rounded-lg border border-info/30 bg-info/12 p-3 text-xs text-muted-foreground">
+          {position ? t("buy.edit") : t("inv.positionNote")}
         </div>
+        {!position && held ? <p className="rounded-lg bg-muted p-3 text-sm">
+          {byLots ? t("buy.more", { n: held.quantity }) : t("buy.manual")}
+        </p> : null}
+        {purchase && (
+          <div className="min-w-0 space-y-2 rounded-lg border p-3 text-sm">
+            <label className="block font-medium" htmlFor="buy-account">{t("buy.source")}</label>
+            <select id="buy-account" className="h-11 w-full rounded-md border bg-background px-2"
+              value={source} onChange={event => setSource(event.target.value)}>
+              <option value="">{t("buy.skip")}</option>
+              {source && !account && <option value={source} disabled>{t("buy.unavailable")}</option>}
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.name} · {formatCurrency(a.balance, "RUB")}</option>)}
+            </select>
+            <p className="text-xs text-muted-foreground">{t("buy.help")}</p>
+            {debit && cost > 0 && (
+              <div key={JSON.stringify([source, account.name, account.balance, ticker, held?.quantity, lots])} className="space-y-2">
+                <input type="hidden" name="debitAccount" value={account.id} />
+                <input type="hidden" name="expectedBalance" value={account.balance} />
+                <input type="hidden" name="confirmTicker" value={ticker ?? ""} />
+                {cost > account.balance ? <p className="text-destructive">{t("buy.short")}</p> : <>
+                  <p className="num font-semibold">{t("buy.left", { sum: formatCurrency(account.balance - cost, "RUB") })}</p>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input type="checkbox" className="size-5 shrink-0 accent-primary" required name="confirmedCost" value={cost} />
+                    {t("buy.confirm", { sum: formatCurrency(cost, "RUB") })}
+                  </label>
+                </>}
+              </div>
+            )}
+          </div>
+        )}
         <DialogFooter>
-          <Button type="submit" disabled={byLots && usableLots.length === 0}>
-            {t("inv.savePosition")}
+          <Button type="submit" className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90" disabled={saving || Boolean(purchase && source && !account) || !ticker || (byLots && (!usableLots.length || usableLots.length !== lots.length)) || Boolean(!position && held && !byLots) || Boolean(debit && (cost <= 0 || cost > debit.balance))}>
+            {debit ? t("buy.save") : t("inv.savePosition")}
           </Button>
         </DialogFooter>
       </form>

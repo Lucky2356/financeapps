@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDownLeft, ArrowUpRight, ArrowRightLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
@@ -25,27 +26,30 @@ export function QuickAddTypeSwitch({
         <Button
           type="button"
           variant={type === "EXPENSE" ? "default" : "outline"}
-          size="sm"
+          size="sm" className="min-w-0 gap-1 px-1"
           onClick={() => onChange("EXPENSE")}
         >
+          <ArrowUpRight aria-hidden className="hidden min-[360px]:block" />
           {t("tx.type.expense")}
         </Button>
         <Button
           type="button"
           variant={type === "INCOME" ? "default" : "outline"}
-          size="sm"
+          size="sm" className="min-w-0 gap-1 px-1"
           onClick={() => onChange("INCOME")}
         >
+          <ArrowDownLeft aria-hidden className="hidden min-[360px]:block" />
           {t("tx.type.income")}
         </Button>
         <Button
           type="button"
           variant={type === "TRANSFER" ? "default" : "outline"}
-          size="sm"
+          size="sm" className="min-w-0 gap-1 px-1"
           onClick={() => onChange("TRANSFER")}
           disabled={!canTransfer}
           title={!canTransfer ? t("qa.transfer.needTwo") : undefined}
         >
+          <ArrowRightLeft aria-hidden className="hidden min-[360px]:block" />
           {t("tx.transfer")}
         </Button>
       </div>

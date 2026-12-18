@@ -1,3 +1,4 @@
+import { importCsvRows, undoLastImport } from "@/lib/api/local/statement-import";
 // Таблицы записей и удалений: путь → обработчик. Здесь те, что меняют только
 // документ: обработчик правит переданный ему `state` и возвращает ответ, а
 // сохраняет документ LocalApiClient — один раз, после обработчика, и только
@@ -40,12 +41,10 @@ import {
   createSplit,
   createTransfer,
   deleteTransaction,
-  importCsvRows,
   isArchivedAccount,
   linkTransfer,
   reconcileAccount,
   restoreTransaction,
-  undoLastImport,
   upsertAccount,
   upsertTransaction,
   watchRows
@@ -471,6 +470,8 @@ export const STATE_DELETES = {
         apiText("api.category.inRecurring", { n: planCount, count: apiCount(planCount) })
       );
     }
+    if (state.liabilities.some((item) => item.paymentCategoryId === itemId))
+      throw new Error(apiText("api.debt.inUse"));
     state.categories = state.categories.filter((c) => c.id !== itemId);
   })
 } satisfies Record<string, (request: DeleteRequest) => boolean>;

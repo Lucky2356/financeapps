@@ -121,11 +121,11 @@ export type YoYComparison = {
   savingsChangePct: number | null;
 };
 
-function yearTotals(transactions: ReportTransaction[], year: number): PeriodTotals {
+function yearTotals(transactions: ReportTransaction[], year: number, through: string): PeriodTotals {
   let income = 0;
   let expense = 0;
   for (const transaction of transactions) {
-    if (Number(transaction.date.slice(0, 4)) !== year) continue;
+    if (Number(transaction.date.slice(0, 4)) !== year || transaction.date.slice(5, 10) > through) continue;
     // The same figure the report above it adds up — a dollar operation counted
     // as raw units made the year-on-year block disagree with the period totals
     // beside it.
@@ -145,9 +145,11 @@ function changePct(current: number, previous: number): number | null {
   return round2(((current - previous) / Math.abs(previous)) * 100);
 }
 
-export function buildYoY(transactions: ReportTransaction[], year: number): YoYComparison {
-  const current = yearTotals(transactions, year);
-  const previous = yearTotals(transactions, year - 1);
+export function buildYoY(transactions: ReportTransaction[], year: number, to?: string): YoYComparison {
+  // Both years stop on the same calendar day. A non-leap February ends on the 28th.
+  const through = to?.slice(5, 10) || "12-31";
+  const current = yearTotals(transactions, year, through);
+  const previous = yearTotals(transactions, year - 1, through);
   return {
     year,
     current,

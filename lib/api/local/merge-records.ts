@@ -10,6 +10,7 @@ import { createSheet, listSheets, MAIN_SHEET, putScope, sheetScope } from "@/lib
 import { type LocalState, recomputeGoal } from "@/lib/api/local/state";
 import { convert } from "@/lib/currency";
 import { dataKeyOf } from "@/lib/i18n/data-text";
+import { mergeBackupPositions } from "./merge-positions";
 import { roundMoney } from "@/lib/utils";
 
 // ——— «Объединить»: свои записи к пришедшим ————————————————————————————
@@ -257,15 +258,11 @@ export function mergeRecords(state: LocalState, incoming: LocalState): number {
     ...new Set([...(state.planMonths ?? []), ...(incoming.planMonths ?? [])])
   ].sort();
 
-  // Инвестиции. Бумага узнаётся тикером. Одна и та же бумага на обоих
-  // устройствах остаётся здешней, а не складывается: чаще всего это одна и та
-  // же позиция, записанная дважды, и сумма удвоила бы портфель. Цены и доли
-  // (structure и прочее) пересчитает первое же открытие «Инвестиций».
+  const portfolio = mergeBackupPositions(state, incoming, tally);
   state.investments = {
     ...state.investments,
-    portfolio: addRows(tally, state.investments.portfolio, incoming.investments.portfolio, (row) =>
-      row.ticker.toUpperCase()
-    ),
+    purchaseDebits: addRows(tally, state.investments.purchaseDebits ?? [], incoming.investments.purchaseDebits ?? [], byId),
+    portfolio,
     watchlist: addRows(tally, state.investments.watchlist, incoming.investments.watchlist, (row) =>
       row.ticker.toUpperCase()
     )
@@ -346,6 +343,7 @@ function whatIsHere(state: LocalState) {
     goals: ids(state.goals),
     liabilities: ids(state.liabilities),
     transactions: ids(state.transactions),
+    purchaseDebits: ids(state.investments.purchaseDebits ?? []),
     goalMovements: ids(state.goalMovements ?? [])
   };
 }
@@ -366,6 +364,11 @@ function postOntoHere(
   incoming: LocalState,
   here: ReturnType<typeof whatIsHere>
 ): void {
+  for (const payment of state.investments.purchaseDebits ?? []) {
+    if (here.purchaseDebits.has(payment.id) || payment.reversedOn || !here.accounts.has(payment.accountId)) continue;
+    if (state.accounts.some(a => a.id === payment.accountId && a.currency === "RUB"))
+      applyBalance(state, payment.accountId, -payment.amount);
+  }
   for (const row of state.transactions) {
     if (here.transactions.has(row.id)) continue;
     if (here.accounts.has(row.account.id))

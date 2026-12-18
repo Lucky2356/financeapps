@@ -10,7 +10,7 @@ import { roundMoney } from "@/lib/utils";
 // The conversion belongs in one place, applied once as the data is read, rather
 // than in each of the two dozen places that sum something up.
 
-export type AmountRow = { amount: number; account: { id: string } };
+export type AmountRow = { original?: { amount: number; currency: string }; amount: number; account: { id: string } };
 
 export type BaseAmountContext = {
   /** Account id → the currency that account keeps. */
@@ -50,6 +50,7 @@ export function countableAmount(row: { amount: number; baseAmount?: number }): n
 export function baseAmountOf(row: AmountRow, context: BaseAmountContext): number {
   const currency = context.currencyOf.get(row.account.id) ?? context.base;
   if (currency === context.base) return row.amount;
+  if (row.original?.currency === context.base) return roundMoney(row.original.amount);
   return roundMoney(convert(row.amount, currency, context.base, context.rates));
 }
 
@@ -63,6 +64,10 @@ export function toBaseRows<T extends AmountRow>(rows: T[], context: BaseAmountCo
   if (isSingleCurrency(context)) return rows;
   return rows.map((row) => {
     const amount = baseAmountOf(row, context);
+    if (row.original?.currency === context.base) {
+      const accountValuation = baseAmountOf({ account: row.account, amount: row.amount }, context);
+      if (accountValuation !== amount) return { ...row, amount, accountValuation };
+    }
     return amount === row.amount ? row : { ...row, amount };
   });
 }

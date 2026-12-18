@@ -11,7 +11,7 @@ test("удаление операции спрашивает подтвержд�
   await seedExampleData(page);
   await openSettled(page, "/transactions");
 
-  const rows = page.locator("tbody tr");
+  const rows = page.locator("tbody tr:has(td:nth-child(6))");
   // The static shell paints an empty table and the device's own operations
   // arrive a moment later; reading the count right away caught the empty one.
   await expect.poll(() => rows.count(), { timeout: 20_000 }).toBeGreaterThan(0);
@@ -79,6 +79,7 @@ test("аналитика в учёте сама считается после в
   await seedExampleData(page);
   await openSettled(page, "/transactions");
 
+  await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
   const panel = page.getByRole("button", { name: /Аналитика по операциям/ });
   await panel.click();
   await expect(page.getByText("Доход в месяц")).toBeVisible({ timeout: 15_000 });
@@ -86,6 +87,7 @@ test("аналитика в учёте сама считается после в
   await openSettled(page, "/");
   await openSettled(page, "/transactions");
 
+  await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
   await expect(page.getByText("Не удалось посчитать аналитику")).toBeHidden();
   await expect(page.getByText("Доход в месяц")).toBeVisible({ timeout: 15_000 });
 });

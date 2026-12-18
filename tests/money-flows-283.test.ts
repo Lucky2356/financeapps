@@ -153,7 +153,11 @@ describe("долги", () => {
       paymentAccountId: main.id,
       paymentCategoryId: category.id
     });
-    await client.delete(`/categories?id=${category.id}`);
+    await expect(client.delete(`/categories?id=${category.id}`)).rejects.toThrow(/отвяжите/);
+    // В старой копии ссылка могла остаться после удаления категории.
+    const state = structuredClone(await stateOf(client));
+    state.categories = (state.categories as Array<{ id: string }>).filter((item) => item.id !== category.id);
+    await (client as unknown as { save(value: typeof state): Promise<void> }).save(state);
 
     const result = await client.post("/debts/auto-pay", {});
     expect(result.posted).toBe(0);

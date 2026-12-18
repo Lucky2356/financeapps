@@ -4,10 +4,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInitialState, type LocalState } from "@/lib/api/local/state";
+import { importCsvRows, undoLastImport } from "@/lib/api/local/statement-import";
 import {
-  importCsvRows,
   linkTransfer,
-  undoLastImport,
   upsertAccount,
   upsertTransaction
 } from "@/lib/api/local/ledger";

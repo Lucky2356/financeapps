@@ -26,6 +26,8 @@
 // удалили, слияние оставляет строку и заносит случай в спорные. Лишняя строка
 // видна, и её удалят второй раз за секунду; пропавшая правка не видна никак.
 
+import { combinePurchases } from "@/lib/sync/portfolio-merge";
+import { reconcileSales } from "@/lib/sync/reconcile-sales";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
 import {
   DELETIONS_FIELD,
@@ -78,6 +80,7 @@ type Side = { kind: "present"; row: Row } | { kind: "deleted" } | { kind: "absen
  * переписывается само и берётся с сервера как есть.
  */
 const NESTED_ROWS: ReadonlyArray<readonly [string, string, Identity]> = [
+  ["investments", "purchaseDebits", (row) => (typeof row.id === "string" ? row.id : null)],
   ["investments", "portfolio", (row) => (typeof row.ticker === "string" ? row.ticker : null)],
   ["investments", "watchlist", (row) => (typeof row.ticker === "string" ? row.ticker : null)]
 ];
@@ -190,7 +193,10 @@ function sumDeltas(collection: string, was: Row, here: Row, there: Row): Row | n
     const theirs = numberAt(there, field);
     if (before === null || mine === null || theirs === null) continue;
     if (mine === theirs) continue;
-    result[field] = mine + theirs - before;
+    const sum = mine + theirs - before;
+    // Never persist an invalid negative debt. Reconcile actual payment
+    // contributions after the full transaction collection has been merged.
+    result[field] = collection === "liabilities" ? Math.max(0, sum) : sum;
     summedAny = true;
   }
 
@@ -248,7 +254,8 @@ function mergeCollection(
   theirs: Book,
   mineMarks: Map<string, Tombstone>,
   theirsMarks: Map<string, Tombstone>,
-  conflicts: RowConflict[]
+  conflicts: RowConflict[],
+  combine?: typeof combinePurchases
 ): Row[] {
   const baseRows = indexRows(base?.[collection], identify);
   const mineRows = indexRows(mine[collection], identify);
@@ -278,6 +285,14 @@ function mergeCollection(
 
     const rowHere = rowOf(here);
     const rowThere = rowOf(there);
+
+    if (combine && rowHere && rowThere) {
+      const combined = combine(was, rowHere, rowThere, mine, theirs, base);
+      if (combined) {
+        merged.set(key, combined);
+        continue;
+      }
+    }
 
     // Тронуто с обеих — но одинаково. Это не спор.
     if (rowHere && rowThere && sameRow(rowHere, rowThere)) {
@@ -325,7 +340,7 @@ function mergeCollection(
   return inTheirOrder(merged, mineRows, theirsRows);
 }
 
-function mergeNested(base: Book | null, mine: Book, theirs: Book): Book {
+function mergeNested(base: Book | null, mine: Book, theirs: Book, conflicts: RowConflict[]): Book {
   const groups = new Map<string, Array<readonly [string, Identity]>>();
   for (const [parent, field, identify] of NESTED_ROWS) {
     const list = groups.get(parent) ?? [];
@@ -343,6 +358,7 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book): Book {
     // Производное берём с сервера целиком, а свои списки сливаем.
     const next: Row = { ...theirsParent };
     for (const [field, identify] of fields) {
+      if (field === "purchaseDebits" && !(field in mineParent) && !(field in theirsParent)) continue;
       next[field] = mergeCollection(
         field,
         identify,
@@ -351,7 +367,8 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book): Book {
         theirsParent,
         new Map(),
         new Map(),
-        []
+        field === "portfolio" ? conflicts : [],
+        field === "portfolio" && baseParent ? combinePurchases : undefined
       );
     }
     result[parent] = next;
@@ -393,8 +410,16 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
     );
   }
 
-  if (base) reconcileBalances(base, mine, theirs, state);
-  Object.assign(state, mergeNested(base, mine, theirs));
+  // Account reconciliation also needs the merged cash movements in the portfolio.
+  Object.assign(state, mergeNested(base, mine, theirs, conflicts));
+  if (base) {
+    const replayed = reconcileSales(base, mine, theirs, state);
+    for (let i = conflicts.length - 1; i >= 0; i--) {
+      const row = conflicts[i];
+      if (row.collection === "portfolio" && replayed.has(row.key)) conflicts.splice(i, 1);
+    }
+    reconcileBalances(base, mine, theirs, state);
+  }
 
   for (const field of UNIONS) {
     if (!(field in mine) && !(field in theirs)) continue;

@@ -1,0 +1,179 @@
+import { convert, DEFAULT_CURRENCY_RATES, type CurrencyRates } from "@/lib/currency";
+import { apiText } from "@/lib/i18n/api-text";
+import { roundQuantity, sellOldest } from "@/lib/investments/fifo-sale";
+import { sortLots, summarizeLots } from "@/lib/investments/lots";
+import { MergeBlockedError } from "@/lib/sync/merge-blocked";
+import { roundMoney } from "@/lib/utils";
+import type { PortfolioRow, PurchaseLot, RealizedInvestmentEvent } from "@/types/finance";
+
+type Book = {
+  investments?: { portfolio?: PortfolioRow[] };
+  realizedInvestmentEvents?: RealizedInvestmentEvent[];
+  currencyRates?: CurrencyRates;
+};
+
+const position = (book: Book, ticker: string) =>
+  book.investments?.portfolio?.find((p) => p.ticker === ticker);
+
+function sales(book: Book) {
+  return (book.realizedInvestmentEvents ?? []).filter(
+    (e) => e.type === "SELL" && e.soldFrom && !e.soldFrom.outsidePortfolio
+  );
+}
+
+export function stopMerge(ticker: string): never {
+  throw new MergeBlockedError(apiText("api.inv.mergeBlocked", { ticker }));
+}
+
+export function priced(row: PortfolioRow, lots: PurchaseLot[]): PortfolioRow {
+  const { quantity, averageBuyPrice, totalCost } = summarizeLots(lots);
+  return {
+    ...row,
+    lots,
+    quantity,
+    averageBuyPrice,
+    currentValue: roundMoney(row.currentPrice * quantity),
+    pnl: roundMoney((row.currentPrice - (row.accruedInterest ?? 0)) * quantity - totalCost)
+  };
+}
+
+// A purchase may already be partly or entirely sold. Reassemble its parts
+// before taking the union by trade ID. Never count the opening holding twice.
+function newLots(
+  start: PortfolioRow,
+  current: PortfolioRow | undefined,
+  sold: RealizedInvestmentEvent[]
+) {
+  const old = new Set(start.lots?.map((l) => l.tradeId));
+  const trades = new Map<string, PurchaseLot>();
+  for (const lot of [...(current?.lots ?? []), ...sold.flatMap((s) => s.soldFrom?.lots ?? [])]) {
+    if (!lot.tradeId || old.has(lot.tradeId)) continue;
+    const prev = trades.get(lot.tradeId);
+    if (prev && (prev.price !== lot.price || prev.date !== lot.date)) stopMerge(start.ticker);
+    trades.set(lot.tradeId, {
+      ...lot,
+      quantity: roundQuantity((prev?.quantity ?? 0) + lot.quantity)
+    });
+  }
+  const quantity = start.quantity + summarizeLots([...trades.values()]).quantity;
+  if (
+    roundQuantity(quantity - sold.reduce((n, e) => n + e.quantity, 0)) !== (current?.quantity ?? 0)
+  )
+    stopMerge(start.ticker);
+  return trades;
+}
+
+// Position snapshots alone cannot distinguish two identical partial sales from
+// one sale delivered twice. Replay the distinct events against the common lots.
+export function reconcileSales(base: Book, mine: Book, theirs: Book, merged: Book) {
+  const resolved = new Set<string>();
+  if (!merged.investments?.portfolio) return resolved;
+  const prior = new Set(sales(base).map((e) => e.id));
+  const fresh = (book: Book) => sales(book).filter((e) => !prior.has(e.id));
+  const local = fresh(mine),
+    remote = fresh(theirs),
+    events = fresh(merged);
+  const updated = new Map<string, RealizedInvestmentEvent>();
+  for (const ticker of new Set(events.map((e) => e.ticker))) {
+    const start = position(base, ticker);
+    const a = position(mine, ticker),
+      b = position(theirs, ticker);
+    const left = local.filter((e) => e.ticker === ticker),
+      right = remote.filter((e) => e.ticker === ticker);
+    if (
+      !start ||
+      (!left.length && a?.quantity === start.quantity) ||
+      (!right.length && b?.quantity === start.quantity)
+    )
+      continue;
+    const purchases = newLots(start, a, left);
+    for (const [id, lot] of newLots(start, b, right)) {
+      const existing = purchases.get(id);
+      if (
+        existing &&
+        (existing.quantity !== lot.quantity ||
+          existing.date !== lot.date ||
+          existing.price !== lot.price)
+      )
+        stopMerge(ticker);
+      purchases.set(id, lot);
+    }
+    const trades = [...purchases.values()].sort((x, y) => x.tradeId!.localeCompare(y.tradeId!));
+    const order = events
+      .filter((e) => e.ticker === ticker)
+      .sort((x, y) => x.date.localeCompare(y.date) || x.id.localeCompare(y.id));
+    const opening = start.lots?.length
+      ? start.lots
+      : [
+          {
+            date: order[0].date,
+            price: start.averageBuyPrice,
+            quantity: start.quantity
+          }
+        ];
+    let holding: PortfolioRow | undefined = trades.length
+      ? priced(start, sortLots([...opening, ...trades]))
+      : start;
+    for (const event of order) {
+      if (!holding || event.quantity > holding.quantity) stopMerge(ticker);
+      const { left: remaining, taken, kept, average } = sellOldest(holding, event.quantity);
+      const source = event.soldFrom!;
+      const automatic =
+        source.automaticCost ??
+        (event.currency === "RUB" &&
+          event.buyPrice ===
+            (source.lots?.length
+              ? summarizeLots(source.lots).averageBuyPrice
+              : source.averageBuyPrice));
+      const cost = taken.length ? summarizeLots(taken).averageBuyPrice : holding.averageBuyPrice;
+      const previousCost = source.lots?.length
+        ? summarizeLots(source.lots).averageBuyPrice
+        : source.averageBuyPrice;
+      const buyPrice =
+        automatic && cost !== previousCost
+          ? previousCost > 0
+            ? (event.buyPrice * cost) / previousCost
+            : convert(cost, "RUB", event.currency, {
+                ...DEFAULT_CURRENCY_RATES,
+                ...merged.currencyRates
+              })
+          : event.buyPrice;
+      updated.set(event.id, {
+        ...event,
+        buyPrice,
+        soldFrom: {
+          automaticCost: automatic,
+          averageBuyPrice: holding.averageBuyPrice,
+          ...(source.transactionId ? { transactionId: source.transactionId } : {}),
+          ...(taken.length ? { lots: taken } : {}),
+          ...(remaining ? {} : { position: holding })
+        }
+      });
+      holding = !remaining
+        ? undefined
+        : kept.length
+          ? priced(holding, kept)
+          : {
+              ...holding,
+              quantity: remaining,
+              averageBuyPrice: average,
+              currentValue: roundMoney(holding.currentPrice * remaining),
+              pnl: roundMoney(
+                (holding.currentPrice - (holding.accruedInterest ?? 0) - average) * remaining
+              )
+            };
+    }
+    const rows: PortfolioRow[] = merged.investments.portfolio;
+    const at = rows.findIndex((p) => p.ticker === ticker);
+    if (holding) {
+      if (at < 0) rows.push(holding);
+      else rows[at] = holding;
+    } else if (at >= 0) rows.splice(at, 1);
+    resolved.add(ticker);
+  }
+  if (updated.size)
+    merged.realizedInvestmentEvents = merged.realizedInvestmentEvents?.map(
+      (e) => updated.get(e.id) ?? e
+    );
+  return resolved;
+}

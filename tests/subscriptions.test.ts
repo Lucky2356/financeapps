@@ -34,7 +34,7 @@ describe("summarizeSubscriptions", () => {
     expect(monthly["3"]).toBeCloseTo((250 * 52) / 12, 2);
 
     expect(summary.totalMonthly).toBeCloseTo(1000 + 1000 + (250 * 52) / 12, 2);
-    expect(summary.totalAnnual).toBeCloseTo(summary.totalMonthly * 12, 2);
+    expect(summary.totalAnnual).toBe(1000 * 12 + 12000 + 250 * 52);
   });
 
   it("excludes inactive templates and income", () => {

@@ -146,6 +146,10 @@ export function withFilter(params: URLSearchParams, key: string, value: string):
   const next = new URLSearchParams(params);
   if (value) next.set(key, value);
   else next.delete(key);
+  if (key === "type" && value === "TRANSFER") {
+    next.delete("excludeTransfers");
+    next.delete("includeTransfers");
+  }
   // Emptying a date by hand is a period of its own — an open end — so the
   // screen must not read it as "nothing chosen yet" and fill the month back in.
   if ((key === "from" || key === "to") && !next.get("from") && !next.get("to")) {
@@ -192,7 +196,7 @@ export function withoutFilter(
  */
 export function activeFilterCount(params: URLSearchParams, today: Date = new Date()): number {
   let count = 0;
-  for (const key of ["q", "accountId", "minAmount", "maxAmount", "tag"]) {
+  for (const key of ["q", "accountId", "minAmount", "maxAmount", "tag", "liabilityId", "excludeTransfers", "includeTransfers", "excludeSales"]) {
     if (params.get(key)) count += 1;
   }
   const type = params.get("type");

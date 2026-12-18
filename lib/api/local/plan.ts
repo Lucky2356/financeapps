@@ -191,7 +191,17 @@ export function planFactPage(
     );
 
   const notes = new Map(state.planNotes.map((entry) => [entry.month, entry] as const));
-  const openingOf = openingBalances(state);
+  const purchases = purchaseFlows(state);
+  const openingOf = openingBalances(state, purchases);
+  // Changes in valuation and capital returned from a sale are neither
+  // transfers to savings nor household income.
+  const adjustments = new Map<string, number>();
+  for (const row of state.transactions) {
+    if (!savingsAccounts.has(row.account.id)) continue;
+    const month = row.date.slice(0, 7);
+    const delta = (row.accountValuation ?? row.amount) - (row.investmentSale ? 0 : row.amount);
+    adjustments.set(month, (adjustments.get(month) ?? 0) + (row.type === "INCOME" ? delta : -delta));
+  }
   const months: PlanFactMonth[] = monthKeys.map((month) => {
     const factOf = fact.get(month);
     const planOf = plan.get(month);
@@ -241,7 +251,8 @@ export function planFactPage(
     // конец − начало, минус пришедшее на сбережения доходом, плюс потраченное
     // с них. Что осталось — и есть переводы, включая пополнения целей.
     const movedToSavings =
-      endSavings - savings.fact - (pool?.income.savings ?? 0) + (pool?.expense.savings ?? 0);
+      endSavings - savings.fact - (pool?.income.savings ?? 0) + (pool?.expense.savings ?? 0) -
+      (purchases.get(month)?.savings ?? 0) - (adjustments.get(month) ?? 0);
     const toSavings = cellOf(planOf?.get(SAVINGS_TRANSFER_ID) ?? 0, roundMoney(movedToSavings));
 
     // План раскладывается на две группы так, как ходят деньги: статья идёт
@@ -327,7 +338,29 @@ export function planFactPage(
  * reader chose about totals — it has to be, or moving money into savings
  * would leave both halves wrong.
  */
-export function openingBalances(state: LocalState): (month: string, savings: boolean) => number {
+// Confirmed security purchases move cash without an expense. Rewind
+// both the purchase and its reversal, including across month boundaries.
+function purchaseFlows(state: LocalState) {
+  const result = new Map<string, { main: number; savings: number }>();
+  const live = new Map(state.accounts.filter(a => !a.isArchived).map(a => [a.id, a]));
+  for (const debit of state.investments?.purchaseDebits ?? []) {
+    const account = live.get(debit.accountId);
+    if (!account) continue;
+    const pool = SAVINGS_ACCOUNT_TYPES.includes(account.type) ? "savings" : "main";
+    const value = convert(debit.amount, "RUB", state.currency, ratesOf(state));
+    const add = (date: string, delta: number) => {
+      const key = date.slice(0, 7);
+      const bucket = result.get(key) ?? { main: 0, savings: 0 };
+      bucket[pool] += delta;
+      result.set(key, bucket);
+    };
+    add(debit.date, -value);
+    if (debit.reversedOn) add(debit.reversedOn, value);
+  }
+  return result;
+}
+
+export function openingBalances(state: LocalState, purchases = purchaseFlows(state)): (month: string, savings: boolean) => number {
   const rates = ratesOf(state);
   // Archived accounts are outside every other total on this screen, so their
   // rows must not be wound back out of a balance that never held them.
@@ -356,6 +389,7 @@ export function openingBalances(state: LocalState): (month: string, savings: boo
   // Everything recorded since, per month and per group — in base currency, or
   // a foreign-currency account would be wound back by raw units of its own.
   const flow = new Map<string, { main: number; savings: number }>();
+  for (const [month, values] of purchases) flow.set(month, { ...values });
   for (const transaction of state.transactions) {
     const savings = group.get(transaction.account.id);
     if (savings === undefined) continue; // archived, or an account since gone
@@ -363,7 +397,8 @@ export function openingBalances(state: LocalState): (month: string, savings: boo
     const bucket = flow.get(month) ?? { main: 0, savings: 0 };
     // Amounts arrive in the base currency already (see `inBase`), so only
     // the balances above still need converting.
-    const signed = transaction.type === "INCOME" ? transaction.amount : -transaction.amount;
+    const valuation = transaction.accountValuation ?? transaction.amount;
+    const signed = transaction.type === "INCOME" ? valuation : -valuation;
     if (savings) bucket.savings += signed;
     else bucket.main += signed;
     flow.set(month, bucket);

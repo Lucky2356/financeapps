@@ -87,6 +87,7 @@ export function UpcomingPayouts() {
         ticker: payout.ticker,
         name: payout.name,
         amount: String(amount),
+        grossAmount: String(Math.max(amount, payout.amount)),
         date: paidOn || formatInputDate(new Date()),
         currency: data.currency
       });

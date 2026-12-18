@@ -39,7 +39,7 @@ export function TransactionsSummary() {
   const biggest = [...data.categoryExpenses].sort((a, b) => b.value - a.value)[0];
 
   return (
-    <>
+    <section className="grid min-w-0 gap-4" data-testid="month-summary">
       <HeroCard
         label={t("tx.hero.label")}
         value={formatCurrency(expense, currency)}
@@ -83,6 +83,6 @@ export function TransactionsSummary() {
           icon={Tag}
         />
       </StatGrid>
-    </>
+    </section>
   );
 }

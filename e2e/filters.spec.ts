@@ -16,6 +16,7 @@ test.describe("фильтры операций", () => {
     // The screen opens on the current month without being asked: the dates are
     // in the URL, in the fields, and on a chip.
     await expect(page).toHaveURL(/from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/);
+    await page.getByTestId("tx-period-toggle").click();
     const from = page.getByRole("textbox", { name: "С", exact: true });
     const to = page.getByRole("textbox", { name: "По", exact: true });
     const month = new Date();
@@ -42,6 +43,7 @@ test.describe("фильтры операций", () => {
   test("тип фильтрует, включая переводы", async ({ page }) => {
     await openSettled(page, "/transactions");
 
+    await page.getByTestId("tx-period-toggle").click();
     await page.getByRole("combobox", { name: "Тип" }).click();
     await page.getByRole("option", { name: "Перевод", exact: true }).click();
     await expect(page).toHaveURL(/type=TRANSFER/);

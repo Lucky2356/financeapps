@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { useHiddenSections } from "@/hooks/use-hidden-sections";
@@ -51,6 +52,7 @@ function StripBar({
   pathname: string;
 }) {
   const { t } = useI18n();
+  const router = useRouter();
   const stripRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLAnchorElement>(null);
   // Полосы без полосы прокрутки не видно, что она прокручивается: на телефоне
@@ -67,21 +69,21 @@ function StripBar({
     const left =
       tab.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
     const right = left + tab.offsetWidth;
-    if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
-      strip.scrollLeft = Math.max(0, left - 24);
+    // Keep the entire active label clear of both 32px edge fades.
+    const inset = 32;
+    if (left < strip.scrollLeft + inset || right > strip.scrollLeft + strip.clientWidth - inset) {
+      strip.scrollLeft = Math.max(0, (left + right - strip.clientWidth) / 2);
     }
   }, [pathname]);
 
   return (
+    <div className={cn("min-w-0 items-center gap-2 mb-2 md:mb-3", className)}>
     <div
       ref={stripRef}
       data-testid="hub-tabs"
       data-surface={surface}
       data-fade={fadeAttribute(edges)}
-      // The design's strip: pills on the ground (no card, no border), scrolling
-      // sideways with proximity snap and no visible scrollbar. The owner chose
-      // this over the wrapping rows the app had.
-      className={cn("fa-hubstrip -mx-1 mb-3 gap-1.5 overflow-x-auto px-1 pb-1", className)}
+      className={cn("fa-hubstrip min-w-0 flex-1 gap-4 overflow-x-auto border-b", className)}
     >
       {tabs.map((tab) => {
         const active = pathname === tab.href;
@@ -92,16 +94,26 @@ function StripBar({
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "shrink-0 snap-start whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+              "inline-flex min-h-11 items-center shrink-0 snap-center whitespace-nowrap border-b-2 px-0.5 text-sm font-medium transition-colors",
               active
-                ? "bg-secondary text-foreground"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {t(tab.labelKey)}
           </Link>
         );
       })}
+    </div>
+    {surface === "mobile" && tabs.length > 4 && (
+      <label className="relative flex h-11 shrink-0 items-center gap-0.5 px-1 text-sm font-medium text-primary focus-within:ring-2">
+        {t("nav.every")} <ChevronDown aria-hidden className="size-4" />
+        <select aria-label={t("ux.all")} className="absolute inset-0 h-full w-full opacity-0"
+          value={pathname} onChange={event => router.push(event.target.value)}>
+          {tabs.map(tab => <option key={tab.href} value={tab.href}>{t(tab.labelKey)}</option>)}
+        </select>
+      </label>
+    )}
     </div>
   );
 }

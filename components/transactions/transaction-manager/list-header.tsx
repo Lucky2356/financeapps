@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { TransactionFilterBar } from "@/components/transactions/filter-bar";
@@ -35,19 +37,21 @@ export function TransactionListHeader({
   sortLabel: Record<TxSort, string>;
   onSortChange: (next: TxSort) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const router = useRouter();
   const { t } = useI18n();
 
   return (
-    <CardHeader className="gap-3">
+    <CardHeader className="ledger-head gap-1.5 space-y-0 max-sm:p-2 sm:gap-2 sm:py-3">
       {/* Every way of adding something — an operation, a transfer, a split
           receipt — is the round "+" button. What stands here instead are
           the filters that decide which rows are below. */}
-      <div data-testid="tx-filters">
+      <div data-testid="tx-filters" className="scroll-mt-20">
         <TransactionFilterBar
           title={<CardTitle>{t("tx.title")}</CardTitle>}
           categories={pageData.categories}
           accounts={pageData.accounts}
+          currency={pageData.currency}
           defaultLimit={pageData.pagination.limit}
         />
       </div>
@@ -57,19 +61,23 @@ export function TransactionListHeader({
           Порядок — во всю ширину на телефоне: справа от итогов ему оставалась
           полоска, и итоги ломались в четыре строки; с sm он встаёт справа. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="num flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium text-primary sm:hidden">
+          {t("ux.totals")} ({visibleCount}) <ChevronDown aria-hidden className={expanded ? "size-4 rotate-180" : "size-4"} />
+        </button>
+        <p className={`num min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm max-sm:order-last max-sm:w-full sm:flex ${expanded ? "flex" : "hidden"}`}>
           <span className="text-muted-foreground">{t("tx.shown", { count: visibleCount })}</span>
-          <span className="text-success">+{formatCurrency(totals.income)}</span>
-          <span className="text-destructive">-{formatCurrency(totals.expense)}</span>
+          <span className="text-success">+{formatCurrency(totals.income, pageData.currency)}</span>
+          <span className="text-destructive">-{formatCurrency(totals.expense, pageData.currency)}</span>
           <span
             className={net >= 0 ? "font-semibold text-success" : "font-semibold text-destructive"}
           >
-            {t("tx.sumNet")}: {formatCurrency(net)}
+            {t("tx.sumNet")}: {formatCurrency(net, pageData.currency)}
           </span>
         </p>
         <Select value={sort} onValueChange={(value) => onSortChange(value as TxSort)}>
           <SelectTrigger
-            className="h-9 w-full sm:w-48"
+            className="h-11 w-[60%] px-2 text-xs sm:h-9 sm:w-48 sm:text-sm"
             aria-label={t("tx.sort.label")}
             data-testid="tx-sort"
           >
@@ -96,7 +104,7 @@ export function TransactionListHeader({
           <span>
             {t("tx.future.notice", {
               count: pageData.futureDated.count,
-              sum: formatCurrency(Math.abs(pageData.futureDated.net))
+              sum: formatCurrency(Math.abs(pageData.futureDated.net), pageData.currency)
             })}
           </span>
           <button

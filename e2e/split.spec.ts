@@ -15,6 +15,7 @@ test("покупка делится по категориям и удаляет�
   await dialog.getByLabel("Сумма").fill("2340");
   await dialog.getByLabel("Категория", { exact: true }).click();
   await page.getByRole("option", { name: "Продукты" }).click();
+  await dialog.getByRole("button", { name: /Описание и теги/ }).click();
   await dialog.getByLabel(/Описание/).fill("Чек из магазина у дома");
 
   await dialog.getByRole("button", { name: "Разделить по категориям" }).click();
@@ -32,6 +33,7 @@ test("покупка делится по категориям и удаляет�
   await expect(page.getByText("разбивка").filter({ visible: true }).first()).toBeVisible();
 
   // Удалить одну часть — значит удалить покупку.
+  await page.getByRole("button", { name: "Действия с операцией" }).first().click();
   // Именно «Удалить» у операции: на плашке примера есть «Удалить пример».
   await page
     .getByRole("button", { name: "Удалить", exact: true })

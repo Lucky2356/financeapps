@@ -8,7 +8,8 @@
 // событием, но и ждёт здесь: кнопка забирает его, когда появится.
 
 export type QuickAddRequest = {
-  type?: "EXPENSE" | "INCOME";
+  type?: "EXPENSE" | "INCOME" | "TRANSFER";
+  fromAccountId?: string;
   scanReceipt?: boolean;
   /** Подставить готовое — например, трату из уведомления банка. */
   prefill?: {

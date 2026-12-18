@@ -14,7 +14,8 @@
 //   • a due day that has already passed unpaid stays on the current month and is
 //     reported as due (overdue payments must not silently jump a month).
 
-import { effectiveDueDay, monthKey, type AutoPayLiability } from "@/lib/debts/auto-pay";
+import { roundMoney } from "@/lib/utils";
+import { paymentAmount, effectiveDueDay, monthKey, type AutoPayLiability } from "@/lib/debts/auto-pay";
 import { isSettledDebt } from "@/lib/debts/settled";
 
 export type PlannedDebtLiability = AutoPayLiability;
@@ -72,7 +73,7 @@ export function plannedDebtPayments(
       return {
         id: liability.id,
         name: liability.name,
-        amount: Math.round(Math.min(liability.minPayment, liability.balance) * 100) / 100,
+        amount: paymentAmount(liability, liability.lastPaidMonth !== monthKey(today)),
         dueDate: dueDate.toISOString(),
         daysUntilNext: Math.max(0, daysUntilNext),
         isDue: daysUntilNext <= 0,
@@ -85,5 +86,5 @@ export function plannedDebtPayments(
 
 /** Total monthly load added by debts (used by the planning summary). */
 export function plannedDebtMonthlyTotal(payments: PlannedDebtPayment[]): number {
-  return Math.round(payments.reduce((sum, payment) => sum + payment.amount, 0) * 100) / 100;
+  return roundMoney(payments.reduce((sum, payment) => sum + payment.amount, 0));
 }

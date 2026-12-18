@@ -1,6 +1,7 @@
 "use client";
 
-import { Edit2, Plus, ReceiptText, Scale, Trash2, WalletCards } from "lucide-react";
+import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
+import { ArrowRightLeft, Edit2, Plus, ReceiptText, Scale, Trash2, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -17,6 +18,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { useApiPageData } from "@/hooks/use-api-page-data";
 import { Button } from "@/components/ui/button";
+import { AnimatedMoney } from "@/components/ui/animated-value";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -57,6 +59,14 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
   const [archivingAccount, setArchivingAccount] = useState<
     AccountsPageData["accounts"][number] | null
   >(null);
+  const [query, setQuery] = useState("");
+  const [order, setOrder] = useState("default");
+  const visible = pageData.accounts.filter(a =>
+    [a.name, a.currency, t(`accountType.${a.type}`)].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  );
+  if (order === "balance") visible.sort((a, b) => (b.baseBalance ?? b.balance) - (a.baseBalance ?? a.balance));
+  if (order === "name") visible.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const transfer = (fromAccountId: string) => requestQuickAdd({ type: "TRANSFER", fromAccountId });
   const [addOpen, setAddOpen] = useState(false);
   const [reconciling, setReconciling] = useState<AccountsPageData["accounts"][number] | null>(null);
   const [editingAccount, setEditingAccount] = useState<AccountsPageData["accounts"][number] | null>(
@@ -174,7 +184,21 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
             />
           ) : (
             <>
-              <div className="hidden md:block">
+              {(pageData.accounts.length > 3 || query || order !== "default") && (
+                <div className="mb-3 flex items-center gap-2">
+                  <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+                    aria-label={t("rev.find")} placeholder={t("shell.search")}
+                    className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
+                  <select value={order} aria-label={t("rev.sort")} onChange={event => setOrder(event.target.value)}
+                    className="h-11 min-w-0 max-w-[52%] rounded-xl border bg-card px-2 text-sm">
+                    <option value="default">{t("rev.defaultOrder")}</option>
+                    <option value="balance">{t("rev.byBalance")}</option>
+                    <option value="name">{t("rev.byName")}</option>
+                  </select>
+                </div>
+              )}
+              {!visible.length && <p role="status" className="my-4 text-center text-sm text-muted-foreground">{t("rev.noAccounts")}</p>}
+              <div className="hidden lg:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -186,14 +210,15 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pageData.accounts.map((account) => (
-                      <TableRow key={account.id}>
+                    {visible.map((account) => (
+                      <TableRow key={account.id} className="group reveal transition-colors hover:bg-primary/5">
                         <TableCell className="font-medium">
                           <Link
                             href={`/transactions?accountId=${encodeURIComponent(account.id)}`}
-                            className="hover:text-primary hover:underline"
+                            className="inline-flex items-center gap-2 hover:text-primary hover:underline"
                             title={t("acc.showTransactions", { name: account.name })}
                           >
+                            <WalletCards aria-hidden className="size-4 shrink-0 text-primary transition-transform motion-safe:group-hover:-rotate-6" />
                             {account.name}
                           </Link>
                         </TableCell>
@@ -203,10 +228,13 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                         </TableCell>
                         <TableCell>{account.currency}</TableCell>
                         <TableCell className="text-right font-semibold">
-                          {formatCurrency(account.balance, account.currency)}
+                          <AnimatedMoney value={account.balance} currency={account.currency} />
                         </TableCell>
                         <TableCell>
-                          <div className="flex justify-end gap-1">
+                          <div className="flex flex-wrap justify-end gap-0.5 [&_button]:size-9 [&_a]:size-9 [&_button:last-child]:ml-1">
+                            {pageData.accounts.length > 1 && <Button variant="ghost" size="icon"
+                              aria-label={t("rev.from", { name: account.name })} title={t("rev.send")}
+                              onClick={() => transfer(account.id)}><ArrowRightLeft /></Button>}
                             <Button
                               asChild
                               variant="ghost"
@@ -263,35 +291,42 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                 </Table>
               </div>
 
-              <div className="stagger grid gap-3 md:hidden">
-                {pageData.accounts.map((account) => (
-                  <div key={account.id} className="rounded-lg border p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold">{account.name}</p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {t(`accountType.${account.type}`)}
+              <div className="stagger grid gap-3 lg:hidden">
+                {visible.map((account) => (
+                  <div key={account.id} className="reveal rounded-xl bg-muted/40 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-[7rem] flex-1">
+                        <p className="flex items-center gap-2 font-semibold [overflow-wrap:anywhere]"><WalletCards aria-hidden className="size-4 shrink-0 text-primary" />{account.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {account.name.trim().toLowerCase() !== t(`accountType.${account.type}`).toLowerCase() &&
+                            t(`accountType.${account.type}`) + " · "}
+                          {account.currency}
                         </p>
                         <InterestNote account={account} />
                       </div>
-                      <p className="font-semibold">
-                        {formatCurrency(account.balance, account.currency)}
+                      <p className="max-w-full font-semibold tabular-nums [overflow-wrap:anywhere]">
+                        <AnimatedMoney value={account.balance} currency={account.currency} />
                       </p>
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button asChild variant="outline" size="sm">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      {pageData.accounts.length > 1 && (
+                        <Button size="sm" className="min-h-11 flex-1 px-2" aria-label={t("rev.from", { name: account.name })}
+                          onClick={() => transfer(account.id)}><ArrowRightLeft />{t("rev.send")}</Button>
+                      )}
+                      <Button asChild variant="outline" size="sm" className="min-h-11 flex-1 px-2">
                         <Link href={`/transactions?accountId=${encodeURIComponent(account.id)}`}>
                           <ReceiptText className="size-4" />
                           {t("common.transactions")}
                         </Link>
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => setReconciling(account)}>
+                      <div className="grid w-full grid-cols-3 items-center gap-1">
+                      <Button variant="ghost" size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm" onClick={() => setReconciling(account)}>
                         <Scale className="size-4" />
                         {t("recon.short")}
                       </Button>
                       <Button
-                        variant="outline"
-                        size="sm"
+                        variant="ghost"
+                        size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm"
                         onClick={() => setEditingAccount(account)}
                       >
                         <Edit2 className="size-4" />
@@ -303,11 +338,12 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                           void removeAccount(account);
                         }}
                       >
-                        <Button type="submit" variant="outline" size="sm">
+                        <Button type="submit" variant="ghost" size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm">
                           <Trash2 className="size-4 text-destructive" />
                           {t("common.archive")}
                         </Button>
                       </form>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -487,7 +523,14 @@ function AccountDialog({
         </div>
         <div className="space-y-2">
           <Label>{t("common.currency")}</Label>
-          <Select name="currency" defaultValue={account?.currency ?? "RUB"}>
+          {account ? (
+            <>
+              <input type="hidden" name="currency" value={account.currency} />
+              <p className="text-sm font-medium">{account.currency} — {currencyLabel(account.currency, locale)}</p>
+              <p className="text-xs text-muted-foreground">{t("acc.fixedCurrency")}</p>
+            </>
+          ) : (
+          <Select name="currency" defaultValue="RUB">
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -499,6 +542,7 @@ function AccountDialog({
               ))}
             </SelectContent>
           </Select>
+          )}
         </div>
         <div className="space-y-2">
           <FieldLabel help={t("help.acc.type")}>{t("common.type")}</FieldLabel>

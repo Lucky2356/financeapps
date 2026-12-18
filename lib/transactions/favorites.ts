@@ -23,6 +23,7 @@ export type FavoriteSource = {
   categoryLabel: string;
   color?: string;
   accountId: string;
+  currency?: string;
   /** Переводы и части разбивки избранным не бывают. */
   transferId?: string | null;
   splitGroupId?: string | null;
@@ -37,6 +38,7 @@ export type Favorite = {
   categoryLabel: string;
   color?: string;
   accountId: string;
+  currency?: string;
   count: number;
   pinned: boolean;
 };
@@ -59,12 +61,14 @@ export function favoriteKey(item: {
   description: string | null;
   amount: number;
   categoryId: string;
+  currency?: string;
 }): string {
   return JSON.stringify([
     item.type,
     clean(item.description).toLowerCase(),
     Math.round(item.amount * 100),
-    item.categoryId
+    item.categoryId,
+    ...(item.currency ? [`fx:${item.currency}`] : [])
   ]);
 }
 
@@ -76,7 +80,7 @@ export function favoriteKey(item: {
 export function sameKey(stored: string): string {
   try {
     const parsed = JSON.parse(stored) as unknown;
-    return Array.isArray(parsed) && parsed.length > 4 ? JSON.stringify(parsed.slice(0, 4)) : stored;
+    return Array.isArray(parsed) && parsed.length > 4 && !String(parsed[4]).startsWith("fx:") ? JSON.stringify(parsed.slice(0, 4)) : stored;
   } catch {
     return stored;
   }
@@ -96,8 +100,9 @@ export function suggestFavorites(
   const groups = new Map<string, { item: FavoriteSource; count: number; last: string }>();
   for (const row of rows) {
     if (row.transferId || row.splitGroupId) continue;
-    if (row.date.slice(0, 10) < since) continue;
+    if (row.date.slice(0, 10) < since || row.date.slice(0, 10) > todayDay(today)) continue;
     const key = favoriteKey(row);
+    if (hidden.has(favoriteKey({ ...row, currency: undefined }))) continue;
     const group = groups.get(key);
     if (group) {
       group.count += 1;
@@ -134,6 +139,7 @@ export function suggestFavorites(
       categoryLabel: item.categoryLabel,
       color: item.color,
       accountId: item.accountId,
+      currency: item.currency,
       count,
       pinned: false
     }));

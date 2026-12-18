@@ -25,7 +25,9 @@ import { previousMonth, type MonthRecap } from "@/lib/analytics/month-recap";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { isAndroidShell } from "@/lib/platform/device";
-import { isTransfer } from "@/lib/transactions/transfers";
+import { countableRows } from "@/lib/transactions/transfers";
+import { todayDay } from "@/lib/transactions/date";
+import { roundMoney } from "@/lib/utils";
 
 function monthsBack(count: number): string[] {
   const now = new Date();
@@ -60,9 +62,10 @@ export function MonthReport() {
   const [month, setMonth] = useState(() => previousMonth(months[0]));
   const { data: recap } = useApiPageData(EMPTY_RECAP, `/month-recap?month=${month}`);
   const { data: plan } = useApiPageData(null, "/plan");
+  const end = month === months[0] ? todayDay() : monthEnd(month);
   const { data: ledger } = useApiPageData(
     null,
-    `/transactions?from=${month}-01&to=${monthEnd(month)}&limit=all`
+    `/transactions?from=${month}-01&to=${end}&limit=all`
   );
   const currency = plan?.currency ?? "RUB";
   const money = (value: number) => formatCurrency(value, currency);
@@ -73,13 +76,21 @@ export function MonthReport() {
     });
 
   const row = plan?.months.find((item) => item.month === month);
-  const lines = (plan?.columns ?? [])
-    .map((column) => ({ column, cell: row?.cells[column.categoryId] }))
-    .filter(({ cell }) => cell && (cell.plan > 0 || cell.fact > 0));
-  // Сумма в валюте отчёта: трата с долларовой карты — по курсу, а не «как есть».
   const inBase = (item: { amount: number; baseAmount?: number }) => item.baseAmount ?? item.amount;
-  const biggest = (ledger?.transactions ?? [])
-    .filter((item) => item.type === "EXPENSE" && !isTransfer(item))
+  const actual = countableRows(ledger?.transactions ?? [], false);
+  const facts = new Map<string, number>();
+  for (const item of actual) {
+    const id = item.category.id;
+    facts.set(id, roundMoney((facts.get(id) ?? 0) + inBase(item)));
+  }
+  const lines = (plan?.columns ?? [])
+    .map(column => ({ column, cell: {
+      plan: row?.cells[column.categoryId]?.plan ?? 0,
+      fact: facts.get(column.categoryId) ?? 0
+    } }))
+    .filter(({ cell }) => cell.plan > 0 || cell.fact > 0);
+  const biggest = actual
+    .filter((item) => item.type === "EXPENSE")
     .sort((a, b) => inBase(b) - inBase(a))
     .slice(0, 8);
 
@@ -129,7 +140,7 @@ export function MonthReport() {
               <dd className="text-lg font-semibold tabular-nums">{money(recap.expense)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">{t("yr.saved")}</dt>
+              <dt className="text-muted-foreground">{t(recap.saved < 0 ? "annual.deficit" : "yr.saved")}</dt>
               <dd className="text-lg font-semibold tabular-nums" data-testid="month-report-saved">
                 {money(recap.saved)}
               </dd>
@@ -166,8 +177,8 @@ export function MonthReport() {
                   {lines.map(({ column, cell }) => {
                     const over =
                       column.kind === "EXPENSE"
-                        ? cell!.plan > 0 && cell!.fact > cell!.plan
-                        : cell!.plan > 0 && cell!.fact < cell!.plan;
+                        ? cell.plan > 0 && cell.fact > cell.plan
+                        : cell.plan > 0 && cell.fact < cell.plan;
                     return (
                       <tr key={column.categoryId} className="border-b last:border-0">
                         <td className="py-1.5">
@@ -181,9 +192,9 @@ export function MonthReport() {
                           </span>
                         </td>
                         <td className="py-1.5 text-right tabular-nums">
-                          {cell!.plan > 0 ? money(cell!.plan) : "—"}
+                          {cell.plan > 0 ? money(cell.plan) : "—"}
                         </td>
-                        <td className="py-1.5 text-right tabular-nums">{money(cell!.fact)}</td>
+                        <td className="py-1.5 text-right tabular-nums">{money(cell.fact)}</td>
                         <td
                           className={
                             over
@@ -191,7 +202,7 @@ export function MonthReport() {
                               : "py-1.5 text-right tabular-nums"
                           }
                         >
-                          {cell!.plan > 0 ? money(cell!.fact - cell!.plan) : "—"}
+                          {cell.plan > 0 ? money(cell.fact - cell.plan) : "—"}
                         </td>
                       </tr>
                     );

@@ -186,12 +186,14 @@ export class CashflowForecastService {
         const candidate = new Date(today.getFullYear(), today.getMonth() + month, 1);
         // A 31st due day on a 30-day month lands on the last day of it.
         const lastDay = new Date(candidate.getFullYear(), candidate.getMonth() + 1, 0).getDate();
-        const date = new Date(
+        const due = new Date(
           candidate.getFullYear(),
           candidate.getMonth(),
           Math.min(liability.dueDay, lastDay)
         );
-        if (isBefore(date, today)) continue;
+        // A payment still due this month remains payable today. The guard
+        // below excludes posted payments. No transaction is created here.
+        const date = isBefore(due, today) ? today : due;
         if (isAfter(date, horizon)) break;
         // Платёж этого месяца уже внесён (вручную до срока или автоплатежом
         // в сам день срока) — второй раз он деньги не забирает. Раньше
@@ -199,7 +201,7 @@ export class CashflowForecastService {
         // заранее — и на сегодня «перерасход».
         if (liability.lastPaidMonth === format(date, "yyyy-MM")) continue;
 
-        const amount = roundMoney(Math.min(liability.minPayment, outstanding));
+        const amount = roundMoney(Math.min(month === 0 ? liability.remainingDue ?? liability.minPayment : liability.minPayment, outstanding));
         if (amount <= 0) break;
         outstanding = roundMoney(outstanding - amount);
 

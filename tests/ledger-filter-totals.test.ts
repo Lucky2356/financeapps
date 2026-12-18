@@ -66,6 +66,16 @@ describe("итоги над списком операций", () => {
     expect(page.totals?.expense).toBe(3000);
   });
 
+  it("с главной переносит учёт переводов и в месяц, и в итоги дня", async () => {
+    const { client } = await ledgerWithThirtyCoffees();
+    const page = await client.get("/transactions?type=EXPENSE&includeTransfers=1&limit=10");
+    expect(page.totals).toEqual({ income: 0, expense: 8000 });
+    expect(page.dayTotals?.["2026-10-05"]?.expense).toBe(5100);
+    const ordinary = await client.get("/transactions?type=EXPENSE&excludeTransfers=1");
+    expect(ordinary.totals?.expense).toBe(3000);
+    expect(ordinary.pagination.total).toBe(30);
+  });
+
   it("по счёту перевод с него — уход денег, и он в итоге", async () => {
     const { client, card } = await ledgerWithThirtyCoffees();
     const page = await client.get(

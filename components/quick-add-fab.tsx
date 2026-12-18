@@ -1,5 +1,8 @@
 "use client";
 
+import { PaymentLink } from "@/components/debts/payment-link";
+
+import { useState } from "react";
 import { Plus, ScanLine } from "lucide-react";
 
 import { FavoriteChips } from "@/components/transactions/favorite-chips";
@@ -49,6 +52,8 @@ import {
   TripHint
 } from "@/components/quick-add-fab/hints";
 import { SplitPartsEditor } from "@/components/quick-add-fab/split-parts-editor";
+import { ExchangeField } from "@/components/quick-add-fab/exchange-field";
+import { CURRENCY_CODES } from "@/lib/currency";
 import { TransferToAccountField } from "@/components/quick-add-fab/transfer-fields";
 import { QuickAddTypeSwitch } from "@/components/quick-add-fab/type-switch";
 import { useQuickAddDraft } from "@/components/quick-add-fab/use-quick-add-draft";
@@ -115,10 +120,14 @@ export function QuickAddFab({
     changeType,
     pickCategory
   } = form;
+  const sourceCurrency = activeAccounts.find(a => a.id === accountId)?.currency;
   const { openDialog, scanReceipt } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
   const { markRecorded, startOver } = useQuickAddDraft(form);
-  const { handleSubmit } = useQuickAddSubmit({
+  const [details, setMore] = useState<boolean | null>(null);
+  if (!open && details !== null) setMore(null);
+  const more = details ?? Boolean(description || tags);
+  const { handleSubmit, busy } = useQuickAddSubmit({
     form,
     confirmFutureDate,
     t,
@@ -140,7 +149,7 @@ export function QuickAddFab({
         // screen on any background and in either theme.
         className={cn(
           FAB_RING,
-          "fixed bottom-6 right-6 z-40 hidden size-[52px] !px-0",
+          "fixed bottom-6 right-2.5 z-40 hidden size-[52px] !px-0",
           !onSheet && "md:flex"
         )}
         onClick={() => void openDialog()}
@@ -150,34 +159,12 @@ export function QuickAddFab({
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] gap-3 max-sm:p-4">
           <DialogHeader>
             <DialogTitle>{t("qa.title")}</DialogTitle>
           </DialogHeader>
-          {cameraPossible() ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() => void scanReceipt()}
-            >
-              <ScanLine className="size-4" />
-              {t("qa.receipt.scan")}
-            </Button>
-          ) : null}
-          {type !== "TRANSFER" ? (
-            <FavoriteChips
-              key={type}
-              type={type}
-              accountId={accountId}
-              onRecorded={() => {
-                markRecorded();
-                setOpen(false);
-                router.refresh();
-              }}
-            />
-          ) : null}
-          <div className="grid gap-4">
+          <div className="-mx-1 grid min-h-0 min-w-0 gap-3 overflow-y-auto overscroll-contain px-1 py-1">
+          <div className="grid gap-2">
             {restored ? <DraftBanner onDiscard={startOver} /> : null}
             <QuickAddTypeSwitch
               type={type}
@@ -185,9 +172,10 @@ export function QuickAddFab({
               canTransfer={activeAccounts.length >= 2}
             />
 
-            <form onSubmit={handleSubmit} className="grid gap-4">
+            <form id="quick-entry" onSubmit={handleSubmit} className="grid min-w-0 gap-2">
               <div className="space-y-2">
                 <Label htmlFor="fab-amount">{t("common.amount")}</Label>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                 <AmountInput
                   id="fab-amount"
                   name="amount"
@@ -199,6 +187,18 @@ export function QuickAddFab({
                   value={amount}
                   onValueChange={setAmount}
                 />
+                {type === "TRANSFER" ? <span className="text-sm font-medium">{sourceCurrency}</span> : (
+                  <Select value={form.entryCurrency || sourceCurrency || "RUB"}
+                    onValueChange={keepChoice(value => { form.setEntryCurrency(value); form.setRateOverride(null); })}>
+                    <SelectTrigger id="fab-currency" aria-label={t("fx.entry")} className="w-[5.5rem]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CURRENCY_CODES.map(code => <SelectItem key={code} value={code}>{code}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )}
+                </div>
               </div>
 
               {/* Category — a transfer has none: the money does not leave the
@@ -230,7 +230,7 @@ export function QuickAddFab({
                 {autoSuggested ? (
                   <p className="text-xs text-primary">{t("tx.dialog.autoSuggested")}</p>
                 ) : null}
-                {limitNote ? <LimitHint note={limitNote} /> : null}
+                {limitNote ? <LimitHint currency={form.refs.currency} note={limitNote} /> : null}
                 <SplitPartsEditor
                   amount={amount}
                   splitParts={splitParts}
@@ -239,6 +239,9 @@ export function QuickAddFab({
                 />
               </div>
 
+              {type === "EXPENSE" && categoryId && !splitParts.length ? (
+                <PaymentLink key={categoryId} categoryId={categoryId} restored={Boolean(restored)} />
+              ) : null}
               {/* Account — «+ Новый» opens NewAccountDialog over this one. */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -260,7 +263,7 @@ export function QuickAddFab({
                   <SelectContent>
                     {activeAccounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
-                        {a.name}
+                        {a.name} · {a.currency}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -281,6 +284,7 @@ export function QuickAddFab({
                 />
               ) : null}
 
+              <ExchangeField form={form} />
               <div className="space-y-2">
                 <Label htmlFor="fab-date">{t("common.date")}</Label>
                 {/* Дата — десять знаков; на всю ширину диалога поле было
@@ -291,7 +295,7 @@ export function QuickAddFab({
                     id="fab-date"
                     name="date"
                     type="date"
-                    className="w-44"
+                    className="w-full sm:w-44"
                     value={date}
                     onChange={(event) => setDate(event.target.value)}
                     required
@@ -313,6 +317,11 @@ export function QuickAddFab({
 
               {type === "EXPENSE" ? <FamilyFields isNew /> : null}
 
+              <button type="button" className="flex min-h-10 items-center justify-between rounded-md bg-muted/50 px-3 text-sm sm:hidden"
+                aria-expanded={more} onClick={() => setMore(!more)}>
+                {t("ux.details")} <span aria-hidden>{more ? "−" : "+"}</span>
+              </button>
+              <div className={cn("min-w-0 gap-3 sm:grid", more ? "grid" : "hidden")}>
               <div className="space-y-2">
                 <Label htmlFor="fab-description">{t("qa.descLabel")}</Label>
                 <Input
@@ -344,14 +353,41 @@ export function QuickAddFab({
                 </div>
               ) : null}
 
-              <DialogFooter>
+              </div>
+
+            </form>
+          </div>
+          {cameraPossible() ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => void scanReceipt()}
+            >
+              <ScanLine className="size-4" />
+              {t("qa.receipt.scan")}
+            </Button>
+          ) : null}
+          {type !== "TRANSFER" ? (
+            <FavoriteChips
+              key={type}
+              currency={sourceCurrency}
+              type={type}
+              accountId={accountId}
+              onRecorded={() => {
+                markRecorded();
+                setOpen(false);
+                router.refresh();
+              }}
+            />
+          ) : null}
+          </div>
+              <DialogFooter className="grid grid-cols-[auto_1fr] gap-2 sm:flex">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                   {t("tx.dialog.cancel")}
                 </Button>
-                <Button type="submit">{t("common.add")}</Button>
+                <Button type="submit" form="quick-entry" disabled={busy} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
               </DialogFooter>
-            </form>
-          </div>
         </DialogContent>
       </Dialog>
 

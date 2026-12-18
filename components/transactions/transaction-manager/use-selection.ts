@@ -19,8 +19,9 @@ export function useTransactionSelection(
   }, [paramsString]);
 
   // Bulk selection helpers.
+  const selectable = visibleTransactions.filter(tx => !tx.investmentSale);
   const allVisibleSelected =
-    visibleTransactions.length > 0 && visibleTransactions.every((tx) => selectedIds.has(tx.id));
+    selectable.length > 0 && selectable.every((tx) => selectedIds.has(tx.id));
 
   function toggleSelect(id: string) {
     setSelectedIds((prev) => {
@@ -33,7 +34,7 @@ export function useTransactionSelection(
 
   function toggleSelectAll() {
     setSelectedIds(() =>
-      allVisibleSelected ? new Set() : new Set(visibleTransactions.map((tx) => tx.id))
+      allVisibleSelected ? new Set() : new Set(selectable.map((tx) => tx.id))
     );
   }
 

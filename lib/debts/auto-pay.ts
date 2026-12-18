@@ -12,6 +12,7 @@
 //   • the payment never exceeds the remaining balance;
 //   • a debt marked as repaid is never charged again.
 
+import { roundMoney } from "@/lib/utils";
 import { isSettledDebt } from "@/lib/debts/settled";
 
 export type AutoPayLiability = {
@@ -24,6 +25,7 @@ export type AutoPayLiability = {
   paymentAccountId?: string;
   paymentCategoryId?: string;
   /** YYYY-MM of the last auto-posted payment. */
+  remainingDue?: number;
   lastPaidMonth?: string;
   /** ISO date the owner marked the debt as repaid — nothing is posted after that. */
   settledAt?: string;
@@ -40,9 +42,9 @@ export function effectiveDueDay(dueDay: number, date: Date): number {
 }
 
 /** The amount to post — never more than what is still owed. */
-export function paymentAmount(liability: AutoPayLiability): number {
-  const amount = Math.min(liability.minPayment, liability.balance);
-  return Math.round(amount * 100) / 100;
+export function paymentAmount(liability: AutoPayLiability, current = false): number {
+  const amount = Math.min(current ? liability.remainingDue ?? liability.minPayment : liability.minPayment, liability.balance);
+  return roundMoney(amount);
 }
 
 export function isDue(liability: AutoPayLiability, today: Date): boolean {

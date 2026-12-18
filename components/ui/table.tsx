@@ -25,9 +25,7 @@ const TableBody = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tbody
     ref={ref}
-    // Zebra striping (quiet) + no border under the final row. Row hover in
-    // TableRow wins over the stripe.
-    className={cn("[&_tr:last-child]:border-0 [&_tr:nth-child(even)]:bg-muted/20", className)}
+    className={cn("[&_tr:last-child]:border-0", className)}
     {...props}
   />
 ));
@@ -59,7 +57,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-11 whitespace-nowrap px-3 text-left align-middle text-xs font-semibold uppercase tracking-wide text-muted-foreground",
+      "h-11 whitespace-nowrap px-3 text-left align-middle text-[13px] font-medium text-muted-foreground",
       className
     )}
     {...props}

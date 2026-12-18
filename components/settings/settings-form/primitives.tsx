@@ -81,7 +81,7 @@ export function Group({
       {title ? (
         <h3
           className={cn(
-            "px-1 text-xs font-medium uppercase tracking-wider",
+            "px-1 text-sm font-medium",
             danger ? "text-destructive" : "text-muted-foreground"
           )}
         >
@@ -90,8 +90,8 @@ export function Group({
       ) : null}
       <div
         className={cn(
-          "divide-y divide-border/60 overflow-hidden rounded-xl border bg-card",
-          danger && "border-destructive/40"
+          "divide-y divide-border/60 overflow-hidden rounded-2xl bg-card",
+          danger && "border border-destructive/40"
         )}
       >
         {children}
@@ -129,7 +129,7 @@ export function SettingRow({
   return (
     <div
       className={cn(
-        "gap-x-8 gap-y-3 px-4 py-4 sm:px-5",
+        "gap-x-6 gap-y-2 px-4 py-3 sm:px-5 sm:py-4",
         block ? "space-y-3" : "sm:flex sm:items-center sm:justify-between"
       )}
     >
@@ -142,7 +142,7 @@ export function SettingRow({
         </div>
         {hint ? <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p> : null}
       </div>
-      <div className={cn("min-w-0", block ? "space-y-2" : "mt-3 sm:mt-0 sm:w-[22rem] sm:shrink-0")}>
+      <div className={cn("min-w-0", block ? "space-y-2" : "mt-2 sm:mt-0 sm:w-[48%] sm:max-w-[22rem] sm:shrink-0")}>
         {children}
       </div>
     </div>
@@ -205,7 +205,7 @@ export function ToggleRow({
 }) {
   const id = useId();
   return (
-    <div className="flex items-center justify-between gap-6 px-4 py-4 transition-colors hover:bg-muted/30 sm:px-5">
+    <div className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-muted/30 sm:px-5 sm:py-4">
       <div className="min-w-0 space-y-1">
         <div className="flex items-center gap-1.5">
           <label htmlFor={id} className="cursor-pointer text-sm font-medium">

@@ -102,13 +102,16 @@ export function useQuickAddOpen({
       /* settings unavailable — keep current type */
     }
     // Ярлык «Доход» на значке важнее типа по умолчанию из настроек.
+    const source = usable(request.fromAccountId ?? null);
+    if (request.fromAccountId && !source) { toast.error(t("qa.err.account")); return; }
     if (request.type) openedType = request.type;
+    form.setToAccountId("");
     setType(openedType);
     // Категория и счёт — как у последней операции того же типа: чаще всего
     // следующая такая же. Счёт, выбранный в настройках, главнее.
     const previous = lastOfType(recent, openedType);
     const known = usable(chosen) ?? usable(previous?.account.id ?? null) ?? usable(last);
-    const preselectedAccount = known ?? available[0]?.id ?? "";
+    const preselectedAccount = source ?? known ?? available[0]?.id ?? "";
     setAccountId(preselectedAccount);
     setShowNewAccount(false);
     setShowNewCategory(false);
@@ -117,6 +120,8 @@ export function useQuickAddOpen({
     // управляемые, и обнулять их нужно явно — иначе прошлая сумма встретила бы
     // человека при следующем открытии.
     const openedOn = formatInputDate(new Date());
+    form.setEntryCurrency("");
+    form.setRateOverride(null);
     setAmount("");
     setDescription("");
     setDate(openedOn);
@@ -135,10 +140,13 @@ export function useQuickAddOpen({
     // Недописанное с прошлого раза: закрыли окно случайно — набранное на месте.
     // Ярлык другого типа («Доход») и съёмка чека начинают с чистого.
     const draft =
-      request.scanReceipt || request.prefill ? null : readDraft(readMine(DRAFT_KEY), Date.now());
+      request.scanReceipt || request.prefill || source ? null : readDraft(readMine(DRAFT_KEY), Date.now());
     if (draft && (!request.type || request.type === draft.type)) {
       setType(draft.type);
       setAmount(draft.amount);
+      form.setEntryCurrency(draft.entryCurrency ?? "");
+      if (draft.pair && draft.rate !== undefined)
+        form.setRateOverride({ pair: draft.pair, value: draft.rate });
       setDescription(draft.description);
       setTags(draft.tags);
       const known = (fresh ?? refs).categories.some(

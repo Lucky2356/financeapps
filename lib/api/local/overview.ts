@@ -14,6 +14,7 @@ import { intlLocale } from "@/lib/i18n/display-locale";
 import { CashflowForecastService } from "@/services/CashflowForecastService";
 import { categoryBreakdown, topCategories } from "@/lib/categories/breakdown";
 import { pickBestWorstMonth } from "@/lib/analytics/best-month";
+import { paymentAmount } from "@/lib/debts/auto-pay";
 import { countableRows } from "@/lib/transactions/transfers";
 import { isDiscretionaryCategory } from "@/lib/categories/known";
 import { FinanceRecommendationService } from "@/services/FinanceRecommendationService";
@@ -209,9 +210,7 @@ export async function dashboardPage(state: LocalState): Promise<DashboardData> {
     // emergency fund either — the two figures have to agree.
     state.accounts.filter((account) => account.type === "SAVINGS" && !account.isArchived)
   );
-  const averageMonthlyExpense =
-    finance.monthlyCashflow.reduce((sum, month) => sum + month.expense, 0) /
-    Math.max(finance.monthlyCashflow.length, 1);
+  const averageMonthlyExpense = reserveAverage(finance.monthlyCashflow);
   const emergencyFund = buildEmergencyFund({
     savingsBalance,
     averageMonthlyExpense,
@@ -311,18 +310,18 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
 
   const monthlyCashflow = months.map((m) => {
     const rows = transactions.filter((t) => t.date.startsWith(m.key));
-    const income = rows.filter((r) => r.type === "INCOME").reduce((sum, r) => sum + r.amount, 0);
-    const expense = rows.filter((r) => r.type === "EXPENSE").reduce((sum, r) => sum + r.amount, 0);
-    const savings = income - expense;
+    const income = roundMoney(rows.filter((r) => r.type === "INCOME").reduce((sum, r) => sum + r.amount, 0));
+    const expense = roundMoney(rows.filter((r) => r.type === "EXPENSE").reduce((sum, r) => sum + r.amount, 0));
+    const savings = roundMoney(income - expense);
     const savingsRate = income > 0 ? Math.round((savings / income) * 1000) / 10 : 0;
     return { month: m.label, income, expense, savings, savingsRate };
   });
 
   const nonZero = monthlyCashflow.filter((m) => m.income > 0 || m.expense > 0).length || 1;
-  const avgMonthlyIncome = Math.round(
+  const avgMonthlyIncome = roundMoney(
     monthlyCashflow.reduce((sum, m) => sum + m.income, 0) / nonZero
   );
-  const avgMonthlyExpense = Math.round(
+  const avgMonthlyExpense = roundMoney(
     monthlyCashflow.reduce((sum, m) => sum + m.expense, 0) / nonZero
   );
   // Averaged over the months that HAVE something in them, exactly like income
@@ -371,6 +370,7 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
     .sort((a, b) => b.total - a.total)
     .map((item) => ({
       ...item,
+      total: roundMoney(item.total),
       share: totalExpense > 0 ? Math.round((item.total / totalExpense) * 1000) / 10 : 0
     }));
   const derived = buildAnalyticsDerived(monthlyCashflow, topExpenseCategories, getClientLocale());
@@ -405,6 +405,13 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
   };
 }
 
+// A new ledger has no observations for the empty months before it started.
+// A recorded month with income and no expense still belongs in the average.
+function reserveAverage(months: Array<{ income: number; expense: number }>) {
+  const active = months.filter(month => month.income > 0 || month.expense > 0);
+  return active.reduce((sum, month) => sum + month.expense, 0) / Math.max(active.length, 1);
+}
+
 /**
  * The three-month picture the health score, recommendations and the emergency
  * fund are built from.
@@ -425,21 +432,19 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
     const monthRows = rows.filter((transaction) => transaction.date.startsWith(key));
     return {
       month: key,
-      income: monthRows
+      income: roundMoney(monthRows
         .filter((row) => row.type === "INCOME")
-        .reduce((sum, row) => sum + row.amount, 0),
-      expense: monthRows
+        .reduce((sum, row) => sum + row.amount, 0)),
+      expense: roundMoney(monthRows
         .filter((row) => row.type === "EXPENSE")
-        .reduce((sum, row) => sum + row.amount, 0)
+        .reduce((sum, row) => sum + row.amount, 0))
     };
   });
   const currentMonth = monthlyCashflow[monthlyCashflow.length - 1];
   const expenseRows = rows.filter(
     (row) => row.type === "EXPENSE" && row.date.startsWith(monthKey(0))
   );
-  const averageExpense =
-    monthlyCashflow.reduce((sum, month) => sum + month.expense, 0) /
-    Math.max(monthlyCashflow.length, 1);
+  const averageExpense = reserveAverage(monthlyCashflow);
   const emergencyFund = sumInBase(
     state,
     // Archived accounts are outside capital, so they cannot back the reserve
@@ -461,7 +466,7 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
       (row) => state.categories.find((category) => category.id === row.category.id)?.isEssential
     )
     .reduce((sum, row) => sum + row.amount, 0);
-  const freeCashflow = currentMonth.income - currentMonth.expense;
+  const freeCashflow = roundMoney(currentMonth.income - currentMonth.expense);
   return {
     budgets: budgetRows(state).map((budget) => ({
       ...budget,
@@ -473,7 +478,9 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
     currentMonthExpense: currentMonth.expense,
     freeCashflow,
     savingsRate: currentMonth.income > 0 ? percent(freeCashflow, currentMonth.income) : 0,
-    emergencyFundMonths: averageExpense > 0 ? emergencyFund / averageExpense : 0,
+    emergencyFundMonths: averageExpense > 0
+      ? emergencyFund / averageExpense
+      : emergencyFund > 0 ? state.emergencyFundMonthsTarget : 0,
     emergencyFundTargetMonths: state.emergencyFundMonthsTarget,
     essentialExpenseShare:
       currentMonth.income > 0 ? percent(essentialExpense, currentMonth.income) : 0,
@@ -484,7 +491,7 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
     monthlyDebtPayments: sumInBase(
       state,
       activeDebts(state.liabilities).map((item) => ({
-        balance: item.minPayment,
+        balance: paymentAmount(item),
         currency: item.currency
       }))
     ),
@@ -549,7 +556,7 @@ export function whatIfBase(state: LocalState): WhatIfBase {
     debtPayments: sumInBase(
       state,
       activeDebts(state.liabilities).map((item) => ({
-        balance: item.minPayment,
+        balance: paymentAmount(item),
         currency: item.currency
       }))
     ),

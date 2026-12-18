@@ -1,5 +1,9 @@
 "use client";
 
+import { apiClient } from "@/lib/api/client";
+import { formatCurrency, formatDate } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+
 import { ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,6 +24,8 @@ import type { InvestmentData } from "@/types/finance";
 
 import { InvestmentsTabBar, type TabId } from "@/components/investments/investments-tabs";
 import { MarketTab } from "@/components/investments/market-tab";
+import { PortfolioHero } from "@/components/investments/portfolio-hero";
+import { AllocationBar } from "@/components/investments/allocation-bar";
 import { OverviewTab } from "@/components/investments/overview-tab";
 import { ownedSecurities } from "@/components/investments/owned-securities";
 import { PositionDialog } from "@/components/investments/position-dialog";
@@ -74,6 +80,28 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
       {/* ── Overview — value, today's move, trend, allocation, holdings ─────── */}
       {activeTab === "overview" ? (
         <OverviewTab
+          historyPanel={data.purchaseDebits?.length ? (
+              <details className="rounded-xl border bg-card px-3 py-1 text-sm" data-testid="purchase-debits">
+                <summary className="cursor-pointer py-3 font-medium text-primary">{t("buy.history")} · {data.purchaseDebits.length}</summary>
+                {data.purchaseDebits.map(row => (
+                  <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm">
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      <strong>{row.ticker} · {formatCurrency(row.amount, "RUB")}</strong>
+                      <p className="text-muted-foreground">{row.accountName} · {formatDate(row.date)}</p>
+                    </div>
+                    {row.reversedOn ? <span>{t("buy.done")} · {formatDate(row.reversedOn)}</span> :
+                      <details className="max-w-md">
+                        <summary className="cursor-pointer py-3 text-primary">{t("buy.undo")}</summary>
+                        <p className="mb-2">{t("buy.warning")}</p>
+                        <Button type="button" onClick={() => void run(
+                          () => apiClient.post("/investments", { action: "reversePurchaseDebit", debitId: row.id }),
+                          { success: t("buy.done"), error: t("inv.toast.positionSaveError"), onSuccess: refresh }
+                        )}>{t("buy.undo")} · {formatCurrency(row.amount, "RUB")}</Button>
+                      </details>}
+                  </div>
+                ))}
+              </details>
+            ) : null}
           data={data}
           dayChangeByTicker={dayChangeByTicker}
           expandedTicker={expandedTicker}
@@ -85,6 +113,8 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
           onRefreshMarket={() => refreshMarketPrices()}
         />
       ) : null}
+
+      
 
       {/* ── Market — watchlist + search + picker ───────────────────────────── */}
       {activeTab === "market" ? (
@@ -121,7 +151,9 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
       {/* ── Analytics — structure, sectors, risks & education ──────────────── */}
       {activeTab === "analytics" ? (
         <div className="space-y-4">
-          {/* Полоса распределения — на «Обзоре»; здесь — разбор по разрезам. */}
+          <PortfolioHero detailed portfolio={data.portfolio} currency={data.currency}
+            rubPerUnit={data.rubPerUnit} dayChangeByTicker={dayChangeByTicker} totals={data.totals} />
+          <AllocationBar data={data.structure} />
           <PortfolioBreakdown
             structure={data.structure}
             sectorStructure={data.sectorStructure}

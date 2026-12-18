@@ -21,6 +21,7 @@ export type MetricCard = {
 };
 
 export type CategoryRow = {
+  paymentDebts?: { id: string; name: string }[];
   id: string;
   name: string;
   kind: "INCOME" | "EXPENSE";
@@ -174,6 +175,12 @@ export type Option = {
 };
 
 export type TransactionRow = {
+  /** Derived on read from a sale's transactionId. Never inferred from free text. */
+  investmentSale?: boolean;
+  /** Current account valuation used only to rewind foreign balances. */
+  accountValuation?: number;
+  original?: { amount: number; currency: string; rate: number };
+  transferRate?: number;
   id: string;
   amount: number;
   type: TransactionType;
@@ -197,6 +204,8 @@ export type TransactionRow = {
    * the capital chart leaves it out of its flow reconstruction.
    */
   liabilityId?: string;
+  /** Derived for ledger display only. */
+  liabilityName?: string;
   /**
    * Платёж записал автоплатёж, а не человек. Удалили такой — значит, месяц
    * оплачен иначе, и автоплатёж его повторять не должен (см. reopenPaidMonth).
@@ -281,7 +290,10 @@ export type LiabilityRow = {
   autoPay?: boolean;
   paymentAccountId?: string;
   paymentCategoryId?: string;
+  /** Derived for the debt list only. */
+  paymentCategoryName?: string;
   /** YYYY-MM of the last auto-posted payment — keeps posting idempotent. */
+  remainingDue?: number;
   lastPaidMonth?: string;
   /**
    * ISO date the owner marked the debt as repaid. A settled debt keeps its
@@ -346,6 +358,7 @@ export type WatchlistRow = {
 
 /** One purchase of a security — see `lib/investments/lots.ts`. */
 export type PurchaseLot = {
+  tradeId?: string;
   date: string;
   quantity: number;
   price: number;
@@ -504,6 +517,10 @@ export type PlanFactPageData = {
 };
 
 export type InvestmentData = {
+  purchaseDebits?: Array<{
+    id: string; ticker: string; date: string; accountId: string; accountName: string;
+    amount: number; reversedOn?: string;
+  }>;
   source: DataSource;
   rubPerUnit?: number;
   currency: string;
@@ -541,6 +558,7 @@ export type RealizedInvestmentEvent = {
   sellPrice: number;
   buyPrice: number;
   amount: number;
+  grossAmount?: number;
   fee: number;
   currency: string;
   /**
@@ -550,6 +568,7 @@ export type RealizedInvestmentEvent = {
    * proceeds were posted as. Written by the app, never by the form.
    */
   soldFrom?: {
+    automaticCost?: boolean;
     averageBuyPrice: number;
     lots?: PurchaseLot[];
     position?: PortfolioRow;

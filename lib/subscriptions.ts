@@ -36,10 +36,10 @@ export function summarizeSubscriptions(rows: RecurringTransactionRow[]): Subscri
     .filter((row) => row.isActive && row.type === "EXPENSE")
     .map((row) => {
       const monthlyEquivalent = round2(countableAmount(row) * monthlyFactor(row.frequency));
-      return { ...row, monthlyEquivalent, annualCost: round2(monthlyEquivalent * 12) };
+      return { ...row, monthlyEquivalent, annualCost: round2(countableAmount(row) * (monthlyFactor(row.frequency) * 12)) };
     })
     .sort((left, right) => right.monthlyEquivalent - left.monthlyEquivalent);
 
   const totalMonthly = round2(items.reduce((sum, item) => sum + item.monthlyEquivalent, 0));
-  return { items, totalMonthly, totalAnnual: round2(totalMonthly * 12) };
+  return { items, totalMonthly, totalAnnual: round2(items.reduce((sum, item) => sum + item.annualCost, 0)) };
 }

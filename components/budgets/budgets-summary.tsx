@@ -49,7 +49,7 @@ export function BudgetsSummary({ data, month }: { data: BudgetsPageData; month?:
   });
 
   return (
-    <>
+    <section className="rounded-2xl bg-card pb-2 [&_h2]:sr-only [&_[data-testid=stat-grid]]:gap-0 [&_[data-testid=stat-grid]]:border-t [&_[data-testid=stat-grid]>div]:rounded-none [&_[data-testid=stat-grid]>div]:py-3">
       <HeroCard
         loading={loading}
         label={t("bud.hero.label")}
@@ -110,6 +110,6 @@ export function BudgetsSummary({ data, month }: { data: BudgetsPageData; month?:
           tone={exceeded.length > 0 ? "danger" : "default"}
         />
       </StatGrid>
-    </>
+    </section>
   );
 }

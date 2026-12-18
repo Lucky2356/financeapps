@@ -7,6 +7,7 @@
 import { convert, isSupportedCurrency } from "@/lib/currency";
 import { roundMoney } from "@/lib/utils";
 import { id } from "@/lib/api/local/helpers";
+import { mergeBackupPositions } from "./merge-positions";
 import { mergeRecords, sameName } from "@/lib/api/local/merge-records";
 import {
   DEFAULT_PROFILE,
@@ -120,6 +121,10 @@ export async function mergeBackup(ctx: StoreContext, body: unknown) {
     payload && typeof payload === "object" && "backup" in payload
       ? (payload as { backup?: unknown }).backup
       : payload;
+  // После подключения ключи у прежней и полученной книг совпадают.
+  // Служба уже записала общую книгу, а отложенное обновление интерфейса
+  // могло ещё не сбросить кэш. Сливать с ним нельзя — затрём чужие записи.
+  ctx.invalidateStateCache();
   if (isProfilesBackup(document)) return mergeProfiles(ctx, document, approval);
 
   const incoming = readMergeDocument(document);
@@ -148,6 +153,8 @@ function prepareMerge(
     const currency = currencies.get(row.id);
     if (currency && currency !== row.currency) throw new Error(apiText("api.merge.currencyConflict"));
   }
+  // Detect ambiguous holdings before saving any of the profiles.
+  mergeBackupPositions(target, incoming, { added: 0 });
   if (target.currency === incoming.currency) return;
   conversions.push({
     profile: profile.name,

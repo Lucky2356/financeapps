@@ -15,6 +15,8 @@ export const en: Messages = {
   "api.account.insufficient": "Not enough money in the account.",
   "api.account.notFound": "There's no such account.",
   "api.account.pick": "Choose an account.",
+  "api.account.fixedCurrency": "To change currency, open a new account and transfer the balance. Existing transactions will keep their original currency.",
+  "api.inv.mergeBlocked": "Merge paused for {ticker}. The trades do not match the shares available. Both versions have been kept. Check purchases and sales on both devices, then retry.",
   "api.account.pickActive": "Choose an existing active account.",
   "api.account.balanceNumber": "The account balance must be a number.",
   "api.account.balanceRange":
@@ -64,6 +66,8 @@ export const en: Messages = {
   "api.plan.amountRange": "Enter an amount of zero or more.",
   "api.goal.notEnough": "The goal holds less money than you're withdrawing.",
   "api.goal.notFound": "Goal not found.",
+  "api.debt.link": "Debt or category changed. Check the payment before saving.",
+  "api.debt.inUse": "Unlink the payment category in Debts first.",
   "api.debt.notFound": "There's no such debt.",
   "api.debt.settled": "This debt is already paid off.",
   "api.debt.pickAccount": "Choose the account you're paying from.",
@@ -78,6 +82,10 @@ export const en: Messages = {
   "api.inv.salePrice": "Enter a valid sale price greater than zero.",
   "api.ledger.currencyChanged": "Account currency changed. Check the amount again.",
   "api.inv.quantityPositive": "Enter a quantity greater than zero.",
+  "api.inv.linkedSale": "This credit is linked to a sale. Undo the sale in Investments.",
+  "api.inv.favoriteDebt": "Select this category in the form and confirm which debt to pay.",
+  "api.inv.recheck": "Details changed. Reopen the portfolio and check the amount.",
+  "api.inv.noCash": "Insufficient account balance.",
   "api.inv.pricePositive": "Enter an average price greater than zero.",
   "api.inv.sellTooMuch": "The portfolio holds {quantity} {ticker}; you can't sell more.",
   // Кэшбэк, поездки, вычеты, семья

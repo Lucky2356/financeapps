@@ -1,3 +1,4 @@
+import { instalment } from "@/lib/debts/instalment";
 // Долги: запись кредита или займа, платёж, автоплатежи и страница «Долги».
 
 import type { LiabilitiesPageData } from "@/lib/data";
@@ -58,6 +59,9 @@ export function upsertLiability(state: LocalState, body: unknown, method: "POST"
   ) as LiabilityRow["kind"];
   const balance = debtAmount(input.balance);
   const dueDayRaw = Number(input.dueDay);
+  if (input.paymentCategoryId && input.paymentCategoryId !== existing?.paymentCategoryId &&
+      !state.categories.some((item) => item.id === input.paymentCategoryId && item.kind === "EXPENSE"))
+    throw new Error(apiText("api.debt.link"));
   const stored: Omit<LiabilityRow, "progress"> = {
     id: method === "PUT" && input.id ? input.id : id("debt"),
     // Длиннее 100 знаков схема книги не примет — долг пропал бы при запуске.
@@ -254,16 +258,18 @@ export function autoPayDebts(state: LocalState) {
       "POST"
     );
     // paymentAmount не больше остатка — платёж снимает с долга всю сумму.
-    recordDebtApplied(state, tx.id, amount);
-    state.transactions = state.transactions.map((row) =>
-      row.id === tx.id ? { ...row, autoPaid: true } : row
-    );
+    // The same scheduled posting on two offline devices is one transaction.
+    const scheduledId = `auto-debt-${liability.id}-${monthKey(today)}`;
+    const originalId = tx.id;
+    state.transactions = state.transactions.map(row => row.id === originalId
+      ? { ...row, id: scheduledId, autoPaid: true, debtApplied: amount } : row);
+
 
     state.liabilities = state.liabilities.map((item) =>
       item.id === liability.id
         ? {
             ...item,
-            balance: Math.max(0, Math.round((item.balance - amount) * 100) / 100),
+            balance: Math.max(0, roundMoney(item.balance - amount)),
             lastPaidMonth: monthKey(today)
           }
         : item
@@ -275,7 +281,11 @@ export function autoPayDebts(state: LocalState) {
 }
 
 export function debtsPage(state: LocalState): LiabilitiesPageData {
-  const liabilities = state.liabilities.map(recomputeLiability);
+  const names = new Map(state.categories.map(c => [c.id, c.label]));
+  const liabilities = state.liabilities.map(item => ({
+    ...instalment(recomputeLiability(item), state.transactions),
+    ...(item.paymentCategoryId ? { paymentCategoryName: names.get(item.paymentCategoryId) } : {})
+  }));
   const active = activeDebts(liabilities);
   const inAppCurrency = (amount: number, currency: string) =>
     convert(amount, currency, state.currency, ratesOf(state));
@@ -300,7 +310,7 @@ export function debtsPage(state: LocalState): LiabilitiesPageData {
       original,
       repaid: roundMoney(Math.max(0, original - balance)),
       monthly: roundMoney(
-        active.reduce((sum, debt) => sum + inAppCurrency(debt.minPayment, debt.currency), 0)
+        active.reduce((sum, debt) => sum + inAppCurrency(paymentAmount(debt), debt.currency), 0)
       ),
       rate:
         balance > 0

@@ -22,6 +22,7 @@ import {
 
 /** Правка и удаление одной операции — то, что делается из строки списка. */
 export function useTransactionRowActions({
+  pageData,
   run,
   confirm,
   confirmFutureDate,
@@ -64,8 +65,8 @@ export function useTransactionRowActions({
           toast.warning(
             t("tx.toast.budgetWarning", {
               category: warning.category,
-              spent: formatCurrency(warning.spent),
-              limit: formatCurrency(warning.limit)
+              spent: formatCurrency(warning.spent, pageData.currency),
+              limit: formatCurrency(warning.limit, pageData.currency)
             })
           );
         }

@@ -21,6 +21,8 @@ export const ru: Messages = {
   "api.account.insufficient": "Недостаточно средств на счёте.",
   "api.account.notFound": "Такого счёта нет.",
   "api.account.pick": "Выберите счёт.",
+  "api.account.fixedCurrency": "Для другой валюты создайте новый счёт и переведите остаток. Так сохранятся суммы прошлых операций.",
+  "api.inv.mergeBlocked": "Объединение приостановлено. По бумаге {ticker} сделки не сходятся с остатком. Обе версии сохранены. Сверьте покупки и продажи на обоих устройствах и повторите.",
   "api.account.pickActive": "Выберите существующий активный счёт.",
   "api.account.balanceNumber": "Остаток на счёте — число.",
   "api.account.balanceRange":
@@ -69,6 +71,8 @@ export const ru: Messages = {
   "api.plan.amountRange": "Введите сумму от нуля.",
   "api.goal.notEnough": "В цели меньше денег, чем вы снимаете.",
   "api.goal.notFound": "Цель не найдена.",
+  "api.debt.link": "Долг или категория изменились. Проверьте привязку платежа.",
+  "api.debt.inUse": "Сначала отвяжите категорию платежей в разделе «Долги».",
   "api.debt.notFound": "Такого долга нет.",
   "api.debt.settled": "Этот долг уже закрыт.",
   "api.debt.pickAccount": "Выберите счёт, с которого платите.",
@@ -82,6 +86,10 @@ export const ru: Messages = {
   "api.inv.salePrice": "Введите цену продажи больше нуля.",
   "api.ledger.currencyChanged": "Валюта счёта изменилась. Проверьте сумму заново.",
   "api.inv.quantityPositive": "Введите количество больше нуля.",
+  "api.inv.linkedSale": "Это зачисление связано с продажей. Отмените продажу в инвестициях.",
+  "api.inv.favoriteDebt": "Выберите категорию в форме и подтвердите, на какой долг зачислить платёж.",
+  "api.inv.recheck": "Данные изменились. Откройте портфель заново и проверьте сумму.",
+  "api.inv.noCash": "На счёте недостаточно денег.",
   "api.inv.pricePositive": "Введите среднюю цену больше нуля.",
   "api.inv.sellTooMuch": "В портфеле {quantity} {ticker}, продать больше нельзя.",
   // Кэшбэк, поездки, вычеты, семья

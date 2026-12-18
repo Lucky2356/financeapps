@@ -1,3 +1,4 @@
+import { instalment } from "@/lib/debts/instalment";
 // Деньги в базовой валюте: таблица курсов, суммы по счетам, пересчёт операций
 // на чтение и движение баланса. На этом стоят все остальные разделы.
 
@@ -137,7 +138,7 @@ export function findOrCreateAppAccount(state: LocalState, key: string) {
 // the built-in defaults if a refresh has not populated it yet.
 export function ratesOf(state: LocalState): CurrencyRates {
   const rates = state.currencyRates;
-  return rates && Object.keys(rates).length > 0 ? rates : DEFAULT_CURRENCY_RATES;
+  return { ...DEFAULT_CURRENCY_RATES, ...rates };
 }
 
 // Sums a list of {balance, currency} items into the base currency (RUB) so a
@@ -156,6 +157,10 @@ export function sumInBase(
 }
 
 type LiabilityInBase = {
+  name: string;
+  id: string;
+  lastPaidMonth?: string;
+  remainingDue?: number;
   balance: number;
   originalAmount: number;
   minPayment: number;
@@ -172,6 +177,7 @@ type LiabilityInBase = {
  * долги туда не входили.
  */
 export function debtInBase<T extends LiabilityInBase>(state: LocalState, liability: T): T {
+  liability = instalment(liability, state.transactions);
   if (liability.currency === state.currency) return liability;
   const rates = ratesOf(state);
   const inBase = (amount: number) =>
@@ -181,6 +187,7 @@ export function debtInBase<T extends LiabilityInBase>(state: LocalState, liabili
     balance: inBase(liability.balance),
     originalAmount: inBase(liability.originalAmount),
     minPayment: inBase(liability.minPayment),
+    ...(liability.remainingDue ? { remainingDue: inBase(liability.remainingDue) } : {}),
     currency: state.currency
   };
 }
@@ -200,7 +207,18 @@ export function debtInBase<T extends LiabilityInBase>(state: LocalState, liabili
  * happens here, once, on the way into the read paths; a ledger already in one
  * currency is handed back untouched and pays nothing for this.
  */
+export function saleIds(state: LocalState) {
+  const ids = new Set<string>();
+  for (const event of state.realizedInvestmentEvents ?? []) {
+    if (event.type === "SELL" && event.soldFrom?.transactionId) ids.add(event.soldFrom.transactionId);
+  }
+  return ids;
+}
+
 export function inBase(state: LocalState): LocalState {
+  const sales = saleIds(state);
+  if (sales.size) state = { ...state, transactions: state.transactions.map(row =>
+    sales.has(row.id) ? { ...row, investmentSale: true } : row) };
   const context = baseAmountContext(state.accounts, ratesOf(state), state.currency);
   if (isSingleCurrency(context)) return state;
 
@@ -217,6 +235,5 @@ export function inBase(state: LocalState): LocalState {
 }
 
 export function countingState(state: LocalState, includeTransfers: boolean): LocalState {
-  if (includeTransfers) return state;
-  return { ...state, transactions: countableRows(state.transactions, false) };
+  return { ...state, transactions: countableRows(state.transactions, includeTransfers) };
 }

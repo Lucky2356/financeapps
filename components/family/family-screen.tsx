@@ -74,7 +74,7 @@ export function FamilyScreen() {
   const members = data.members;
   const picture = data.picture;
   const byId = new Map(members.map((member) => [member.id, member]));
-  const money = (value: number) => formatCurrency(value);
+  const money = (value: number) => formatCurrency(value, data.currency);
   const monthLabel = new Date(`${month}-01T12:00:00`).toLocaleDateString(
     locale === "en" ? "en-GB" : "ru-RU",
     { month: "long", year: "numeric" }

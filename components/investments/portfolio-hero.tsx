@@ -2,10 +2,11 @@
 
 import { Coins, HandCoins, TrendingUp, Wallet } from "lucide-react";
 
-import { HeroCard } from "@/components/ui/hero-card";
+import { AnimatedValue } from "@/components/ui/animated-value";
 import { StatGrid } from "@/components/ui/stat-grid";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatCurrency, formatDecimal } from "@/lib/format";
+import { dayMove } from "@/lib/investments/day-move";
 import { useI18n } from "@/lib/i18n/context";
 import type { InvestmentData } from "@/types/finance";
 
@@ -18,6 +19,7 @@ export function PortfolioHero({
   rubPerUnit = 1,
   dayChangeByTicker,
   totals,
+  detailed = false,
   history
 }: {
   portfolio: InvestmentData["portfolio"];
@@ -25,6 +27,7 @@ export function PortfolioHero({
   rubPerUnit?: number;
   dayChangeByTicker: Map<string, number>;
   totals?: InvestmentData["totals"];
+  detailed?: boolean;
   history?: InvestmentData["history"];
 }) {
   const { t } = useI18n();
@@ -37,31 +40,48 @@ export function PortfolioHero({
   const pnl = portfolio.reduce((sum, p) => sum + p.pnl, 0);
   const returnPct = cost > 0 ? (pnl / cost) * 100 : 0;
   // Весь доход: бумажный + с продаж + выплаты. Без данных — только бумажный.
-  const totalIncome = totals ? totals.total : pnl;
+  const totalIncome = totals ? totals.total : pnl / rubPerUnit;
 
-  // Today's absolute move = Σ position value × its day-change%; only positions
-  // with a known day-change contribute (best-effort, from board/watchlist).
-  let dayAbs = 0;
-  let dayBase = 0;
-  for (const p of portfolio) {
-    const ch = dayChangeByTicker.get(p.ticker);
-    if (ch === undefined) continue;
-    dayAbs += p.currentValue * (ch / 100);
-    dayBase += p.currentValue;
+  const { previous: dayBase, delta: dayAbs, percent: dayPct } = dayMove(portfolio, dayChangeByTicker);
+
+  if (!detailed) {
+    const values = history?.slice(-60).map(point => point.value) ?? [];
+    const min = Math.min(...values);
+    const span = Math.max(...values) - min;
+    return (
+      <section className="flex items-center justify-between gap-4 rounded-2xl bg-card px-4 py-4 sm:px-5 sm:py-5">
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">{t("inv.hero.value")}</p>
+          <p className="num mt-1 text-[clamp(1.75rem,7vw,2.5rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
+            <AnimatedValue text={formatCurrency(value / rubPerUnit, currency)} />
+          </p>
+          <p className="num mt-2 flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="text-muted-foreground">{t("design.openResult")}</span>
+            <span className={pnl >= 0 ? "font-semibold text-success" : "font-semibold text-destructive"}>
+              {pnl >= 0 ? "+" : ""}{formatCurrency(pnl / rubPerUnit, currency)} ({formatDecimal(returnPct, 2)}%)
+            </span>
+
+          </p>
+          <p className="num mt-1 text-sm text-muted-foreground">
+            {t("inv.invested")} <span className="font-medium text-foreground">{formatCurrency(cost / rubPerUnit, currency)}</span>
+            
+          </p>
+          {dayBase > 0 && <p className="num mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="text-muted-foreground">{t("design.day")}</span>
+            <span className={dayAbs >= 0 ? "text-success" : "text-destructive"}>
+              {dayAbs >= 0 ? "+" : ""}{formatCurrency(dayAbs / rubPerUnit, currency)} ({formatDecimal(dayPct, 2)}%)
+            </span>
+          </p>}
+        </div>
+        {values.length > 1 && <svg viewBox="0 0 240 72" className="hidden h-20 w-1/3 shrink-0 text-primary sm:block" aria-hidden="true">
+          <polyline fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"
+            points={values.map((v,i) => [240*i/(values.length-1),span ? 68-(v-min)*64/span : 36].join(",")).join(" ")} />
+        </svg>}
+      </section>
+    );
   }
-  const dayPct = dayBase > 0 ? (dayAbs / dayBase) * 100 : 0;
-
   return (
     <>
-      <HeroCard
-        label={t("inv.hero.value")}
-        value={formatCurrency(value / rubPerUnit, currency)}
-        caption={t("inv.hero.caption", { count: portfolio.length })}
-        changePercent={dayBase > 0 ? dayPct : null}
-        // Спарклайн — из снимков по дням. Раньше сюда шли стоимости позиций
-        // подряд, и «график» рисовал не время, а порядок бумаг в списке.
-        trend={history && history.length >= 2 ? history.slice(-60).map((p) => p.value) : undefined}
-      />
       <StatGrid title={t("dash.widget.overview")}>
         <StatTile
           label={t("inv.pnlLabel")}

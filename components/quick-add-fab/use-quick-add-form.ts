@@ -35,6 +35,8 @@ export function useQuickAddForm({
   // useful.
   const [type, setType] = useState<QuickAddType>("EXPENSE");
   const [accountId, setAccountId] = useState("");
+  const [entryCurrency, setEntryCurrency] = useState("");
+  const [rateOverride, setRateOverride] = useState<{ pair: string; value: string } | null>(null);
   const [toAccountId, setToAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   // Inline creation state
@@ -93,6 +95,8 @@ export function useQuickAddForm({
   const filteredCategories = refs.categories.filter((c) => c.kind === type);
 
   function changeType(next: QuickAddType) {
+    if (next === type) return;
+    setRateOverride(null);
     setType(next);
     // Категории у каждого типа свои — берём ту, что была у последней
     // операции этого типа.
@@ -165,6 +169,7 @@ export function useQuickAddForm({
     refs,
     reloadRefs,
     setRefs,
+    entryCurrency, setEntryCurrency, rateOverride, setRateOverride,
     activeAccounts,
     filteredCategories,
     changeType,

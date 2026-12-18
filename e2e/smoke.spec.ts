@@ -13,11 +13,12 @@ test.describe("desktop static build", () => {
     await page.goto("/transactions");
     // TransactionManager renders these once the client-side LocalApiClient
     // resolves — proves data wiring works in the exported build without a backend.
-    // The filters are the list's own line now, the period being the two dates
-    // themselves. Located by attribute rather than by role: on a first run the
-    // onboarding tour is open, and a modal takes the rest of the page out of
-    // the accessibility tree.
-    await expect(page.locator('main [aria-label="С"]')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('main [aria-label="Тип"]')).toBeVisible();
+    // The first-run tour may cover the controls. Hydration puts the compact
+    // filter bar on screen with the period fields collapsed.
+    const period = page.getByTestId("tx-period-toggle");
+    await expect(period).toBeVisible({ timeout: 15_000 });
+    await expect(period).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('main [aria-label="С"]')).toBeAttached();
+    await expect(page.locator('main [aria-label="Тип"]')).toBeAttached();
   });
 });

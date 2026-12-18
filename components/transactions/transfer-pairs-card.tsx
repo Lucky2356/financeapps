@@ -43,7 +43,7 @@ export function TransferPairsCard({ planHint = false }: { planHint?: boolean } =
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const { data, reload } = useApiPageData(
-    { pairs: [] },
+    { pairs: [], currencies: {} },
     `/transfer-pairs?dismissed=${encodeURIComponent(dismissed.join(","))}`
   );
   const pairs = data.pairs ?? [];
@@ -135,7 +135,7 @@ export function TransferPairsCard({ planHint = false }: { planHint?: boolean } =
               >
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="font-medium tabular-nums">
-                    {formatCurrency(pair.expense.amount)} · {pair.expense.account.label} →{" "}
+                    {formatCurrency(pair.expense.amount, data.currencies?.[pair.expense.account.id])} · {pair.expense.account.label} →{" "}
                     {pair.income.account.label}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">

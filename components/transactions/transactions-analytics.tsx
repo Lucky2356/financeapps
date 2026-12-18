@@ -114,19 +114,21 @@ export function TransactionsAnalytics() {
     : [];
 
   return (
-    <Card>
+    <Card data-analytics-open={open} className="min-w-0">
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="flex min-h-12 w-full items-center justify-between gap-3 p-4 text-left"
+        aria-label={t("txa.title")}
+        className="flex min-h-11 w-full items-center justify-between gap-1 px-2 py-2 text-left text-sm sm:px-3"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <BarChart3 className="size-4 shrink-0 text-primary" />
-          <span className="truncate font-semibold">{t("txa.title")}</span>
+          <BarChart3 className="hidden size-4 shrink-0 text-primary sm:block" />
+          <span className="font-medium sm:hidden">{t("nav.analytics")}</span>
+          <span className="hidden font-medium sm:block">{t("txa.title")}</span>
         </span>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-          <span className="hidden sm:inline">{open ? t("txa.hide") : t("txa.show")}</span>
+          <span className="hidden lg:inline">{open ? t("txa.hide") : t("txa.show")}</span>
           {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
         </span>
       </button>
@@ -160,18 +162,18 @@ export function TransactionsAnalytics() {
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
                   <p className="mb-2 text-sm font-medium">{t("txa.cashflow")}</p>
-                  <CashflowChart data={data.monthlyCashflow} />
+                  <CashflowChart data={data.monthlyCashflow} currency={currency} />
                 </div>
                 <div>
                   <p className="mb-2 text-sm font-medium">{t("txa.byCategory")}</p>
-                  <ExpenseCategoryChart
+                  <ExpenseCategoryChart currency={currency}
                     data={toSlices(data.topExpenseCategories, t("section.other"))}
                   />
                 </div>
                 {data.topIncomeCategories.length > 0 ? (
                   <div>
                     <p className="mb-2 text-sm font-medium">{t("txa.incomeByCategory")}</p>
-                    <ExpenseCategoryChart
+                    <ExpenseCategoryChart currency={currency}
                       data={toSlices(data.topIncomeCategories, t("section.other"))}
                     />
                   </div>

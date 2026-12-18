@@ -49,10 +49,14 @@ export function metricHref(key: string, today: Date = new Date()): string | unde
 // русские подписи. Вместо них — заглушки той же формы, чтобы экран не прыгал.
 export function DashboardOverview({
   data,
+  afterCapital,
+  includeTransfers = false,
   loading = false
 }: {
   data: DashboardData;
   loading?: boolean;
+  afterCapital?: React.ReactNode;
+  includeTransfers?: boolean;
 }) {
   const { t } = useI18n();
   const healthTone =
@@ -70,6 +74,22 @@ export function DashboardOverview({
   // Net worth is the headline; the month's four figures fill the overview grid
   // beneath it. Icons are matched by metric key, so a metric the API stops
   // sending simply drops out of the grid instead of showing the wrong glyph.
+  function ledgerLink(key: string) {
+    const href = metricHref(key);
+    if (!href?.startsWith("/transactions")) return href;
+    const [path, query] = href.split("?");
+    const filters = new URLSearchParams(query);
+    if (key === "freeCash") {
+      const month = periodRange("thisMonth");
+      if (month) {
+        filters.set("from", month.from);
+        filters.set("to", month.to);
+      }
+      filters.set("excludeSales", "1");
+    }
+    filters.set(includeTransfers ? "includeTransfers" : "excludeTransfers", "1");
+    return `${path}?${filters}`;
+  }
   const tiles = data.metrics
     .map((metric) => {
       const icon = METRIC_ICON[metric.key ?? ""];
@@ -86,7 +106,7 @@ export function DashboardOverview({
         : t("dash.health.critical");
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-2 sm:space-y-3">
       {/* The one painted card in the app — the home screen's privilege. */}
       <HeroCard
         variant="accent"
@@ -98,6 +118,7 @@ export function DashboardOverview({
         loading={loading}
       />
 
+      {afterCapital}
       <StatGrid title={t("dash.widget.overview")}>
         {tiles.map((tile) => (
           <StatTile
@@ -108,7 +129,8 @@ export function DashboardOverview({
             loading={loading}
             icon={tile.icon}
             tone={toTone(tile.tone)}
-            href={metricHref(tile.key ?? "")}
+            compact
+            href={ledgerLink(tile.key ?? "")}
           />
         ))}
       </StatGrid>
@@ -131,7 +153,7 @@ export function DashboardOverview({
       ) : (
         <Link
           href="/analytics"
-          className="flex items-center gap-4 rounded-lg border bg-card p-4 shadow-soft transition-colors hover:border-primary/40 hover:bg-foreground/[0.03] sm:p-5"
+          className="flex items-center gap-3 rounded-xl bg-card p-3 transition-colors hover:border-primary/40 hover:bg-foreground/[0.03] sm:p-5"
         >
           {data.health.noData ? (
             // Nothing to score yet: a dash is honest, a full dial saying "100 —
@@ -140,14 +162,14 @@ export function DashboardOverview({
               —
             </span>
           ) : (
-            <HealthGauge score={data.health.score} tone={healthTone} size={92} strokeWidth={8} />
+            <HealthGauge score={data.health.score} tone={healthTone} size={70} strokeWidth={7} />
           )}
           <div className="min-w-0">
             <p className="text-[13px] text-muted-foreground">{t("dash.health")}</p>
             <p className="mt-0.5 text-base font-semibold">
               {data.health.noData ? t("dash.health.noData") : healthLabel}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{data.health.summary}</p>
+            <p className="mt-1 hidden text-sm text-muted-foreground sm:block">{data.health.summary}</p>
           </div>
         </Link>
       )}

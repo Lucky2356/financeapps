@@ -42,26 +42,26 @@ export function MobileTopBar() {
     <header className="sticky top-0 z-40 bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),var(--fa-safe-top,0px),0.75rem)] backdrop-blur md:hidden">
       <div className="flex items-center justify-between gap-3">
         <h1 className="min-w-0 truncate text-lg font-semibold">{screenTitle}</h1>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 gap-0.5">
           {/* Состояние синхронизации — и на телефоне: без него об ошибке
               связи узнавали, только зайдя в настройки. Пустое место, если
               синхронизация выключена и споров нет. */}
           <SyncStatusIndicator />
-          <AmountsToggle className="border border-border" />
+          <AmountsToggle className="size-11 border-transparent" />
           <button
             type="button"
             aria-label={t("shell.search")}
             onClick={() => window.dispatchEvent(new Event("command-palette-open"))}
-            className="flex size-9 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
+            className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.07]"
           >
-            <Search className="size-[17px]" />
+            <Search className="size-5" />
           </button>
           <Link
             href="/settings"
             aria-label={t("nav.settings")}
-            className="flex size-9 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-foreground/[0.07]"
+            className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/[0.07]"
           >
-            <Settings className="size-[17px]" />
+            <Settings className="size-5" />
           </Link>
         </div>
       </div>
@@ -109,17 +109,14 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={t("set.sections")}
-      className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t bg-background px-1 pb-[max(env(safe-area-inset-bottom),0.625rem)] pt-2.5 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t bg-background px-1 pb-[max(env(safe-area-inset-bottom),0.625rem)] pt-1.5 md:hidden"
     >
       {primaryItems.slice(0, 2).map(navItem)}
       <button
         type="button"
         aria-label={t("qa.fabAria")}
         onClick={() => window.dispatchEvent(new Event("quick-add-open"))}
-        // Lifted out of the bar so it reads as the one primary action. The ring
-        // is the bar's own colour, which turns the overlap into a deliberate
-        // notch instead of a circle that happens to sit on the edge.
-        className={cn(FAB_RING, "-mt-7 flex size-14 shrink-0")}
+        className={cn(FAB_RING, "-mt-1 flex size-12 shrink-0")}
       >
         <Plus className="size-6" strokeWidth={2.2} />
       </button>

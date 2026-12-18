@@ -130,6 +130,8 @@ export function updateSettings(state: LocalState, body: unknown) {
  */
 export function rebaseAmounts(state: LocalState, from: string, to: string, rates = ratesOf(state)) {
   const move = (amount: number) => roundMoney(convert(amount, from, to, rates));
+  state.cashbackRules = (state.cashbackRules ?? []).map(rule =>
+    rule.limit === undefined ? rule : { ...rule, limit: move(rule.limit) });
   state.goals = state.goals.map((goal) => ({
     ...goal,
     targetAmount: move(goal.targetAmount),

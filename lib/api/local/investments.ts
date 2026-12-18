@@ -1,12 +1,12 @@
 // Портфель: бумаги и лоты, продажи и дивиденды, целевые доли, рыночные
 // сигналы, выплаты и стоимость портфеля.
 
-import { subMonths } from "date-fns";
+import { addMonths, subMonths } from "date-fns";
 import { id, routeOf, toFormObject } from "@/lib/api/local/helpers";
 import { isUsableLot, parsePurchaseLots, sortLots, summarizeLots } from "@/lib/investments/lots";
 import type { MarketAlert } from "@/lib/market/alerts";
 import { buildAssetKindStructure, buildSectorStructure } from "@/lib/data/derive";
-import { convert, isSupportedCurrency, rateFor, type CurrencyRates } from "@/lib/currency";
+import { convert, isSupportedCurrency, rateFor } from "@/lib/currency";
 import { percent, roundMoney } from "@/lib/utils";
 import { translate } from "@/lib/i18n/catalog";
 import { getClientLocale } from "@/lib/i18n/client-locale";
@@ -18,19 +18,17 @@ import {
 import type { MarketSecurity } from "@/services/market/MarketDataService";
 import { sectorForTicker } from "@/lib/market/sectors";
 import { isoDay } from "@/lib/net-worth-snapshots";
+import { summarizeDividendIncome } from "@/lib/investments/dividends";
 import { sellGain } from "@/services/InvestmentTaxReportService";
 import type {
   ExpectedDividend,
   InvestmentData,
   PurchaseLot,
-  RealizedInvestmentEvent,
   TargetAllocation
 } from "@/types/finance";
 import type { LocalState } from "@/lib/api/local/state";
-import { findOrCreateAppCategory, ratesOf } from "@/lib/api/local/money";
-import { dataText } from "@/lib/i18n/data-text";
-import { upsertTransaction, deleteTransaction } from "@/lib/api/local/ledger";
-import { apiText, moneyRangeText } from "@/lib/i18n/api-text";
+import { applyBalance, ratesOf } from "@/lib/api/local/money";
+import { apiText } from "@/lib/i18n/api-text";
 
 /**
  * Что портфель берёт с биржи. Запрашивается ДО очереди записей, как и
@@ -129,6 +127,17 @@ export function investmentWriteMarket(state: LocalState, body: unknown): Promise
  * само по сети не ходит: оно идёт в очереди записей.
  */
 export const INVESTMENT_ACTIONS = {
+  reversePurchaseDebit: (state: LocalState, body: unknown) => {
+    const row = state.investments.purchaseDebits?.find(d => d.id === toFormObject(body).debitId);
+    if (!row || row.reversedOn) throw new Error(apiText("api.inv.recheck"));
+    const account = state.accounts.find(a => a.id === row.accountId && !a.isArchived && a.currency === "RUB");
+    if (!account) throw new Error(apiText("api.account.pickActive"));
+    applyBalance(state, account.id, row.amount);
+    state.investments.purchaseDebits = state.investments.purchaseDebits?.map(item =>
+      item.id === row.id ? { ...item, reversedOn: isoDay(new Date()) } : item
+    );
+    return { updated: 1 };
+  },
   refreshMarket: (state: LocalState, _body: unknown, market: InvestmentMarket) => {
     state.investments = buildInvestmentsPage(state, market);
     // Раньше «MOCK» писалось всегда, когда переменная не равна "moex", — хотя
@@ -231,7 +240,22 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
   // The form sends EITHER a list of purchases (the app works out the weighted
   // average) OR a quantity and an average typed in by hand. Lots win when both
   // arrive, because they are the source the average is derived from.
-  const lots = parsePurchaseLots(input.lots);
+  const purchases = parsePurchaseLots(input.lots);
+  // Only newly entered lots can move cash. Editing the full holding never posts a debit.
+  const buying = action === "purchase";
+  if (buying && (!purchases.length || Number(input.expectedQuantity) !== (held?.quantity ?? 0)))
+    throw new Error(apiText("api.inv.recheck"));
+  if (input.debitAccount && !buying) throw new Error(apiText("api.inv.recheck"));
+  const prior = buying && held
+    ? held.lots?.length ? held.lots : [{
+        date: isoDay(new Date()), quantity: held.quantity, price: held.averageBuyPrice
+      }]
+    : [];
+  const lots = [...prior, ...purchases.map((lot, index) => {
+    if (action === "addLot" && index < purchases.length - 1)
+      return held?.lots?.[index] ?? lot;
+    return buying || action === "addLot" ? { ...lot, tradeId: id("lot") } : lot;
+  })];
   const fromLots = lots.length > 0 ? summarizeLots(lots) : null;
   const quantity = fromLots ? fromLots.quantity : Number(input.quantity);
   const averageBuyPrice = fromLots ? fromLots.averageBuyPrice : Number(input.averageBuyPrice);
@@ -266,6 +290,19 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
     share: 0,
     risk: security.risk
   };
+  if (input.debitAccount) {
+    const account = state.accounts.find(a => a.id === input.debitAccount && !a.isArchived && a.currency === "RUB");
+    if (!account) throw new Error(apiText("api.account.pickActive"));
+    const amount = summarizeLots(purchases).totalCost;
+    if (!Number.isFinite(amount) || amount <= 0 || amount !== Number(input.confirmedCost) ||
+        Number(input.expectedBalance) !== account.balance || input.confirmTicker !== ticker)
+      throw new Error(apiText("api.inv.recheck"));
+    if (account.balance < amount) throw new Error(apiText("api.inv.noCash"));
+    applyBalance(state, account.id, -amount);
+    state.investments.purchaseDebits = [{
+      id: id("buy"), ticker, accountId: account.id, accountName: account.name, amount, date: isoDay(new Date())
+    }, ...(state.investments.purchaseDebits ?? [])];
+  }
   state.investments.portfolio = [
     position,
     ...state.investments.portfolio.filter((item) => item.ticker !== ticker)
@@ -274,251 +311,7 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
   return state.investments.portfolio.find((item) => item.ticker === ticker);
 }
 
-// Realized investment events (desktop tax ledger): sells and dividends.
-export function investmentEventsPage(state: LocalState): {
-  events: RealizedInvestmentEvent[];
-  currency: string;
-  rates: CurrencyRates;
-} {
-  // The rates travel with the events: a sale booked in dollars has to be
-  // brought to the app's currency before the tax scale means anything.
-  return {
-    events: [...(state.realizedInvestmentEvents ?? [])],
-    currency: state.currency,
-    rates: ratesOf(state)
-  };
-}
-
-export function addRealizedEvent(state: LocalState, body: unknown): RealizedInvestmentEvent {
-  const input = toFormObject(body);
-  const requestedCurrency = String(input.currency ?? "").toUpperCase();
-  const event: RealizedInvestmentEvent = {
-    id: id("revent"),
-    type: input.type === "DIVIDEND" ? "DIVIDEND" : "SELL",
-    ticker:
-      String(input.ticker ?? "")
-        .trim()
-        .toUpperCase() || "—",
-    name: String(input.name ?? "").trim(),
-    date: String(input.date ?? "").slice(0, 10) || isoDay(new Date()),
-    quantity: Math.max(Number(input.quantity ?? 0), 0),
-    sellPrice: Math.max(Number(input.sellPrice ?? 0), 0),
-    buyPrice: Math.max(Number(input.buyPrice ?? 0), 0),
-    amount: Math.max(Number(input.amount ?? 0), 0),
-    fee: Math.max(Number(input.fee ?? 0), 0),
-    currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency
-  };
-  if (event.type === "DIVIDEND" && (!Number.isFinite(event.amount) || event.amount <= 0))
-    throw new Error(moneyRangeText());
-  if (event.type === "SELL") {
-    if (Number(input.fee) < 0 || Number(input.buyPrice) < 0)
-      throw new Error(apiText("api.inv.saleCosts"));
-    if (!Number.isFinite(event.quantity) || event.quantity < 0.000001)
-      throw new Error(apiText("api.inv.quantityPositive"));
-    if (
-      event.sellPrice <= 0 ||
-      ![event.fee, event.buyPrice, event.quantity * event.sellPrice].every(Number.isFinite)
-    ) throw new Error(apiText("api.inv.salePrice"));
-  }
-  state.realizedInvestmentEvents = [event, ...(state.realizedInvestmentEvents ?? [])];
-  if (event.type === "SELL") applySale(state, event, input.accountId);
-  return event;
-}
-
-/**
- * Количество бумаг — до шести знаков, как в summarizeLots, а не до копеек:
- * доли биткоина и дробные акции бывают тысячными. roundMoney превращал остаток
- * 0,004 после продажи 0,006 из 0,01 в ноль — позиция пропадала из портфеля.
- */
-function roundQuantity(value: number): number {
-  return Number(value.toFixed(6));
-}
-
-/**
- * A sale leaves the portfolio as well as the tax ledger.
- *
- * Recording one used to do neither: the shares stayed in the holdings, the
- * money never arrived anywhere, and the same gain was counted twice — once as
- * realized in the report and again in the "if you sold today" estimate, which
- * values what is still held. The position is written down here, oldest lots
- * first (a share bought in 2023 is the one being sold, and that is what the
- * tax on it is based on), and the proceeds can land on a chosen account as an
- * ordinary income row so the money is somewhere the owner can see it.
- */
-export function applySale(state: LocalState, event: RealizedInvestmentEvent, accountId?: string) {
-  const position = state.investments.portfolio.find((item) => item.ticker === event.ticker);
-  // Бумаги нет в портфеле (её не заводили или уже убрали) — портфель не
-  // трогается, но деньги за неё всё равно приходят на названный счёт. Раньше
-  // продажа тут и заканчивалась: запись в налоговом журнале была, денег нигде.
-  if (position && event.quantity > 0) takeFromPortfolio(state, event, position);
-  postProceeds(state, event, accountId);
-}
-
-function takeFromPortfolio(
-  state: LocalState,
-  event: RealizedInvestmentEvent,
-  position: InvestmentData["portfolio"][number]
-) {
-  if (event.quantity > position.quantity)
-    throw new Error(
-      apiText("api.inv.sellTooMuch", {
-        quantity: position.quantity,
-        ticker: position.ticker
-      })
-    );
-
-  const left = roundQuantity(position.quantity - event.quantity);
-  // The lots the sold shares came out of, oldest first. Both halves are kept:
-  // what stays in the position, and what left it — the latter so deleting the
-  // record can put the shares back where they were.
-  let remaining = event.quantity;
-  const kept: PurchaseLot[] = [];
-  const taken: PurchaseLot[] = [];
-  for (const lot of sortLots(position.lots ?? [])) {
-    const off = Math.min(lot.quantity, Math.max(remaining, 0));
-    remaining = roundQuantity(remaining - off);
-    if (off > 0) taken.push({ ...lot, quantity: off });
-    const rest = roundQuantity(lot.quantity - off);
-    if (rest > 0) kept.push({ ...lot, quantity: rest });
-  }
-  // What is left cost what the lots behind it cost. Selling the oldest — the
-  // cheapest, as a rule — raises the average of everything still held, and
-  // carrying the old average forward reported a profit on shares that never
-  // earned it.
-  const average = kept.length ? summarizeLots(kept).averageBuyPrice : position.averageBuyPrice;
-
-  state.investments = {
-    ...state.investments,
-    portfolio:
-      left > 0
-        ? state.investments.portfolio.map((item) =>
-            item.ticker === position.ticker
-              ? {
-                  ...item,
-                  quantity: left,
-                  averageBuyPrice: average,
-                  currentValue: roundMoney(item.currentPrice * left),
-                  // Прибыль — по чистой цене, без НКД, как в buildInvestmentsPage.
-                  pnl: roundMoney(
-                    (item.currentPrice - (item.accruedInterest ?? 0) - average) * left
-                  ),
-                  ...(kept.length ? { lots: kept } : {})
-                }
-              : item
-          )
-        : state.investments.portfolio.filter((item) => item.ticker !== position.ticker)
-  };
-  // Everything the sale changed, so it can be changed back — a sale typed by
-  // mistake used to be undeletable in the only way that mattered: the record
-  // went, the shares did not come back.
-  // Цена покупки для налога — из тех самых лотов, что ушли (FIFO), если её не
-  // ввели руками. Раньше её всегда вводили сами, и налог мог считаться с одной
-  // цены, а портфель списывался по другой.
-  if (!(event.buyPrice > 0)) {
-    const rubles = taken.length ? summarizeLots(taken).averageBuyPrice : position.averageBuyPrice;
-    event.buyPrice = convert(rubles, "RUB", event.currency, ratesOf(state));
-  }
-  event.soldFrom = {
-    averageBuyPrice: position.averageBuyPrice,
-    ...(taken.length ? { lots: taken } : {}),
-    ...(left > 0 ? {} : { position })
-  };
-}
-
-function postProceeds(state: LocalState, event: RealizedInvestmentEvent, accountId?: string) {
-  // Where the money went, if the owner said. Without an account the sale is
-  // still recorded — some people keep the cash with the broker and track it
-  // as a position of its own.
-  if (!accountId) return;
-  // Named an account that no longer takes money? Say so. Passing over it left
-  // the shares sold and the proceeds nowhere at all.
-  const account = state.accounts.find((item) => item.id === accountId && !item.isArchived);
-  if (!account) throw new Error(apiText("api.account.pickActive"));
-  const proceeds = roundMoney(event.quantity * event.sellPrice - event.fee);
-  if (proceeds <= 0) throw new Error(apiText("api.inv.saleCosts"));
-  const category = findOrCreateAppCategory(state, "data.cat.investments", "INCOME");
-  const posted = upsertTransaction(
-    state,
-    {
-      amount: String(
-        roundMoney(convert(proceeds, event.currency, account.currency, ratesOf(state)))
-      ),
-      type: "INCOME",
-      accountId: account.id,
-      categoryId: category.id,
-      date: event.date,
-      description: dataText("data.tx.sale", undefined, { ticker: event.ticker })
-    },
-    "POST"
-  );
-  // Продажа бумаги не из портфеля помнит только операцию с деньгами:
-  // `outsidePortfolio` говорит undoSale, что бумаги возвращать некуда.
-  event.soldFrom = {
-    ...(event.soldFrom ?? { averageBuyPrice: 0, outsidePortfolio: true }),
-    transactionId: posted.id
-  };
-}
-
-/**
- * Deleting a sale puts back what recording it took away.
- *
- * Until this existed the two halves disagreed: creating the record emptied
- * the position and posted the money, deleting it only dropped a line from the
- * tax ledger. A mistyped sale could be removed from the report and still be
- * missing from the portfolio for good.
- */
-export function undoSale(state: LocalState, event: RealizedInvestmentEvent) {
-  const sold = event.soldFrom;
-  if (!sold) return;
-  if (sold.transactionId) deleteTransaction(state, sold.transactionId);
-  if (sold.outsidePortfolio) return;
-
-  const current = state.investments.portfolio.find((item) => item.ticker === event.ticker);
-  if (!current) {
-    // The sale emptied the position out of the portfolio, so the row itself
-    // is what comes back.
-    if (sold.position)
-      state.investments = {
-        ...state.investments,
-        portfolio: [...state.investments.portfolio, sold.position]
-      };
-    return;
-  }
-
-  // Merge the lots back only when the position still keeps lots — half a set
-  // of them would not add up to the quantity beside it.
-  //
-  // Позиция продавалась без покупок (количество и средняя руками), а лоты
-  // появились потом — «Докупить» сделал из остатка первый лот. Проданные бумаги
-  // возвращаются тогда отдельным лотом по прежней средней: без него количество
-  // было бы больше суммы лотов, и следующая докупка, считающая по лотам,
-  // теряла вернувшиеся бумаги.
-  const returned: PurchaseLot[] = sold.lots?.length
-    ? sold.lots
-    : current.lots?.length && sold.averageBuyPrice > 0
-      ? [{ date: event.date, quantity: event.quantity, price: sold.averageBuyPrice }]
-      : [];
-  const lots =
-    current.lots && returned.length ? sortLots([...current.lots, ...returned]) : current.lots;
-  const quantity = roundQuantity(current.quantity + event.quantity);
-  const average = lots?.length ? summarizeLots(lots).averageBuyPrice : sold.averageBuyPrice;
-  state.investments = {
-    ...state.investments,
-    portfolio: state.investments.portfolio.map((item) =>
-      item.ticker === event.ticker
-        ? {
-            ...item,
-            quantity,
-            averageBuyPrice: average,
-            currentValue: roundMoney(item.currentPrice * quantity),
-            // Прибыль — по чистой цене, без НКД, как в buildInvestmentsPage.
-            pnl: roundMoney((item.currentPrice - (item.accruedInterest ?? 0) - average) * quantity),
-            ...(lots?.length ? { lots } : {})
-          }
-        : item
-    )
-  };
-}
+export { addRealizedEvent, applySale, investmentEventsPage, undoSale } from "./investment-sales";
 
 export function addExpectedDividend(state: LocalState, body: unknown): ExpectedDividend {
   const input = toFormObject(body);
@@ -532,6 +325,9 @@ export function addExpectedDividend(state: LocalState, body: unknown): ExpectedD
     name: String(input.name ?? "").trim(),
     date: String(input.date ?? "").slice(0, 10) || isoDay(new Date()),
     amount: Math.max(Number(input.amount ?? 0), 0),
+    ...(input.type === "DIVIDEND" && Number.isFinite(Number(input.grossAmount)) &&
+      Number(input.grossAmount) >= Number(input.amount)
+      ? { grossAmount: Number(input.grossAmount) } : {}),
     currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency
   };
   state.expectedDividends = [dividend, ...(state.expectedDividends ?? [])].sort((a, b) =>
@@ -589,11 +385,12 @@ export function setTargetAllocations(
 export async function payoutsPage(state: LocalState) {
   const provider = createMarketDataProvider();
   const today = isoDay(new Date());
-  const yearAhead = isoDay(new Date(Date.now() + 365 * 86_400_000));
+  const yearAhead = isoDay(addMonths(new Date(), 12));
   const recentFrom = isoDay(new Date(Date.now() - 90 * 86_400_000));
   const received = (state.realizedInvestmentEvents ?? []).filter(
     (event) => event.type === "DIVIDEND"
   );
+  const rates = ratesOf(state);
   const positions = state.investments.portfolio;
   const found: Array<{
     ticker: string;
@@ -617,14 +414,14 @@ export async function payoutsPage(state: LocalState) {
             name: position.name,
             kind: payout.kind,
             date: payout.date,
-            perShare: payout.perShare,
+            perShare: convert(payout.perShare, payout.currency, state.currency, rates),
             quantity: position.quantity,
             amount: roundMoney(
               convert(
                 payout.perShare * position.quantity,
                 payout.currency,
                 state.currency,
-                ratesOf(state)
+                rates
               )
             )
           });
@@ -653,6 +450,18 @@ export async function payoutsPage(state: LocalState) {
   };
 }
 
+export function dividendIncome(state: LocalState) {
+  const rates = ratesOf(state);
+  return summarizeDividendIncome((state.realizedInvestmentEvents ?? [])
+    .filter(event => event.type === "DIVIDEND")
+    .map(event => ({
+      type: event.type,
+      date: event.date,
+      ticker: event.ticker,
+      amount: convert(event.amount, event.currency || state.currency, state.currency, rates)
+    })));
+}
+
 /**
  * Весь доход от вложений, а не только «бумажный»: бумажная прибыль того, что
  * держишь, плюс зафиксированная на продажах, плюс полученные дивиденды и
@@ -664,7 +473,6 @@ export function investmentTotals(state: LocalState, portfolio: InvestmentData["p
   const toBase = (amount: number, currency?: string) =>
     convert(amount, currency || state.currency, state.currency, rates);
   const events = state.realizedInvestmentEvents ?? [];
-  const yearAgo = isoDay(new Date(Date.now() - 365 * 86_400_000));
   const unrealized = toBase(portfolio.reduce((sum, row) => sum + row.pnl, 0), "RUB");
   const invested = toBase(
     portfolio.reduce((sum, row) => sum + row.quantity * row.averageBuyPrice, 0),
@@ -673,11 +481,7 @@ export function investmentTotals(state: LocalState, portfolio: InvestmentData["p
   const realized = events
     .filter((event) => event.type === "SELL")
     .reduce((sum, event) => sum + toBase(sellGain(event), event.currency), 0);
-  const payouts = events.filter((event) => event.type === "DIVIDEND");
-  const dividends = payouts.reduce((sum, event) => sum + toBase(event.amount, event.currency), 0);
-  const dividends12m = payouts
-    .filter((event) => event.date.slice(0, 10) >= yearAgo)
-    .reduce((sum, event) => sum + toBase(event.amount, event.currency), 0);
+  const { total: dividends, lastTwelveMonths: dividends12m } = dividendIncome(state);
   return {
     invested: roundMoney(invested),
     unrealized: roundMoney(unrealized),
@@ -767,6 +571,9 @@ export function buildInvestmentsPage(state: LocalState, market: InvestmentMarket
     risks: analysis.risks,
     education: analysis.education,
     totals: investmentTotals(state, portfolio),
+    purchaseDebits: state.investments.purchaseDebits?.map(item => ({
+      ...item, accountName: state.accounts.find(a => a.id === item.accountId)?.name ?? item.accountName
+    })),
     history: state.portfolioSnapshots ?? []
   };
 }

@@ -2,9 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { openSettled, seedExampleData } from "./helpers";
 
-// Loading and unloading data used to be two places: a screen called «Импорт» in
-// the ledger's tabs and a settings tab called «Данные». There is one now.
-test("«Данные» открывает вкладку настроек со всем, что двигает данные", async ({ page }) => {
+test("«Данные» открываются внутри учёта", async ({ page }) => {
   await seedExampleData(page);
   await openSettled(page, "/transactions");
 
@@ -12,7 +10,7 @@ test("«Данные» открывает вкладку настроек со �
     .locator('[data-testid="hub-tabs"][data-surface="desktop"]')
     .getByRole("link", { name: "Данные" })
     .click();
-  await expect(page).toHaveURL(/\/settings\?section=data/);
+  await expect(page).toHaveURL(/\/import\/?$/);
 
   // The copy of the data comes first — it is the one thing here that matters
   // when something has gone wrong.
@@ -28,12 +26,10 @@ test("«Данные» открывает вкладку настроек со �
   await expect(page.getByRole("button", { name: "JSON", exact: true })).toBeVisible();
 });
 
-test("старая ссылка /import ведёт на ту же вкладку", async ({ page }) => {
+test("управление копиями осталось доступно из настроек", async ({ page }) => {
   await seedExampleData(page);
-  // Через openSettled, а не page.goto: пример заканчивается перезагрузкой
-  // самого приложения, и голый переход, начатый сразу после, она перебивала.
-  await openSettled(page, "/import");
-  await expect(page).toHaveURL(/\/settings\?section=data/, { timeout: 20_000 });
+  await openSettled(page, "/settings?section=data");
+  await expect(page.getByRole("button", { name: "Скачать копию" })).toBeVisible();
 });
 
 test("в списке категорий видно иконки", async ({ page }) => {

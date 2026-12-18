@@ -17,6 +17,7 @@ export type RealizedEvent = {
   sellPrice: number;
   buyPrice: number;
   amount: number; // dividend gross
+  grossAmount?: number;
   fee: number;
 };
 
@@ -57,7 +58,7 @@ export function buildRealizedTaxReport(
     if (!Number.isFinite(year) || year < 1970) continue;
     const bucket = byYear.get(year) ?? { gain: 0, dividends: 0 };
     if (event.type === "SELL") bucket.gain += toBase(sellGain(event), event.currency);
-    else bucket.dividends += toBase(event.amount, event.currency);
+    else bucket.dividends += toBase(event.grossAmount ?? event.amount, event.currency);
     byYear.set(year, bucket);
   }
 

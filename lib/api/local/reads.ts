@@ -18,6 +18,7 @@ import { convert } from "@/lib/currency";
 import { createMarketDataProvider } from "@/services/market/createMarketDataProvider";
 import { historyRangeStart } from "@/lib/market/history-range";
 import { isoDay } from "@/lib/net-worth-snapshots";
+import { effectiveLimit } from "@/lib/budget-rollover";
 import { buildMonthRecap, previousMonth } from "@/lib/analytics/month-recap";
 import { findLeaks } from "@/lib/analytics/watchdog";
 import { buildWeekRecap } from "@/lib/analytics/week-recap";
@@ -46,7 +47,7 @@ import { goalsPage } from "@/lib/api/local/goals";
 import { debtsPage } from "@/lib/api/local/debts";
 import { deletionIds } from "@/lib/api/local/bulk";
 import { recurringPage } from "@/lib/api/local/recurring";
-import { investmentEventsPage, payoutsPage } from "@/lib/api/local/investments";
+import { dividendIncome, investmentEventsPage, payoutsPage } from "@/lib/api/local/investments";
 import { categoriesPage, rulesPage, sheetFacts } from "@/lib/api/local/categories";
 import { planFactPage } from "@/lib/api/local/plan";
 import {
@@ -69,6 +70,9 @@ function monthRecap({ state, searchParams }: ReadRequest) {
   const month = /^\d{4}-\d{2}$/.test(searchParams.get("month") ?? "")
     ? String(searchParams.get("month"))
     : previousMonth(today.slice(0, 7));
+  const asOf = month === today.slice(0, 7)
+    ? { ...counted, transactions: counted.transactions.filter(row => row.date.slice(0, 10) <= today) }
+    : counted;
   return buildMonthRecap({
     month,
     // Идущий месяц — на сегодня, и прошлый для сравнения — к тому же числу.
@@ -81,7 +85,10 @@ function monthRecap({ state, searchParams }: ReadRequest) {
       category: row.category.label,
       color: row.category.color
     })),
-    budgets: budgetsPage(counted, month).budgets
+    budgets: budgetsPage(asOf, month).budgets.map(budget => ({
+      ...budget,
+      limitAmount: effectiveLimit(budget.limitAmount, budget.rolloverAmount ?? 0)
+    }))
   });
 }
 
@@ -140,6 +147,7 @@ function family({ state, searchParams }: ReadRequest) {
   }));
   return {
     members,
+    currency: state.currency,
     picture: familyPicture(
       members,
       inBase(state).transactions,
@@ -229,12 +237,14 @@ function balanceHistory({ state, searchParams }: ReadRequest) {
 
 function yearRecap({ state, searchParams }: ReadRequest) {
   const today = isoDay(new Date());
-  const year = Number(searchParams.get("year")) || Number(today.slice(0, 4));
-  const counted = countingState(inBase(state), false);
+  const current = Number(today.slice(0, 4));
+  const asked = Number(searchParams.get("year"));
+  const year = Number.isInteger(asked) && asked >= 1000 && asked <= current ? asked : current;
+  const counted = countingState(inBase(state), searchParams.get("transfers") === "1");
   const history = balanceHistoryPage(state, [
     `${year - 1}-12`,
     today.startsWith(String(year)) ? today.slice(0, 7) : `${year}-12`
-  ]);
+  ], today);
   return buildYearRecap({
     year,
     today,
@@ -262,7 +272,7 @@ function transferPairs({ state, searchParams }: ReadRequest) {
     state.accounts.filter((a) => !a.isArchived).map((account) => [account.id, account.currency])
   );
   const rows = state.transactions.filter((row) => active.has(row.account.id));
-  return { pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed) };
+  return { currencies: Object.fromEntries(active), pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed) };
 }
 
 function watchdog({ state }: ReadRequest) {
@@ -334,7 +344,7 @@ function trips({ state }: ReadRequest) {
         .filter((row) => row.type === "EXPENSE" && row.tags?.length)
         .map((row) => ({
           date: row.date,
-          amount: convert(row.amount, state.currency, tripCurrency, rates),
+          amount: row.original?.currency === tripCurrency ? row.original.amount : convert(row.amount, state.currency, tripCurrency, rates),
           categoryId: row.category.id,
           category: row.category.label,
           color: row.category.color,
@@ -346,7 +356,7 @@ function trips({ state }: ReadRequest) {
 
 function deductions({ state, searchParams }: ReadRequest) {
   const year = Number(searchParams.get("year")) || new Date().getFullYear();
-  const based = countingState(inBase(state), false);
+  const based = countingState(inBase({ ...state, currency: "RUB" }), false);
   const kinds = new Map(
     state.categories.flatMap((c) => (c.deduction ? [[c.id, c.deduction] as const] : []))
   );
@@ -407,6 +417,7 @@ export const STATE_READS = {
   "/market/alerts": ({ state }: ReadRequest) => ({ alerts: [...(state.marketAlerts ?? [])] }),
   "/investments/dividends": ({ state }: ReadRequest) => ({
     dividends: [...(state.expectedDividends ?? [])],
+    summary: dividendIncome(state),
     realized: (state.realizedInvestmentEvents ?? []).filter((event) => event.type === "DIVIDEND"),
     currency: state.currency
   }),

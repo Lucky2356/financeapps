@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Printer } from "lucide-react";
-import { addMonths, startOfYear } from "date-fns";
+import { startOfYear } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -25,7 +25,7 @@ import { useDataVersion } from "@/hooks/use-data-version";
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card>
-      <CardContent className="pt-5">
+      <CardContent className="pt-5 [overflow-wrap:anywhere]">
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className="mt-1 text-xl font-semibold">{value}</p>
       </CardContent>
@@ -109,7 +109,7 @@ export function ReportView({
             <CardTitle className="text-base">{t("rep.cashflowChart")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <CashflowChart data={analytics.monthlyCashflow} />
+            <CashflowChart data={analytics.monthlyCashflow} currency={currency} />
           </CardContent>
         </Card>
       )}
@@ -226,59 +226,37 @@ function ExtendedReport({
   const dataVersion = useDataVersion();
   const { t } = useI18n();
   const fileSystem = useMemo(() => createFileSystemAdapter(), []);
-  const [transactions, setTransactions] = useState<TransactionsPageData["transactions"]>([]);
+  const [ledger, setLedger] = useState<{
+    since: string;
+    rows: TransactionsPageData["transactions"] | null;
+  }>();
   const [from, setFrom] = useState(() => formatInputDate(startOfYear(new Date())));
   const [to, setTo] = useState(() => formatInputDate(new Date()));
 
-  // С какого дня нужны операции: два года назад — для сравнения с прошлым
-  // годом, — но и не позже начала выбранного периода и начала года перед
-  // годом его конца. Раньше бралось ровно 25 месяцев: период за 2023-й
-  // показывал нули, а сравнение с позапрошлым годом — неполный год, без
-  // всякого предупреждения.
-  const since = [
-    formatInputDate(addMonths(new Date(), -25)),
-    from,
-    /^\d{4}/.test(to) ? `${Number(to.slice(0, 4)) - 1}-01-01` : ""
-  ]
-    .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
-    .sort()[0];
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
+  const previousStart = `${Number(to.slice(0, 4)) - 1}-01-01`;
+  const since = valid ? (from < previousStart ? from : previousStart) : "";
+  const ready = ledger?.since === since && !!ledger.rows;
 
   useEffect(() => {
+    if (!since) return;
     let cancelled = false;
-    void (async () => {
-      try {
-        // One page holds a hundred operations at most, so a busy year used to
-        // be reported from its hundred most recent rows and quietly understate
-        // every total. Walk the pages instead, with a ceiling so a bad
-        // `hasNextPage` can never spin here forever.
-        const collected: TransactionsPageData["transactions"] = [];
-        for (let page = 1; page <= 60; page += 1) {
-          const result = await apiClient.get(`/transactions?limit=100&page=${page}&from=${since}`);
-          if (cancelled) return;
-          collected.push(...result.transactions);
-          if (!result.pagination.hasNextPage) break;
-        }
-        if (!cancelled) setTransactions(collected);
-      } catch {
-        /* offline / unavailable */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // Книга меняется и без нашего участия: её приносит синхронизация с другого
-    // устройства. Без этой зависимости раздел остаётся с числами, прочитанными
-    // при открытии, — и спорит с соседним экраном, читающим ту же книгу.
+    // A single ledger snapshot avoids a truncated year and a shifting page boundary during sync.
+    void apiClient.get(`/transactions?limit=all&from=${since}`).then(
+      result => { if (!cancelled) setLedger({ since, rows: result.transactions }); },
+      () => { if (!cancelled) setLedger({ since, rows: null }); }
+    );
+    return () => { cancelled = true; };
   }, [dataVersion, since]);
 
   // The same choice the rest of the page follows: a transfer between own
   // accounts is not earning and not spending.
   const counted = useMemo(
-    () => countableRows(transactions, includeTransfers),
-    [transactions, includeTransfers]
+    () => countableRows(ledger?.rows ?? [], includeTransfers),
+    [ledger, includeTransfers]
   );
   const report = useMemo(() => buildPeriodReport(counted, from, to), [counted, from, to]);
-  const yoy = useMemo(() => buildYoY(counted, Number(to.slice(0, 4))), [counted, to]);
+  const yoy = useMemo(() => buildYoY(counted, Number(to.slice(0, 4)), to), [counted, to]);
 
   async function exportCsv() {
     const csv = new ExportService().reportToCsv(report);
@@ -326,14 +304,19 @@ function ExtendedReport({
               className="h-9"
             />
           </div>
-          <Button variant="outline" size="sm" onClick={() => void exportCsv()}>
+          <Button variant="outline" size="sm" disabled={!ready} onClick={() => void exportCsv()}>
             <Download className="size-4" />
             {t("rep.ext.exportCsv")}
           </Button>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {!ready ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t(!valid ? "annual.invalid" : ledger?.since === since ? "annual.failed" : "loading.generic")}
+          </p>
+        ) : <>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <ReportStat
             label={t("rep.income")}
             value={formatCurrency(report.totals.income, currency)}
@@ -355,6 +338,9 @@ function ExtendedReport({
         <div className="rounded-lg border p-4">
           <p className="text-sm font-medium">
             {t("rep.ext.yoy", { year: yoy.year, prev: yoy.year - 1 })}
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">
+              {t("annual.ytd", { date: formatDate(to) })}
+            </span>
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <div>
@@ -386,6 +372,7 @@ function ExtendedReport({
             </div>
           </div>
         </div>
+        </>}
       </CardContent>
     </Card>
   );
@@ -393,7 +380,7 @@ function ExtendedReport({
 
 function ReportStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border p-3">
+    <div className="min-w-0 rounded-lg border p-3 [overflow-wrap:anywhere]">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-lg font-semibold">{value}</p>
     </div>

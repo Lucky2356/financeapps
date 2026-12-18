@@ -1,5 +1,8 @@
 "use client";
 
+import { Fragment } from "react";
+import { DayHeader } from "./day-header";
+import type { DayGroup } from "@/lib/transactions/day-groups";
 import { Edit2, Paperclip, Trash2 } from "lucide-react";
 
 import { CategoryIcon } from "@/components/category-icon";
@@ -21,8 +24,9 @@ import {
   type TransactionRow
 } from "@/components/transactions/transaction-manager/helpers";
 
-/** Список операций таблицей — на широком экране (md и шире). */
+/** Список операций таблицей — на широком экране (lg и шире). */
 export function TransactionTable({
+  dayStarts,
   transactions,
   selectedIds,
   allVisibleSelected,
@@ -35,6 +39,7 @@ export function TransactionTable({
   onRemove
 }: {
   transactions: TransactionRow[];
+  dayStarts: Map<string, DayGroup<TransactionRow>>;
   selectedIds: Set<string>;
   allVisibleSelected: boolean;
   onToggleSelectAll: () => void;
@@ -48,9 +53,9 @@ export function TransactionTable({
   const { t } = useI18n();
 
   return (
-    <div className="hidden md:block">
+    <div className="hidden lg:block">
       <Table>
-        <TableHeader>
+        <TableHeader className={dayStarts.size ? "[&_tr]:border-0" : undefined}>
           <TableRow>
             <TableHead className="w-8">
               <input
@@ -70,12 +75,19 @@ export function TransactionTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {transactions.map((transaction) => (
-            <TableRow key={transaction.id} className={cn(isJustAdded(transaction) && "flash-new")}>
+          {transactions.map((transaction, index) => (
+            <Fragment key={transaction.id}>
+            {dayStarts.has(transaction.id) && (
+              <TableRow className="border-0 hover:bg-transparent"><TableCell colSpan={7} className="px-0 py-1">
+                <DayHeader desktop group={dayStarts.get(transaction.id)!} />
+              </TableCell></TableRow>
+            )}
+            <TableRow className={cn(dayStarts.has(transactions[index + 1]?.id ?? "") && "border-0", isJustAdded(transaction) && "flash-new")}>
               <TableCell>
                 <input
                   type="checkbox"
                   className="size-4 accent-[hsl(var(--primary))]"
+                  disabled={transaction.investmentSale}
                   checked={selectedIds.has(transaction.id)}
                   onChange={() => onToggleSelect(transaction.id)}
                   aria-label={t("tx.bulk.selectRow")}
@@ -93,7 +105,7 @@ export function TransactionTable({
                   >
                     <CategoryIcon name={transaction.category.icon} className="size-3" />
                   </span>
-                  <span className="truncate">{transaction.category.label}</span>
+                  <span className="truncate">{transaction.category.label}{transaction.liabilityId ? <span className="ml-1 text-xs text-primary">· {transaction.liabilityName ?? t("ux.payment")}</span> : null}</span>
                 </span>
               </TableCell>
               <TableCell>
@@ -101,7 +113,9 @@ export function TransactionTable({
               </TableCell>
               <TableCell className="text-muted-foreground">
                 <span className="block max-w-[12rem] truncate">
+                  {transaction.investmentSale && <span className="block text-xs text-primary">{t("rev.sale")}</span>}
                   {transaction.description ?? "—"}
+                  {transaction.original && <div className="num text-xs text-muted-foreground">{transaction.original.amount} {transaction.original.currency}</div>}
                 </span>
                 {(transaction.tags?.length || transaction.splitGroupId) && (
                   <span className="mt-1 flex flex-wrap gap-1">
@@ -177,6 +191,7 @@ export function TransactionTable({
                 </div>
               </TableCell>
             </TableRow>
+            </Fragment>
           ))}
         </TableBody>
       </Table>

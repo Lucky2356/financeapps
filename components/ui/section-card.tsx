@@ -21,7 +21,7 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-lg border bg-card p-5 shadow-soft", className)}>
+    <section className={cn("rounded-2xl bg-card p-4 sm:p-5", className)}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="min-w-0 truncate text-base font-semibold">{title}</h2>
         {action && actionHref ? (

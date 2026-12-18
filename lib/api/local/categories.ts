@@ -41,6 +41,15 @@ export function addRule(state: LocalState, body: unknown) {
 }
 
 export function categoriesPage(state: LocalState): CategoriesPageData {
+  const counts = new Map<string, number>();
+  for (const row of state.transactions) counts.set(row.category.id, (counts.get(row.category.id) ?? 0) + 1);
+  const links = new Map<string, { id: string; name: string }[]>();
+  for (const debt of state.liabilities) {
+    if (!debt.paymentCategoryId) continue;
+    const items = links.get(debt.paymentCategoryId) ?? [];
+    items.push({ id: debt.id, name: debt.name });
+    links.set(debt.paymentCategoryId, items);
+  }
   const categories: CategoryRow[] = state.categories.map((cat) => ({
     id: cat.id,
     name: cat.label,
@@ -50,7 +59,8 @@ export function categoriesPage(state: LocalState): CategoriesPageData {
     isEssential: cat.isEssential ?? false,
     isSubscription: cat.isSubscription ?? false,
     isStandard: STANDARD_CATEGORY_IDS.has(cat.id),
-    transactionCount: state.transactions.filter((t) => t.category.id === cat.id).length
+    ...(links.has(cat.id) ? { paymentDebts: links.get(cat.id) } : {}),
+    transactionCount: counts.get(cat.id) ?? 0
   }));
   return { source: "database", categories };
 }

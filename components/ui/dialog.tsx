@@ -124,7 +124,7 @@ const DialogContent = React.forwardRef<
             // слоя, а поля не меньше системных панелей телефона. С пределом
             // «экран минус 2rem» окно у верха уходило низом под кнопки
             // навигации Android, и «Отмену» было не нажать.
-            "dialog-max-h pointer-events-auto relative grid w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-lg bg-card p-6 shadow-soft-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            "dialog-max-h pointer-events-auto relative grid w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-card p-5 sm:p-6 shadow-soft-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             className
           )}
           {...props}

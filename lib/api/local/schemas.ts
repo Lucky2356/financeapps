@@ -82,6 +82,11 @@ export const optionSchema = z.object({
   label: z.string().trim().min(1).max(100)
 });
 export const transactionRowSchema = z.object({
+  original: z.object({
+    amount: z.number().finite().positive(), currency: z.enum(CURRENCY_CODES),
+    rate: z.number().finite().positive()
+  }).optional(),
+  transferRate: z.number().finite().positive().optional(),
   updatedAt,
   id: z.string().min(1),
   amount: z.coerce.number().finite().positive(),
@@ -208,6 +213,7 @@ export const watchlistRowSchema = z.object({
 // One purchase of a security. Optional on a position: holdings entered before
 // v7 (and quick "add suggestion" buys) only carry the resulting average.
 export const purchaseLotSchema = z.object({
+  tradeId: z.string().optional(),
   date: z.string().min(1),
   quantity: z.coerce.number().finite().positive(),
   price: z.coerce.number().finite().positive()
@@ -253,6 +259,7 @@ export const realizedEventSchema = z.object({
   sellPrice: z.coerce.number().finite().min(0).default(0),
   buyPrice: z.coerce.number().finite().min(0).default(0),
   amount: z.coerce.number().finite().min(0).default(0),
+  grossAmount: z.coerce.number().finite().positive().optional(),
   fee: z.coerce.number().finite().min(0).default(0),
   currency: z.enum(CURRENCY_CODES).default("RUB"),
   /**
@@ -267,6 +274,7 @@ export const realizedEventSchema = z.object({
       averageBuyPrice: z.coerce.number().finite().min(0).default(0),
       lots: z.array(purchaseLotSchema).optional(),
       position: portfolioRowSchema.optional(),
+      automaticCost: z.boolean().optional(),
       transactionId: z.string().min(1).optional(),
       // Продажа бумаги, которой не было в портфеле: отмена снимает только деньги.
       outsidePortfolio: z.boolean().optional()
@@ -314,6 +322,11 @@ export const targetAllocationSchema = z.object({
 });
 
 export const investmentSchema = z.object({
+  purchaseDebits: z.array(z.object({
+    id: z.string().min(1), ticker: z.string().min(1), date: z.string(),
+    accountId: z.string().min(1), accountName: z.string(),
+    amount: z.number().finite().positive(), reversedOn: z.string().optional()
+  })).optional(),
   source: z.enum(["database", "demo-fallback"]).default("database"),
   currency: z.enum(CURRENCY_CODES).default("RUB"),
   riskProfile: z.string().trim().min(1).default(RISK_PROFILE_LABELS.MODERATE),

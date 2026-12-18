@@ -59,7 +59,7 @@ test("участники, общая трата из быстрого добав
   // Правка операции помнит, кто платил.
   await openSettled(page, "/transactions?period=all&q=семья-продукты");
   await page
-    .locator("tbody tr")
+    .locator("tbody tr:has(td:nth-child(6))")
     .first()
     .getByRole("button", { name: "Редактировать операцию" })
     .click();

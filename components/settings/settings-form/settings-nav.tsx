@@ -39,6 +39,7 @@ export function SettingsSearch({
 export function SettingsNav({
   sections,
   currentId,
+  summary,
   hidden,
   trimmedQuery,
   search,
@@ -46,6 +47,7 @@ export function SettingsNav({
 }: {
   sections: Section[];
   currentId: string;
+  summary: string;
   /** Открыт раздел или идёт поиск: на телефоне оглавление уступает место. */
   hidden: boolean;
   trimmedQuery: string;
@@ -53,59 +55,57 @@ export function SettingsNav({
   onOpen: (id: string) => void;
 }) {
   const { t } = useI18n();
+  const groups = trimmedQuery ? [sections] : [
+    sections.filter(s => ["general", "finance", "ai"].includes(s.id)),
+    sections.filter(s => !["general", "finance", "ai", "about"].includes(s.id)),
+    sections.filter(s => s.id === "about")
+  ];
   return (
     <aside className={cn("space-y-3 lg:sticky lg:top-6", hidden ? "hidden lg:block" : "")}>
       {search}
       <nav
         aria-label={t("set.sections")}
         data-testid="settings-nav"
-        className="overflow-hidden rounded-xl border bg-card lg:border-0 lg:bg-transparent"
+        className="space-y-3 lg:space-y-2"
       >
-        <ul className="divide-y divide-border/60 lg:space-y-0.5 lg:divide-y-0">
-          {sections.map((section) => {
-            const Icon = section.icon;
-            const isActive = section.id === currentId && !trimmedQuery;
-            return (
-              <li key={section.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(section.id)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "group flex w-full items-center gap-3 px-3 py-3 text-left transition-colors lg:rounded-lg lg:py-2.5",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isActive ? "lg:bg-primary/10" : "hover:bg-muted/50"
-                  )}
-                >
-                  <span
+        {sections.length === 0 && (
+          <p role="status" className="px-2 py-4 text-sm text-muted-foreground">
+            {t("set.nothingFound", { query: trimmedQuery })}
+          </p>
+        )}
+        {groups.map((group) => group.length ? (
+          <ul key={group[0].id} className="overflow-hidden rounded-2xl bg-card lg:rounded-none lg:bg-transparent lg:space-y-1">
+            {group.map(section => {
+              const Icon = section.icon;
+              const active = section.id === currentId;
+              return (
+                <li key={section.id} className="group">
+                  <button
+                    type="button"
+                    onClick={() => onOpen(section.id)}
+                    aria-current={active && !trimmedQuery ? "page" : undefined}
                     className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors lg:size-8",
-                      isActive
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground group-hover:text-foreground"
+                      "flex min-h-12 w-full items-center gap-3 pl-4 text-left transition-colors lg:min-h-11 lg:rounded-lg lg:px-3",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      active ? "lg:bg-primary/10 lg:text-primary" : "lg:hover:bg-muted"
                     )}
                   >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "block text-sm font-medium",
-                        isActive ? "lg:text-primary" : undefined
-                      )}
-                    >
-                      {section.label}
+                    <Icon aria-hidden strokeWidth={1.8} className={cn("size-5 shrink-0 text-primary lg:size-[18px]", !active && "lg:text-muted-foreground")} />
+                    <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-border/60 py-3 pr-3 group-last:border-0 lg:border-0 lg:py-2 lg:pr-0">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium lg:text-sm">{section.label}</span>
+                        <span className={cn("mt-0.5 block text-xs text-muted-foreground", !trimmedQuery && "lg:hidden")}>
+                          {trimmedQuery && section.keywords.toLowerCase().includes(trimmedQuery) ? section.keywords.split(/[,; ]+/).filter(word => word.toLowerCase().includes(trimmedQuery)).slice(0, 3).join(" · ") : section.id === "general" ? summary : section.summary}
+                        </span>
+                      </span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground lg:hidden" />
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {section.summary}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 lg:hidden" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null)}
       </nav>
     </aside>
   );

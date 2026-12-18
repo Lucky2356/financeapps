@@ -92,7 +92,7 @@ export function AppSidebar() {
           aria-label={t("shell.search")}
           title={t("shell.search")}
           className={cn(
-            "flex items-center gap-2 rounded-md border bg-muted/30 text-sm text-muted-foreground transition-colors hover:bg-muted/60",
+            "flex items-center gap-2 rounded-xl bg-muted/60 text-sm text-muted-foreground transition-colors hover:bg-muted/60",
             collapsed ? "size-10 justify-center" : "w-full px-3 py-2"
           )}
         >
@@ -120,14 +120,14 @@ export function AppSidebar() {
               href={item.href}
               title={collapsed ? label : undefined}
               className={cn(
-                "relative flex items-center gap-3 rounded-md py-2 text-sm transition-colors duration-150",
+                "relative flex items-center gap-3 rounded-xl py-2.5 text-sm transition-colors duration-150",
                 collapsed ? "justify-center px-2" : "px-3",
                 active
-                  ? "bg-primary/10 font-semibold text-primary before:absolute before:left-0 before:top-1/2 before:h-5 before:w-0.5 before:-translate-y-1/2 before:rounded-r before:bg-primary before:content-['']"
+                  ? "bg-primary/10 font-semibold text-primary"
                   : "text-muted-foreground hover:bg-primary/5 hover:text-foreground"
               )}
             >
-              <Icon className="size-4 shrink-0" />
+              <Icon strokeWidth={1.7} className="size-[18px] shrink-0" />
               {collapsed ? <span className="sr-only">{label}</span> : label}
             </Link>
           );

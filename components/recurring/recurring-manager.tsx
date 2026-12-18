@@ -134,7 +134,7 @@ export function RecurringManager({ data }: { data: RecurringTransactionsPageData
 
   return (
     <div className="space-y-4">
-      <section className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
         <SummaryTile label={t("rec.summary.active")} value={String(pageData.summary.activeCount)} />
         <SummaryTile
           label={t("rec.summary.dueToday")}
@@ -516,9 +516,9 @@ function SummaryTile({
           : "text-foreground";
 
   return (
-    <div className="rounded-lg border bg-card p-4 shadow-soft">
-      <p className="text-xs font-medium uppercase text-muted-foreground">{label}</p>
-      <p className={`mt-2 text-xl font-semibold ${color}`}>{value}</p>
+    <div className="min-w-0 rounded-lg border bg-card p-3 shadow-soft [overflow-wrap:anywhere] sm:p-4">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className={`num mt-2 text-base font-semibold sm:text-xl ${color}`}>{value}</p>
     </div>
   );
 }

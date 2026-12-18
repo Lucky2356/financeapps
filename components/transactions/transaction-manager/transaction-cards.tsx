@@ -1,6 +1,8 @@
 "use client";
 
-import { Paperclip, Trash2 } from "lucide-react";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useId, useRef, useState } from "react";
+import { Ellipsis, Paperclip, Pencil, Trash2 } from "lucide-react";
 
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
@@ -37,7 +39,7 @@ export function TransactionCards({
   // листаешь именно этот день, и уходит вместе с его последней карточкой.
   if (dayStarts.size === 0) {
     return (
-      <div className="space-y-2 md:hidden">
+      <div className="space-y-2 lg:hidden">
         {transactions.map((transaction) => (
           <TransactionCard key={transaction.id} transaction={transaction} showDate {...card} />
         ))}
@@ -54,9 +56,9 @@ export function TransactionCards({
   }
 
   return (
-    <div className="space-y-3 md:hidden">
+    <div className="space-y-3 lg:hidden">
       {days.map(({ group, rows }) => (
-        <section key={rows[0].id} data-testid="day-group" className="space-y-2">
+        <section key={rows[0].id} data-testid="day-group" className="space-y-2 first:mt-0 mt-4">
           {group ? <DayHeader group={group} /> : null}
           {rows.map((transaction) => (
             // Дата уже в заголовке дня — в карточке её не повторяем.
@@ -73,13 +75,6 @@ export function TransactionCards({
   );
 }
 
-/**
- * Одна операция. Компактная, чтобы на экран телефона влезало больше строк:
- * «скрепка» и «корзина» стояли столбиком под суммой, и корзина занимала целый
- * пустой ряд внизу карточки. Теперь обе — в одном ряду под суммой, рядом с
- * описанием. Зоны нажатия — по 40 px, как и у галочки: она занимает всю левую
- * полосу карточки.
- */
 function TransactionCard({
   transaction,
   showDate,
@@ -92,19 +87,57 @@ function TransactionCard({
   onRemove
 }: CardProps & { transaction: TransactionRow; showDate: boolean }) {
   const { t } = useI18n();
+  const swipeHint = useId();
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const [offset, setOffset] = useState(0);
+  const stackAmount = transaction.baseAmount !== undefined || rowAmount(transaction).length > 13;
 
   return (
+    <div className="relative overflow-hidden border-b last:border-b-0">
+      {offset > 0 && <span aria-hidden className="absolute inset-y-0 right-0 flex w-16 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Pencil className="size-5" /></span>}
     <div
       data-testid="tx-card"
+      onTouchStart={event => {
+        const first = event.touches[0];
+        touch.current = event.touches.length === 1 && !isMutating &&
+          event.currentTarget.contains(event.target as Node) &&
+          !(event.target as Element).closest("label,input,[aria-haspopup]")
+          ? { x: first.clientX, y: first.clientY } : null;
+      }}
+      onTouchMove={event => {
+        const start = touch.current;
+        if (!start) return;
+        const point = event.touches[0];
+        const dx = start.x - point.clientX;
+        if (event.touches.length !== 1 || Math.abs(start.y - point.clientY) > Math.max(12, dx * 0.55)) {
+          touch.current = null;
+          setOffset(0);
+        } else setOffset(dx > 10 ? Math.min(68, dx) : 0);
+      }}
+      onTouchCancel={() => { touch.current = null; setOffset(0); }}
+      onTouchEnd={event => {
+        const start = touch.current;
+        touch.current = null;
+        setOffset(0);
+        const point = event.changedTouches[0];
+        if (start && point && !isMutating && start.x - point.clientX >= 60 &&
+            Math.abs(start.y - point.clientY) < 36) {
+          if (event.cancelable) event.preventDefault();
+          onEdit(transaction);
+        }
+      }}
+      style={offset ? { transform: `translateX(-${offset}px)` } : undefined}
       className={cn(
-        "flex items-stretch gap-1 rounded-lg border py-1.5 pr-1",
+        "relative flex touch-pan-y touch-pinch-zoom items-stretch gap-1 bg-card py-1.5 pr-1",
+        stackAmount && "flex-wrap",
         isJustAdded(transaction) && "flash-new"
       )}
     >
       <label className="flex w-10 shrink-0 cursor-pointer justify-center pt-1.5">
         <input
           type="checkbox"
-          className="size-4 accent-[hsl(var(--primary))]"
+          className="size-4 rounded accent-[hsl(var(--primary))]"
+          disabled={transaction.investmentSale}
           checked={selectedIds.has(transaction.id)}
           onChange={() => onToggleSelect(transaction.id)}
           aria-label={t("tx.bulk.selectRow")}
@@ -117,8 +150,10 @@ function TransactionCard({
         type="button"
         onClick={() => onEdit(transaction)}
         aria-label={t("common.edit")}
+        aria-describedby={swipeHint}
         className="min-w-0 flex-1 py-0.5 text-left"
       >
+        <span className="sr-only" id={swipeHint}>{t("rev.swipe")}</span>
         <p className="truncate text-sm font-semibold">{transaction.category.label}</p>
         {/* Обрезается название счёта, а не дата: одной строкой на телефоне
             пропадало и то и другое сразу — «05 сент. 2026 · Дебетовая ка…».
@@ -133,7 +168,10 @@ function TransactionCard({
           <span className="truncate">{transaction.account.label}</span>
         </p>
         <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-          {transaction.description ?? t("tx.noDescription")}
+          {transaction.liabilityId ? <span className="text-primary">{transaction.liabilityName ?? t("ux.payment")}{transaction.description ? " · " : ""}</span> : null}
+          {transaction.investmentSale && <span className="text-primary">{t("rev.sale")} · </span>}
+          {transaction.original && <span className="num font-medium">{transaction.original.amount} {transaction.original.currency} · </span>}
+          {transaction.description ?? (transaction.liabilityId ? null : t("tx.noDescription"))}
         </p>
         {(transaction.tags?.length || transaction.splitGroupId) && (
           <span className="mt-1 flex flex-wrap gap-1">
@@ -153,40 +191,44 @@ function TransactionCard({
           </span>
         )}
       </button>
-      <div className="flex shrink-0 flex-col items-end justify-between">
+      <div className={cn("flex shrink-0 justify-between", stackAmount
+        ? "w-full items-center pl-11"
+        : "flex-col items-end")}>
         <p
           className={cn(
-            "num px-2 pt-0.5 text-right font-semibold",
+            "num pt-0.5 font-semibold",
+            stackAmount ? "min-w-0 text-left [overflow-wrap:anywhere]" : "px-2 text-right",
             transaction.type === "INCOME" && "text-success"
           )}
         >
           {transaction.type === "INCOME" ? "+" : "-"}
           {rowAmount(transaction)}
         </p>
-        <div className="flex">
-          <button
-            type="button"
-            aria-label={transaction.photo ? t("photo.has") : t("photo.attach")}
-            data-testid="tx-photo-mobile"
-            onClick={() => onPhoto(transaction.id)}
-            className={cn(
-              "inline-flex size-10 items-center justify-center rounded-md",
-              transaction.photo ? "text-primary" : "text-muted-foreground/60"
-            )}
-          >
-            <Paperclip className="size-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={t("common.delete")}
-            disabled={isMutating}
-            onClick={() => void onRemove(transaction)}
-            className="inline-flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-destructive"
-          >
-            <Trash2 className="size-4" />
-          </button>
-        </div>
+        <Dialog>
+          <DialogTrigger asChild>
+            <button type="button" className="flex h-10 min-w-11 items-center justify-center gap-1 rounded-md text-muted-foreground hover:bg-muted" aria-label={t("ux.actions")}>
+              {transaction.photo ? <Paperclip className="size-4 text-primary" /> : null}
+              <Ellipsis className="size-5" />
+            </button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader><DialogTitle>{transaction.category.label} · {rowAmount(transaction)}</DialogTitle></DialogHeader>
+            <DialogClose asChild>
+              <button type="button" data-testid="tx-photo-mobile" className="flex min-h-11 items-center gap-3 rounded-lg bg-muted px-3"
+                onClick={() => onPhoto(transaction.id)}>
+                <Paperclip className="size-4" />{transaction.photo ? t("photo.has") : t("photo.attach")}
+              </button>
+            </DialogClose>
+            <DialogClose asChild>
+              <button type="button" disabled={isMutating} className="flex min-h-11 items-center gap-3 rounded-lg border px-3 text-destructive"
+                onClick={() => void onRemove(transaction)}>
+                <Trash2 className="size-4" />{t("common.delete")}
+              </button>
+            </DialogClose>
+          </DialogContent>
+        </Dialog>
       </div>
+    </div>
     </div>
   );
 }

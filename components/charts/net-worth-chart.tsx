@@ -17,7 +17,7 @@ import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette
 import { formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 
-export function NetWorthChart({ data }: { data: NetWorthPoint[] }) {
+export function NetWorthChart({ data, currency }: { currency?: string; data: NetWorthPoint[] }) {
   const { t, locale } = useI18n();
   return (
     <div className="h-64 w-full sm:h-72" role="img" aria-label={t("chart.aria.netWorth")}>
@@ -40,7 +40,7 @@ export function NetWorthChart({ data }: { data: NetWorthPoint[] }) {
           />
           <Tooltip
             {...chartTooltipProps}
-            formatter={(value) => formatCurrency(Number(value))}
+            formatter={(value) => formatCurrency(Number(value), currency)}
             labelFormatter={(label) => t("chart.month", { label: String(label) })}
           />
           <Area

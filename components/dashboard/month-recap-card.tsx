@@ -110,7 +110,7 @@ function RecapBody({ data, currency }: { data: MonthRecap; currency: string }) {
 
   const [year, index] = data.month.split("-").map(Number);
   const lastDay = data.asOfDay ?? new Date(year, index, 0).getDate();
-  const listHref = `/transactions?from=${data.month}-01&to=${data.month}-${String(lastDay).padStart(2, "0")}`;
+  const listHref = `/transactions?from=${data.month}-01&to=${data.month}-${String(lastDay).padStart(2, "0")}&excludeTransfers=1&excludeSales=1`;
   const vs = data.asOfDay ? "recap.vsSameDay" : "recap.vsMonth";
   const rateLine =
     data.savedRate === null
@@ -258,15 +258,18 @@ export function MonthRecapButton({ currency }: { currency: string }) {
     <>
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
+        aria-label={t("recap.button")}
+        className="min-h-11 gap-1.5 px-1 text-sm text-primary hover:underline"
         onClick={() => {
           setMonth(currentMonth());
           setOpen(true);
         }}
       >
         <CalendarCheck className="size-4" />
-        {t("recap.button")}
+        <span className="sm:hidden">{t("annual.month")}</span>
+        <span className="hidden sm:inline">{t("recap.button")}</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg" data-testid="month-recap-dialog">

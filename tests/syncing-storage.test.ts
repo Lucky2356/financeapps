@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MergeBlockedError } from "@/lib/sync/merge-blocked";
 import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
 import {
   BASE_SUFFIX,
@@ -169,6 +170,19 @@ describe("синхронизирующее хранилище", () => {
   });
 
   describe("когда обогнали", () => {
+    it("при спорной продаже не заменяет ни одну из книг и объясняет причину", async () => {
+      server.events = false;
+      const why = "Сверьте продажи SBER";
+      await storage.start(server, async () => { throw new MergeBlockedError(why); });
+      server.seed(SLOT, box("на сервере"));
+      await storage.setItem(SLOT, box("на устройстве"));
+      await storage.flush();
+      expect(storage.status).toBe("error");
+      expect(storage.mergeProblem).toBe(why);
+      expect(server.peek(SLOT)?.body).toEqual(box("на сервере"));
+      expect(await device.getItem(SLOT)).toEqual(box("на устройстве"));
+    });
+
     it("отказ при записи — не ошибка, а начало слияния", async () => {
       // События до устройства не дошли — соединение оборвалось. Тогда об
       // обгоне оно узнаёт единственным способом: получив отказ на собственную
