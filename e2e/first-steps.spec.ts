@@ -32,6 +32,7 @@ test("с нуля до своих счетов — без пароля и без
   await expect(setup).toBeHidden();
 
   await openSettled(page, "/accounts");
+  await page.getByText("По типам счетов", { exact: true }).click();
   // Обзор сверху группирует по типам — там видно, что остатки из окна
   // доехали; в списке ниже — имена, которые вписаны в окне.
   await expect(page.getByRole("link", { name: /^Дебетовая карта 5\s?000/ })).toBeVisible();
@@ -42,6 +43,7 @@ test("с нуля до своих счетов — без пароля и без
   await openSettled(page, "/settings?section=data");
   await loadExample(page);
   await openSettled(page, "/accounts");
+  await page.getByText("По типам счетов", { exact: true }).click();
   const banner = page.getByTestId("sample-banner");
   await expect(banner).toBeVisible({ timeout: 30_000 });
   // Карта примера — со своим остатком, по нему пример и узнаётся.
@@ -63,6 +65,7 @@ test("с нуля до своих счетов — без пароля и без
     )
     .toBeNull();
   await openSettled(page, "/accounts");
+  await page.getByText("По типам счетов", { exact: true }).click();
   await expect(page.getByTestId("sample-banner")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^Наличные 300/ })).toBeVisible();
   // Выдуманные остатки примера не просочились в свои данные.

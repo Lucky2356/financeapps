@@ -70,6 +70,9 @@ for (const scheme of ["dark", "light"] as const) {
           (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim()
         );
         if (!ownText) continue;
+        // У option внутри скрытого на ПК меню есть свой display.
+        // Учитываем и родительские элементы, чтобы измерять нарисованный текст.
+        if (!el.checkVisibility({ checkOpacity: true })) continue;
         const style = getComputedStyle(el);
         if (style.visibility === "hidden" || style.display === "none") continue;
         if (el.closest("[aria-hidden=true],[data-sonner-toaster]")) continue;

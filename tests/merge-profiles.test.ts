@@ -71,6 +71,25 @@ async function join(
 }
 
 describe("«Объединить»: все профили", () => {
+  it("объединяет с уже полученной книгой до отложенного обновления экрана", async () => {
+    const storage = new MemoryStorageAdapter();
+    const laptop = new LocalApiClient(storage);
+    await account(laptop, "Карта ноутбука");
+    const carried = await laptop.get("/backup/profiles");
+    await laptop.delete("/storage/clear");
+    // Экран успел прочитать пустую книгу. Данные уже доставлены,
+    // но отложенный refreshWhenBooksArrive пока не сбросил кэш.
+    expect(await accountNames(laptop)).toEqual([]);
+    const remote = new MemoryStorageAdapter();
+    await account(new LocalApiClient(remote), "Карта телефона");
+    for (const key of await remote.keys()) await storage.setItem(key, await remote.getItem(key));
+    await laptop.post("/backup/merge", { backup: carried });
+    expect(await accountNames(new LocalApiClient(storage))).toEqual([
+      "Карта ноутбука",
+      "Карта телефона"
+    ]);
+  });
+
   it("ждёт согласия по последнему профилю до записи первого", async () => {
     const source = new LocalApiClient(new MemoryStorageAdapter());
     const target = new LocalApiClient(new MemoryStorageAdapter());

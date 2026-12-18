@@ -6,6 +6,14 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.1] — 2026-12-18
+
+Fixed account merging when pairing devices by QR code.
+
+### Fixed
+- **Sync.** The app reads the newly received data before merging. Previously, only one set of accounts could remain in the main profile.
+- **First launch.** Joining another device no longer prompts you to start from scratch again.
+
 ## [2.16.0] — 2026-12-18
 
 Improved calculations and mobile navigation.

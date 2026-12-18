@@ -505,7 +505,7 @@ export function FirstRun({
         <div className="space-y-4">
           {backButton("sync")}
           <Head icon={<ShieldCheck className="size-5" />} title={t("sync2.join.button")} />
-          <PairJoin initialLink={incoming} />
+          <PairJoin initialLink={incoming} onJoined={onDone} />
         </div>
       )}
 

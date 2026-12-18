@@ -1,5 +1,26 @@
 [
   {
+    "version": "2.16.1",
+    "date": "2026-12-18",
+    "summary": "Fixed account merging when pairing devices by QR code.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "The app reads the newly received data before merging. Previously, only one set of accounts could remain in the main profile."
+          },
+          {
+            "lead": "First launch.",
+            "text": "Joining another device no longer prompts you to start from scratch again."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.0",
     "date": "2026-12-18",
     "summary": "Improved calculations and mobile navigation.",
@@ -290,23 +311,6 @@
           {
             "lead": "Transaction entry.",
             "text": "AI drafts show the account currency and ask for confirmation when it differs from the original amount."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.5",
-    "date": "2026-12-16",
-    "summary": "Two separate purchases for the same amount now both count after syncing.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Balances after offline changes.",
-            "text": "When both devices reach the same balance, the app checks which transactions they have in common. Syncing again does not count the same purchase twice."
           }
         ]
       }

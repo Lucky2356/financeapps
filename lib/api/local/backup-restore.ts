@@ -120,6 +120,10 @@ export async function mergeBackup(ctx: StoreContext, body: unknown) {
     payload && typeof payload === "object" && "backup" in payload
       ? (payload as { backup?: unknown }).backup
       : payload;
+  // После подключения ключи у прежней и полученной книг совпадают.
+  // Служба уже записала общую книгу, а отложенное обновление интерфейса
+  // могло ещё не сбросить кэш. Сливать с ним нельзя — затрём чужие записи.
+  ctx.invalidateStateCache();
   if (isProfilesBackup(document)) return mergeProfiles(ctx, document, approval);
 
   const incoming = readMergeDocument(document);

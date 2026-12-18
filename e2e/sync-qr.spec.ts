@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { createApp, type App } from "../server/src/main.ts";
 import { openSettled, seedExampleData } from "./helpers";
@@ -43,6 +43,41 @@ async function toLocalService(context: BrowserContext) {
   });
 }
 
+async function addAccount(page: Page, name: string) {
+  await openSettled(page, "/");
+  await page.getByRole("button", { name: "Быстрое добавление операции" }).last().click();
+  await page.getByRole("button", { name: "+ Новый" }).click();
+  const create = page.getByTestId("new-account-dialog");
+  await create.getByLabel("Название").fill(name);
+  await create.getByRole("button", { name: "Создать" }).click();
+  await expect(create).toBeHidden();
+  await page.keyboard.press("Escape");
+  await openSettled(page, "/accounts");
+  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+}
+
+async function openSampleAccounts(page: Page) {
+  // Устройство выбирает активный профиль самостоятельно. Обе тестовые
+  // записи созданы в «Примере», «Основной» должен оставаться пустым.
+  const profile = page.getByRole("button", { name: /Финансовый помощник (Основной|Пример)/ });
+  await expect(profile).toBeVisible({ timeout: 30_000 });
+  if ((await profile.innerText()).includes("Основной")) {
+    await expect(page.getByText("Активных счетов: 0")).toBeVisible();
+    await profile.click();
+    await page.getByRole("dialog").getByText("Пример", { exact: true }).click();
+  }
+  await expect(page.getByTestId("sample-banner")).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.getByText("Дебетовая карта", { exact: true }).filter({ visible: true }).first()
+  ).toBeVisible({ timeout: 30_000 });
+}
+
+async function checkPairing(page: Page) {
+  // Дождаться чтения хранилища после перезагрузки до перехода на другой экран.
+  await expect(page.getByTestId("sync-on")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Счета", exact: true }).click();
+}
+
 test("второе устройство подключается по ссылке из QR без имени и пароля", async ({
   page,
   browser
@@ -73,18 +108,12 @@ test("второе устройство подключается по ссылк
   await second.getByRole("button", { name: /Синхронизировать устройства/ }).click();
   await second.getByRole("button", { name: /Подключиться к другому устройству/ }).click();
   await second.getByLabel(/ссылк/i).fill(link);
-  // После подключения приложение перечитывает себя само — дожидаемся этого,
-  // иначе следующий переход столкнётся с перезагрузкой.
-  const reloaded = second.waitForEvent("framenavigated", { timeout: 30_000 });
   await second.getByRole("button", { name: "Подключить", exact: true }).click();
-  await reloaded;
-  await second.waitForLoadState("load");
-
-  // Приложение открывается с данными первого устройства — без вопроса о
-  // пароле и без первого запуска.
-  await openSettled(second, "/accounts");
+  // После выбора синхронизации не должно быть повторного выбора источника данных.
+  await second.getByRole("link", { name: "Счета", exact: true }).click({ timeout: 30000 });
   await expect(second.getByRole("heading", { name: "С чего начнём?" })).toHaveCount(0);
-  await expect(second.getByText("Дебетовая карта").first()).toBeVisible({ timeout: 30_000 });
+  await expect(second.getByRole("dialog", { name: /Добро пожаловать/ })).toHaveCount(0);
+  await openSampleAccounts(second);
 
   // А первое устройство видит, что подключилось второе.
   await expect(page.getByTestId("pair-joined")).toBeVisible({ timeout: 30_000 });
@@ -115,14 +144,7 @@ test("устройство со своими записями предлагае
   await toLocalService(laptop);
   const second = await laptop.newPage();
   await seedExampleData(second);
-  await openSettled(second, "/");
-  await second.getByRole("button", { name: "Быстрое добавление операции" }).last().click();
-  await second.getByRole("button", { name: "+ Новый" }).click();
-  const create = second.getByTestId("new-account-dialog");
-  await create.getByLabel("Название").fill("Счёт только на ноутбуке");
-  await create.getByRole("button", { name: "Создать" }).click();
-  await expect(create).toBeHidden();
-  await second.keyboard.press("Escape");
+  await addAccount(second, "Счёт только на ноутбуке");
 
   await openSettled(second, "/settings?section=sync");
   await second.getByRole("button", { name: /Подключиться к другому устройству/ }).click();
@@ -137,62 +159,86 @@ test("устройство со своими записями предлагае
   await reloaded;
   await second.waitForLoadState("load");
 
-  await openSettled(second, "/accounts");
-  await expect(second.getByText("Дебетовая карта").first()).toBeVisible({ timeout: 30_000 });
+  await checkPairing(second);
+  await openSampleAccounts(second);
   await expect(second.getByText("Счёт только на ноутбуке")).toHaveCount(0);
   await laptop.close();
 });
 
-test("«Объединить»: свои записи остаются и добавляются к пришедшим", async ({ page, browser }) => {
-  // Оба устройства успели пожить отдельно — ничего не терять: свои записи
-  // добавляются к данным другого устройства.
-  test.setTimeout(120_000);
-  await toLocalService(page.context());
+async function startMain(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Начать с нуля" }).click();
+  await expect(page.getByText("Быстрый старт")).toBeVisible({ timeout: 30000 });
+}
 
-  await seedExampleData(page);
-  await openSettled(page, "/settings?section=sync");
-  await page.getByRole("button", { name: /Включить синхронизацию/ }).click();
-  const offer = page.getByTestId("pair-offer");
-  await expect(offer).toHaveAttribute("data-link", /^financeapps:\/\/pair\?/, { timeout: 30_000 });
-  const link = (await offer.getAttribute("data-link")) ?? "";
+for (const sample of [false, true]) {
+  test.describe(sample ? "Пример" : "Основной", () => {
+    if (!sample) test.use({ storageState: { cookies: [], origins: [] } });
+    const start = sample ? seedExampleData : startMain;
+    test("«Объединить»: свои записи остаются и добавляются к пришедшим", async ({
+      page,
+      browser
+    }) => {
+      // Оба устройства успели пожить отдельно — ничего не терять: свои записи
+      // добавляются к данным другого устройства.
+      test.setTimeout(120_000);
+      await toLocalService(page.context());
 
-  // Второе устройство уже ведёт свой учёт: у него свой счёт.
-  const laptop = await browser.newContext({
-    locale: "ru-RU",
-    baseURL: new URL(page.url()).origin
+      await start(page);
+      // Пример на обоих устройствах одинаковый. Уникальный счёт покажет,
+      // действительно ли пришли данные первого устройства.
+      await addAccount(page, "Счёт только на телефоне");
+      await openSettled(page, "/settings?section=sync");
+      await page.getByRole("button", { name: /Включить синхронизацию/ }).click();
+      const offer = page.getByTestId("pair-offer");
+      await expect(offer).toHaveAttribute("data-link", /^financeapps:\/\/pair\?/, {
+        timeout: 30_000
+      });
+      const link = (await offer.getAttribute("data-link")) ?? "";
+
+      // Второе устройство уже ведёт свой учёт: у него свой счёт.
+      const laptop = await browser.newContext({
+        locale: "ru-RU",
+        baseURL: new URL(page.url()).origin
+      });
+      await toLocalService(laptop);
+      // Биржа молчит — как в CI, где она недоступна, и как у человека без связи.
+      // «Объединить» начинается с выгрузки копии, а копия пересчитывала портфель
+      // по бирже: по десять секунд на запрос, полминуты до подключения. Проверка
+      // падала по таймауту через раз — смотря когда ответит биржа.
+      await laptop.route("https://iss.moex.com/**", () => {});
+      const second = await laptop.newPage();
+      await start(second);
+      await addAccount(second, "Счёт только на ноутбуке");
+
+      await openSettled(second, "/settings?section=sync");
+      await second.getByRole("button", { name: /Подключиться к другому устройству/ }).click();
+      await second.getByLabel(/ссылк/i).fill(link);
+      await second.getByRole("button", { name: "Подключить", exact: true }).click();
+
+      // Вместо отказа — выбор. Код при этом не сгорел: подключаемся по нему же.
+      const choice = second.getByTestId("replace-local").first();
+      await expect(choice).toBeVisible({ timeout: 30_000 });
+      const reloaded = second.waitForEvent("framenavigated", { timeout: 30_000 });
+      await choice.getByRole("button", { name: "Объединить с данными другого устройства" }).click();
+      await reloaded;
+      await second.waitForLoadState("load");
+
+      await checkPairing(second);
+      for (const reload of [false, true]) {
+        if (reload) await second.reload();
+        if (sample) await openSampleAccounts(second);
+        for (const name of ["Счёт только на телефоне", "Счёт только на ноутбуке"]) {
+          await expect(
+            second.getByText(name, { exact: true }).filter({ visible: true })
+          ).toHaveCount(1, { timeout: 15000 });
+        }
+        if (!sample) {
+          await expect(second.getByText("Активных счетов: 2")).toBeVisible();
+          await expect(second.getByTestId("sample-banner")).toHaveCount(0);
+        }
+      }
+      await laptop.close();
+    });
   });
-  await toLocalService(laptop);
-  // Биржа молчит — как в CI, где она недоступна, и как у человека без связи.
-  // «Объединить» начинается с выгрузки копии, а копия пересчитывала портфель
-  // по бирже: по десять секунд на запрос, полминуты до подключения. Проверка
-  // падала по таймауту через раз — смотря когда ответит биржа.
-  await laptop.route("https://iss.moex.com/**", () => {});
-  const second = await laptop.newPage();
-  await seedExampleData(second);
-  await openSettled(second, "/");
-  await second.getByRole("button", { name: "Быстрое добавление операции" }).last().click();
-  await second.getByRole("button", { name: "+ Новый" }).click();
-  const create = second.getByTestId("new-account-dialog");
-  await create.getByLabel("Название").fill("Счёт только на ноутбуке");
-  await create.getByRole("button", { name: "Создать" }).click();
-  await expect(create).toBeHidden();
-  await second.keyboard.press("Escape");
-
-  await openSettled(second, "/settings?section=sync");
-  await second.getByRole("button", { name: /Подключиться к другому устройству/ }).click();
-  await second.getByLabel(/ссылк/i).fill(link);
-  await second.getByRole("button", { name: "Подключить", exact: true }).click();
-
-  // Вместо отказа — выбор. Код при этом не сгорел: подключаемся по нему же.
-  const choice = second.getByTestId("replace-local").first();
-  await expect(choice).toBeVisible({ timeout: 30_000 });
-  const reloaded = second.waitForEvent("framenavigated", { timeout: 30_000 });
-  await choice.getByRole("button", { name: "Объединить с данными другого устройства" }).click();
-  await reloaded;
-  await second.waitForLoadState("load");
-
-  await openSettled(second, "/accounts");
-  await expect(second.getByText("Дебетовая карта").first()).toBeVisible({ timeout: 30_000 });
-  await expect(second.getByText("Счёт только на ноутбуке").first()).toBeVisible();
-  await laptop.close();
-});
+}
