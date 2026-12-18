@@ -79,7 +79,13 @@ for (const [width, height] of sizes) {
           const rect = await first.boundingBox();
           expect.soft(rect!.y + rect!.height, "first operation clears navigation").toBeLessThanOrEqual(height-76);
         }
+        if (route === "/reports") await expect(page.getByTestId("year-selected")).toBeVisible();
         await shot(route.slice(1).replace("/", "-") || "home", width === 390 || width === 1366);
+        if (route === "/reports") {
+          await page.getByTestId("year-chart").locator("button:enabled").first().click();
+          await page.getByTestId("year-selected").evaluate(el => el.scrollIntoView({ block: "center" }));
+          await shot("year-detail");
+        }
       }
       await openSettled(page, "/transactions?period=all");
       const view = page.getByRole("radiogroup",{ name:"Вид" });
