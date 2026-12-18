@@ -6,6 +6,18 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.2] — 2026-12-18
+
+Improved debt and trade reconciliation across devices.
+
+### Fixed
+- **Debts.** Keep both expenses after an overpayment and cap principal repayments at the outstanding balance.
+- **Investments.** Match purchases by trade ID and reconcile simultaneous sales by lot. If holdings are insufficient, merging pauses with an explanation.
+- **Transactions.** Protect sale proceeds from bulk deletion. Reversing a sale no longer puts the isolated credit into the trash.
+- **Currencies.** Existing accounts keep their currency. Transfer the balance to a new account for conversion. Long amounts get their own line on mobile.
+
+Back up both devices before testing and update both to the same version. The fixes cannot recover previously lost entries.
+
 ## [2.16.1] — 2026-12-18
 
 Fixed account merging when pairing devices by QR code.

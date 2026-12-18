@@ -10,6 +10,7 @@ import { createSheet, listSheets, MAIN_SHEET, putScope, sheetScope } from "@/lib
 import { type LocalState, recomputeGoal } from "@/lib/api/local/state";
 import { convert } from "@/lib/currency";
 import { dataKeyOf } from "@/lib/i18n/data-text";
+import { mergeBackupPositions } from "./merge-positions";
 import { roundMoney } from "@/lib/utils";
 
 // ——— «Объединить»: свои записи к пришедшим ————————————————————————————
@@ -257,16 +258,11 @@ export function mergeRecords(state: LocalState, incoming: LocalState): number {
     ...new Set([...(state.planMonths ?? []), ...(incoming.planMonths ?? [])])
   ].sort();
 
-  // Инвестиции. Бумага узнаётся тикером. Одна и та же бумага на обоих
-  // устройствах остаётся здешней, а не складывается: чаще всего это одна и та
-  // же позиция, записанная дважды, и сумма удвоила бы портфель. Цены и доли
-  // (structure и прочее) пересчитает первое же открытие «Инвестиций».
+  const portfolio = mergeBackupPositions(state, incoming, tally);
   state.investments = {
     ...state.investments,
     purchaseDebits: addRows(tally, state.investments.purchaseDebits ?? [], incoming.investments.purchaseDebits ?? [], byId),
-    portfolio: addRows(tally, state.investments.portfolio, incoming.investments.portfolio, (row) =>
-      row.ticker.toUpperCase()
-    ),
+    portfolio,
     watchlist: addRows(tally, state.investments.watchlist, incoming.investments.watchlist, (row) =>
       row.ticker.toUpperCase()
     )

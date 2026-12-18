@@ -571,6 +571,7 @@ export const en: Messages = {
   "acc.title": "Accounts",
   "acc.addButton": "Account",
   "acc.new": "New account",
+  "acc.fixedCurrency": "To change currency, transfer the balance to a new account.",
   "acc.edit": "Edit account",
   "acc.empty.title": "No accounts yet",
   "acc.empty.desc":

@@ -29,6 +29,7 @@
 // можно только открыв их, а ключа в этом слое нет. Поэтому слияние передаётся
 // снаружи (см. lib/vault/runtime.ts) — тем, у кого ключ есть.
 
+import { MergeBlockedError } from "@/lib/sync/merge-blocked";
 import type { StorageAdapter } from "@/lib/storage/StorageAdapter";
 import {
   isOffline,
@@ -534,6 +535,12 @@ export class SyncingStorageAdapter implements StorageAdapter {
     this.set("off");
   }
 
+  private blockedReason: string | null = null;
+
+  get mergeProblem(): string | null {
+    return this.blockedReason;
+  }
+
   get status(): SyncStatus {
     return this.state;
   }
@@ -600,6 +607,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
   }
 
   private set(status: SyncStatus): void {
+    if (status === "synced" || status === "off") this.blockedReason = null;
     if (this.state === status) return;
     this.state = status;
     for (const listener of this.listeners) listener(status);
@@ -781,6 +789,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
               this.inbox.add(incoming);
               throw error;
             }
+            if (error instanceof MergeBlockedError) this.blockedReason = error.message;
             stuck.add(incoming);
           }
           continue;
@@ -799,6 +808,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
           // очереди до следующего захода, а очередь идёт дальше. Прежде она
           // стояла первой и роняла прогонку целиком, и ни одна другая ячейка
           // этого устройства больше не уезжала.
+          if (error instanceof MergeBlockedError) this.blockedReason = error.message;
           stuck.add(outgoing);
           continue;
         }

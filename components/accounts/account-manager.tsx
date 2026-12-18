@@ -523,7 +523,14 @@ function AccountDialog({
         </div>
         <div className="space-y-2">
           <Label>{t("common.currency")}</Label>
-          <Select name="currency" defaultValue={account?.currency ?? "RUB"}>
+          {account ? (
+            <>
+              <input type="hidden" name="currency" value={account.currency} />
+              <p className="text-sm font-medium">{account.currency} — {currencyLabel(account.currency, locale)}</p>
+              <p className="text-xs text-muted-foreground">{t("acc.fixedCurrency")}</p>
+            </>
+          ) : (
+          <Select name="currency" defaultValue="RUB">
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -535,6 +542,7 @@ function AccountDialog({
               ))}
             </SelectContent>
           </Select>
+          )}
         </div>
         <div className="space-y-2">
           <FieldLabel help={t("help.acc.type")}>{t("common.type")}</FieldLabel>

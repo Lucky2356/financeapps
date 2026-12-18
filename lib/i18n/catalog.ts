@@ -586,6 +586,7 @@ const ru: Messages = {
   "acc.title": "Счета",
   "acc.addButton": "Счет",
   "acc.new": "Новый счет",
+  "acc.fixedCurrency": "Для другой валюты переведите остаток на новый счёт.",
   "acc.edit": "Редактировать счет",
   "acc.empty.title": "Пока нет счетов",
   "acc.empty.desc":

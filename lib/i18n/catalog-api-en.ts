@@ -15,6 +15,8 @@ export const en: Messages = {
   "api.account.insufficient": "Not enough money in the account.",
   "api.account.notFound": "There's no such account.",
   "api.account.pick": "Choose an account.",
+  "api.account.fixedCurrency": "To change currency, open a new account and transfer the balance. Existing transactions will keep their original currency.",
+  "api.inv.mergeBlocked": "Merge paused for {ticker}. The trades do not match the shares available. Both versions have been kept. Check purchases and sales on both devices, then retry.",
   "api.account.pickActive": "Choose an existing active account.",
   "api.account.balanceNumber": "The account balance must be a number.",
   "api.account.balanceRange":

@@ -7,6 +7,7 @@
 import { convert, isSupportedCurrency } from "@/lib/currency";
 import { roundMoney } from "@/lib/utils";
 import { id } from "@/lib/api/local/helpers";
+import { mergeBackupPositions } from "./merge-positions";
 import { mergeRecords, sameName } from "@/lib/api/local/merge-records";
 import {
   DEFAULT_PROFILE,
@@ -152,6 +153,8 @@ function prepareMerge(
     const currency = currencies.get(row.id);
     if (currency && currency !== row.currency) throw new Error(apiText("api.merge.currencyConflict"));
   }
+  // Detect ambiguous holdings before saving any of the profiles.
+  mergeBackupPositions(target, incoming, { added: 0 });
   if (target.currency === incoming.currency) return;
   conversions.push({
     profile: profile.name,

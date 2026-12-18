@@ -11,6 +11,7 @@
 import { CloudAlert, CloudOff, RefreshCw, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { useFamilyMembers } from "@/components/family/family-fields";
 import { Badge } from "@/components/ui/badge";
@@ -208,13 +209,23 @@ export function SyncStatusIndicator() {
 
   useEffect(() => {
     let alive = true;
-    const offStatus = syncStorage.onStatus(setStatus);
+    let shown: string | null = null;
+    const updateStatus = (next: SyncStatus) => {
+      setStatus(next);
+      if (next === "off" || next === "synced") shown = null;
+      const reason = syncStorage.mergeProblem;
+      if (next === "error" && reason && reason !== shown) {
+        shown = reason;
+        toast.error(reason, { id: "sync-merge-blocked", duration: 12000 });
+      }
+    };
+    const offStatus = syncStorage.onStatus(updateStatus);
     const offConflicts = conflictStore.onChange(setConflicts);
 
     void (async () => {
       const list = await conflictStore.list();
       if (!alive) return;
-      setStatus(syncStorage.status);
+      updateStatus(syncStorage.status);
       setConflicts(list);
     })();
 
@@ -278,6 +289,11 @@ export function SyncStatusIndicator() {
           <DialogTitle>{t("sync.conflicts.title")}</DialogTitle>
         </DialogHeader>
 
+        {status === "error" && syncStorage.mergeProblem && (
+          <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
+            {syncStorage.mergeProblem}
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Состояние связи — заголовок окна уже говорит о спорах. */}
           <p className="text-sm text-muted-foreground">

@@ -274,6 +274,7 @@ export const realizedEventSchema = z.object({
       averageBuyPrice: z.coerce.number().finite().min(0).default(0),
       lots: z.array(purchaseLotSchema).optional(),
       position: portfolioRowSchema.optional(),
+      automaticCost: z.boolean().optional(),
       transactionId: z.string().min(1).optional(),
       // Продажа бумаги, которой не было в портфеле: отмена снимает только деньги.
       outsidePortfolio: z.boolean().optional()

@@ -69,12 +69,21 @@ export function vanishedRows(
   if (!before) return [];
   const gone: Array<{ collection: TrashedCollection; key: string; row: Record<string, unknown> }> =
     [];
+  // Возврат денег отдельно от отменённой сделки создаёт фиктивный доход.
+  const proceeds = new Set<string>();
+  if (Array.isArray(before.realizedInvestmentEvents)) {
+    for (const event of before.realizedInvestmentEvents) {
+      if (event?.type === "SELL" && event.soldFrom?.transactionId)
+        proceeds.add(event.soldFrom.transactionId);
+    }
+  }
   for (const collection of TRASHED_COLLECTIONS) {
     const identify = IDENTITY.get(collection);
     if (!identify) continue;
     if (unchangedRows(before[collection], after[collection])) continue;
     const now = indexRows(after[collection], identify);
     for (const [key, row] of indexRows(before[collection], identify)) {
+      if (collection === "transactions" && proceeds.has(key)) continue;
       if (!now.has(key)) gone.push({ collection, key, row });
     }
   }

@@ -21,6 +21,8 @@ export const ru: Messages = {
   "api.account.insufficient": "Недостаточно средств на счёте.",
   "api.account.notFound": "Такого счёта нет.",
   "api.account.pick": "Выберите счёт.",
+  "api.account.fixedCurrency": "Для другой валюты создайте новый счёт и переведите остаток. Так сохранятся суммы прошлых операций.",
+  "api.inv.mergeBlocked": "Объединение приостановлено. По бумаге {ticker} сделки не сходятся с остатком. Обе версии сохранены. Сверьте покупки и продажи на обоих устройствах и повторите.",
   "api.account.pickActive": "Выберите существующий активный счёт.",
   "api.account.balanceNumber": "Остаток на счёте — число.",
   "api.account.balanceRange":

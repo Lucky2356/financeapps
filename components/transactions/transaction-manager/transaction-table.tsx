@@ -87,6 +87,7 @@ export function TransactionTable({
                 <input
                   type="checkbox"
                   className="size-4 accent-[hsl(var(--primary))]"
+                  disabled={transaction.investmentSale}
                   checked={selectedIds.has(transaction.id)}
                   onChange={() => onToggleSelect(transaction.id)}
                   aria-label={t("tx.bulk.selectRow")}

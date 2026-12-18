@@ -90,6 +90,7 @@ function TransactionCard({
   const swipeHint = useId();
   const touch = useRef<{ x: number; y: number } | null>(null);
   const [offset, setOffset] = useState(0);
+  const stackAmount = transaction.baseAmount !== undefined || rowAmount(transaction).length > 13;
 
   return (
     <div className="relative overflow-hidden border-b last:border-b-0">
@@ -128,6 +129,7 @@ function TransactionCard({
       style={offset ? { transform: `translateX(-${offset}px)` } : undefined}
       className={cn(
         "relative flex touch-pan-y touch-pinch-zoom items-stretch gap-1 bg-card py-1.5 pr-1",
+        stackAmount && "flex-wrap",
         isJustAdded(transaction) && "flash-new"
       )}
     >
@@ -135,6 +137,7 @@ function TransactionCard({
         <input
           type="checkbox"
           className="size-4 rounded accent-[hsl(var(--primary))]"
+          disabled={transaction.investmentSale}
           checked={selectedIds.has(transaction.id)}
           onChange={() => onToggleSelect(transaction.id)}
           aria-label={t("tx.bulk.selectRow")}
@@ -188,10 +191,13 @@ function TransactionCard({
           </span>
         )}
       </button>
-      <div className="flex shrink-0 flex-col items-end justify-between">
+      <div className={cn("flex shrink-0 justify-between", stackAmount
+        ? "w-full items-center pl-11"
+        : "flex-col items-end")}>
         <p
           className={cn(
-            "num px-2 pt-0.5 text-right font-semibold",
+            "num pt-0.5 font-semibold",
+            stackAmount ? "min-w-0 text-left [overflow-wrap:anywhere]" : "px-2 text-right",
             transaction.type === "INCOME" && "text-success"
           )}
         >

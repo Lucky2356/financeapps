@@ -358,6 +358,7 @@ export type WatchlistRow = {
 
 /** One purchase of a security — see `lib/investments/lots.ts`. */
 export type PurchaseLot = {
+  tradeId?: string;
   date: string;
   quantity: number;
   price: number;
@@ -567,6 +568,7 @@ export type RealizedInvestmentEvent = {
    * proceeds were posted as. Written by the app, never by the form.
    */
   soldFrom?: {
+    automaticCost?: boolean;
     averageBuyPrice: number;
     lots?: PurchaseLot[];
     position?: PortfolioRow;

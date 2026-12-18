@@ -1,5 +1,6 @@
 import type { LocalState } from "@/lib/api/local/state";
 import { reopenPaidMonth } from "@/lib/api/local/debts";
+import { saleIds } from "@/lib/api/local/money";
 import { reverseTransaction } from "@/lib/api/local/ledger";
 import { transferKeyOf, isTransferCategoryLabel } from "@/lib/transactions/transfers";
 import { apiText } from "@/lib/i18n/api-text";
@@ -73,6 +74,9 @@ export function deleteRows(state: LocalState, body: unknown) {
     throw new Error(apiText("tx.bulk.changed"));
   const archived = new Set(state.accounts.filter((a) => a.isArchived).map((a) => a.id));
   const rows = state.transactions.filter((row) => ids.has(row.id));
+  const protectedIds = saleIds(state);
+  if (rows.some((row) => protectedIds.has(row.id)))
+    throw new Error(apiText("api.inv.linkedSale"));
   if (rows.some((row) => transferKeyOf(row) && archived.has(row.account.id)))
     throw new Error(apiText("api.transfer.archived"));
   state.transactions = state.transactions.filter((row) => !ids.has(row.id));

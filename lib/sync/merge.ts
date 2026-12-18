@@ -27,6 +27,7 @@
 // видна, и её удалят второй раз за секунду; пропавшая правка не видна никак.
 
 import { combinePurchases } from "@/lib/sync/portfolio-merge";
+import { reconcileSales } from "@/lib/sync/reconcile-sales";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
 import {
   DELETIONS_FIELD,
@@ -192,7 +193,10 @@ function sumDeltas(collection: string, was: Row, here: Row, there: Row): Row | n
     const theirs = numberAt(there, field);
     if (before === null || mine === null || theirs === null) continue;
     if (mine === theirs) continue;
-    result[field] = mine + theirs - before;
+    const sum = mine + theirs - before;
+    // Never persist an invalid negative debt. Reconcile actual payment
+    // contributions after the full transaction collection has been merged.
+    result[field] = collection === "liabilities" ? Math.max(0, sum) : sum;
     summedAny = true;
   }
 
@@ -408,7 +412,14 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
 
   // Account reconciliation also needs the merged cash movements in the portfolio.
   Object.assign(state, mergeNested(base, mine, theirs, conflicts));
-  if (base) reconcileBalances(base, mine, theirs, state);
+  if (base) {
+    const replayed = reconcileSales(base, mine, theirs, state);
+    for (let i = conflicts.length - 1; i >= 0; i--) {
+      const row = conflicts[i];
+      if (row.collection === "portfolio" && replayed.has(row.key)) conflicts.splice(i, 1);
+    }
+    reconcileBalances(base, mine, theirs, state);
+  }
 
   for (const field of UNIONS) {
     if (!(field in mine) && !(field in theirs)) continue;

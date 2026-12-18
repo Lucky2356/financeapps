@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.16.2",
+    "date": "2026-12-18",
+    "summary": "Improved debt and trade reconciliation across devices.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Debts.",
+            "text": "Keep both expenses after an overpayment and cap principal repayments at the outstanding balance."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Match purchases by trade ID and reconcile simultaneous sales by lot. If holdings are insufficient, merging pauses with an explanation."
+          },
+          {
+            "lead": "Transactions.",
+            "text": "Protect sale proceeds from bulk deletion. Reversing a sale no longer puts the isolated credit into the trash."
+          },
+          {
+            "lead": "Currencies.",
+            "text": "Existing accounts keep their currency. Transfer the balance to a new account for conversion. Long amounts get their own line on mobile."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.1",
     "date": "2026-12-18",
     "summary": "Fixed account merging when pairing devices by QR code.",
@@ -282,35 +311,6 @@
           {
             "lead": "Investments.",
             "text": "Net worth, portfolio totals and sale costs use the display currency. Market prices are shown in roubles. A fee cannot silently consume an entire payout to an account."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.6",
-    "date": "2026-12-16",
-    "summary": "The forecast includes manual debt payments. Merging profiles with different base currencies now asks for confirmation.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Debt payments.",
-            "text": "A scheduled manual payment appears in the forecast without an automatic debit. Restoring a payment keeps the original amount applied to the debt and prevents another payment that month."
-          },
-          {
-            "lead": "Currencies.",
-            "text": "Check the Central Bank rate before merging. Imports and transfers flag currency conflicts. Savings interest and unusual expenses are shown in the base currency."
-          },
-          {
-            "lead": "Goals and investments.",
-            "text": "Goal history keeps more than 2,000 movements. The tax estimate uses the rouble threshold in other currencies too. A sale requires a positive price and quantity."
-          },
-          {
-            "lead": "Transaction entry.",
-            "text": "AI drafts show the account currency and ask for confirmation when it differs from the original amount."
           }
         ]
       }
