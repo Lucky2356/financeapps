@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
-import { summarizeDividendIncome, upcomingDividends } from "@/lib/investments/dividends";
-import type { ExpectedDividend, RealizedInvestmentEvent } from "@/types/finance";
+import { type DividendIncomeSummary, upcomingDividends } from "@/lib/investments/dividends";
+import type { ExpectedDividend } from "@/types/finance";
 import { Button } from "@/components/ui/button";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ import { useDataVersion } from "@/hooks/use-data-version";
 export function DividendTracker() {
   const { t } = useI18n();
   const [expected, setExpected] = useState<ExpectedDividend[]>([]);
-  const [realized, setRealized] = useState<RealizedInvestmentEvent[]>([]);
+  const [income, setIncome] = useState<DividendIncomeSummary>({ total: 0, byYear: [], lastTwelveMonths: 0 });
   const [currency, setCurrency] = useState("RUB");
   const [saving, setSaving] = useState(false);
   // Выплаты пишет не только эта карточка: «Получено» в ближайших выплатах и
@@ -33,7 +33,7 @@ export function DividendTracker() {
       .get("/investments/dividends")
       .then((data) => {
         setExpected(data.dividends);
-        setRealized(data.realized);
+        setIncome(data.summary);
         setCurrency(data.currency || "RUB");
       })
       .catch(() => {
@@ -71,7 +71,6 @@ export function DividendTracker() {
     }
   }
 
-  const income = summarizeDividendIncome(realized);
   const upcoming = upcomingDividends(expected);
 
   return (

@@ -51,13 +51,16 @@ function MonthChart({ data, currency, link }: {
   const money = (value: number) => formatCurrency(value, currency);
   const selected = data.months.find(m => m.month === picked) ?? data.months.at(-1);
   if (!selected) return null;
-  const max = Math.max(...data.months.flatMap(m => [m.income, m.expense]), 1);
-  const items = Array.from({ length: 12 }, (_, i) => {
+  const max = Math.max(...data.months.flatMap(m => [m.income, m.expense]), 0.01);
+  const calendar = Array.from({ length: 12 }, (_, i) => {
     const key = data.year + "-" + String(i + 1).padStart(2, "0");
     return { key, row: data.months.find(m => m.month === key) };
   });
+  // Give short histories full-size tap targets instead of a run of empty columns.
+  const sparse = data.months.length <= 6;
+  const items = sparse ? calendar.filter(item => item.row) : calendar;
   const bar = (value: number, style: string) => (
-    <span className={cn("w-1.5 rounded-t-sm transition-[height] duration-300 sm:w-2.5", style)}
+    <span className={cn("rounded-t-sm transition-[height] duration-300", sparse ? "w-[28%] max-w-8" : "w-1.5 sm:w-2.5", style)}
       style={{ height: value > 0 ? Math.max(3, value / max * 100) + "%" : 0 }} />
   );
   return (
@@ -69,7 +72,7 @@ function MonthChart({ data, currency, link }: {
           <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-primary" />{t("rep.expense")}</span>
         </div>
       </div>
-      <div className="relative mt-3 grid grid-cols-12" role="group" aria-label={t("annual.trend")}>
+      <div className="relative mt-3 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="group" aria-label={t("annual.trend")}>
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-6 top-2 flex flex-col justify-between">
           {[0, 1, 2].map(n => <span key={n} className="border-t border-dashed last:border-solid" />)}
         </div>
@@ -87,8 +90,10 @@ function MonthChart({ data, currency, link }: {
                 {row ? <>{bar(row.income, "bg-success")}{bar(row.expense, "bg-primary")}</>
                   : <span className="mb-1 size-1 rounded-full bg-muted-foreground/30" />}
               </span>
-              <span aria-hidden className="block h-6 leading-6 capitalize sm:hidden">{name[0]}</span>
-              <span aria-hidden className="hidden h-6 leading-6 capitalize sm:block">{monthLabel(key, locale, true).slice(0, 3)}</span>
+              <span aria-hidden className="block h-6 leading-6 capitalize sm:hidden">
+                {items.length < 3 ? name : sparse ? monthLabel(key, locale, true).slice(0, 3) : name[0]}
+              </span>
+              <span aria-hidden className="hidden h-6 leading-6 capitalize sm:block">{items.length < 4 ? name : monthLabel(key, locale, true).slice(0, 3)}</span>
             </button>
           );
         })}
@@ -177,9 +182,10 @@ export function YearRecapCard({ currency, includeTransfers = false }: { currency
           </div>
           <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr] lg:gap-8">
             <div className="min-w-0">
+              {!hidden && data.months.length === 1 && <p className="mb-1 text-xs text-muted-foreground">{t("annual.single")}</p>}
               {!hidden && <MonthChart data={data} currency={currency} link={link} />}
               <div className="mt-2">
-                {highlights.map(({ label, item }) => item && (
+                {highlights.map(({ label, item }) => data.months.length > 1 && item && (
                   <Link key={label} href={link(item.month)} className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 py-1 hover:text-primary">
                     <span><span className="block text-xs text-muted-foreground">{label}</span>
                       <span className="capitalize">{monthLabel(item.month, locale)}</span></span>
@@ -211,7 +217,7 @@ export function YearRecapCard({ currency, includeTransfers = false }: { currency
               </div>}
             </div>
           </div>
-          <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+          <div role="group" aria-label={t("annual.cashTitle")} className="grid gap-4 border-t pt-4 sm:grid-cols-2">
             {([
               [t("annual.cash"), data.capital, Wallet],
               [t("annual.reserve"), data.cushion, Landmark]

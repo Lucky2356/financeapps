@@ -1,7 +1,7 @@
 // Портфель: бумаги и лоты, продажи и дивиденды, целевые доли, рыночные
 // сигналы, выплаты и стоимость портфеля.
 
-import { subMonths } from "date-fns";
+import { addMonths, subMonths } from "date-fns";
 import { id, routeOf, toFormObject } from "@/lib/api/local/helpers";
 import { isUsableLot, parsePurchaseLots, sortLots, summarizeLots } from "@/lib/investments/lots";
 import type { MarketAlert } from "@/lib/market/alerts";
@@ -18,6 +18,7 @@ import {
 import type { MarketSecurity } from "@/services/market/MarketDataService";
 import { sectorForTicker } from "@/lib/market/sectors";
 import { isoDay } from "@/lib/net-worth-snapshots";
+import { summarizeDividendIncome } from "@/lib/investments/dividends";
 import { sellGain } from "@/services/InvestmentTaxReportService";
 import type {
   ExpectedDividend,
@@ -624,11 +625,12 @@ export function setTargetAllocations(
 export async function payoutsPage(state: LocalState) {
   const provider = createMarketDataProvider();
   const today = isoDay(new Date());
-  const yearAhead = isoDay(new Date(Date.now() + 365 * 86_400_000));
+  const yearAhead = isoDay(addMonths(new Date(), 12));
   const recentFrom = isoDay(new Date(Date.now() - 90 * 86_400_000));
   const received = (state.realizedInvestmentEvents ?? []).filter(
     (event) => event.type === "DIVIDEND"
   );
+  const rates = ratesOf(state);
   const positions = state.investments.portfolio;
   const found: Array<{
     ticker: string;
@@ -652,14 +654,14 @@ export async function payoutsPage(state: LocalState) {
             name: position.name,
             kind: payout.kind,
             date: payout.date,
-            perShare: payout.perShare,
+            perShare: convert(payout.perShare, payout.currency, state.currency, rates),
             quantity: position.quantity,
             amount: roundMoney(
               convert(
                 payout.perShare * position.quantity,
                 payout.currency,
                 state.currency,
-                ratesOf(state)
+                rates
               )
             )
           });
@@ -688,6 +690,18 @@ export async function payoutsPage(state: LocalState) {
   };
 }
 
+export function dividendIncome(state: LocalState) {
+  const rates = ratesOf(state);
+  return summarizeDividendIncome((state.realizedInvestmentEvents ?? [])
+    .filter(event => event.type === "DIVIDEND")
+    .map(event => ({
+      type: event.type,
+      date: event.date,
+      ticker: event.ticker,
+      amount: convert(event.amount, event.currency || state.currency, state.currency, rates)
+    })));
+}
+
 /**
  * Весь доход от вложений, а не только «бумажный»: бумажная прибыль того, что
  * держишь, плюс зафиксированная на продажах, плюс полученные дивиденды и
@@ -699,7 +713,6 @@ export function investmentTotals(state: LocalState, portfolio: InvestmentData["p
   const toBase = (amount: number, currency?: string) =>
     convert(amount, currency || state.currency, state.currency, rates);
   const events = state.realizedInvestmentEvents ?? [];
-  const yearAgo = isoDay(new Date(Date.now() - 365 * 86_400_000));
   const unrealized = toBase(portfolio.reduce((sum, row) => sum + row.pnl, 0), "RUB");
   const invested = toBase(
     portfolio.reduce((sum, row) => sum + row.quantity * row.averageBuyPrice, 0),
@@ -708,11 +721,7 @@ export function investmentTotals(state: LocalState, portfolio: InvestmentData["p
   const realized = events
     .filter((event) => event.type === "SELL")
     .reduce((sum, event) => sum + toBase(sellGain(event), event.currency), 0);
-  const payouts = events.filter((event) => event.type === "DIVIDEND");
-  const dividends = payouts.reduce((sum, event) => sum + toBase(event.amount, event.currency), 0);
-  const dividends12m = payouts
-    .filter((event) => event.date.slice(0, 10) >= yearAgo)
-    .reduce((sum, event) => sum + toBase(event.amount, event.currency), 0);
+  const { total: dividends, lastTwelveMonths: dividends12m } = dividendIncome(state);
   return {
     invested: roundMoney(invested),
     unrealized: roundMoney(unrealized),

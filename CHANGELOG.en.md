@@ -14,6 +14,7 @@ Year in review, monthly comparisons and more accurate balances.
 - **Reports.** Select a month in the chart or open a spending category to see its transactions. Compare cash and savings at the start and end of the period.
 - **Calculations.** Year-to-date reports exclude future entries and compare matching dates. Period totals use the full ledger. Monthly limits include rollover and reserve estimates use months with data.
 - **Navigation.** Open the year from Home. Account actions fit in a row and single-page lists no longer show disabled navigation.
+- **Investments.** The dividend tracker and portfolio convert payments to the same currency and use the same twelve-month period.
 
 ## [2.14.0] — 2026-12-17
 

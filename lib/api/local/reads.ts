@@ -47,7 +47,7 @@ import { goalsPage } from "@/lib/api/local/goals";
 import { debtsPage } from "@/lib/api/local/debts";
 import { deletionIds } from "@/lib/api/local/bulk";
 import { recurringPage } from "@/lib/api/local/recurring";
-import { investmentEventsPage, payoutsPage } from "@/lib/api/local/investments";
+import { dividendIncome, investmentEventsPage, payoutsPage } from "@/lib/api/local/investments";
 import { categoriesPage, rulesPage, sheetFacts } from "@/lib/api/local/categories";
 import { planFactPage } from "@/lib/api/local/plan";
 import {
@@ -416,6 +416,7 @@ export const STATE_READS = {
   "/market/alerts": ({ state }: ReadRequest) => ({ alerts: [...(state.marketAlerts ?? [])] }),
   "/investments/dividends": ({ state }: ReadRequest) => ({
     dividends: [...(state.expectedDividends ?? [])],
+    summary: dividendIncome(state),
     realized: (state.realizedInvestmentEvents ?? []).filter((event) => event.type === "DIVIDEND"),
     currency: state.currency
   }),

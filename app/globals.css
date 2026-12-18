@@ -507,7 +507,7 @@
     .ledger-tools .ledger-search { order: -1; }
     .ledger-search #tx-search::placeholder { color: transparent; }
     .ledger-search .ledger-placeholder { display: block; }
-    .ledger-search:focus-within .ledger-placeholder { display: none; }
+    .ledger-query:focus-within .ledger-placeholder { display: none; }
     .ledger-tools[data-open="false"] .ledger-options,
     .ledger-tools[data-open="false"] [data-testid="filter-chips"],
     .ledger-head:has(.ledger-tools[data-open="false"]) [data-testid="tx-sort"] {

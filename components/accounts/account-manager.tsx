@@ -297,8 +297,10 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-[7rem] flex-1">
                         <p className="flex items-center gap-2 font-semibold [overflow-wrap:anywhere]"><WalletCards aria-hidden className="size-4 shrink-0 text-primary" />{account.name}</p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {t(`accountType.${account.type}`)}
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {account.name.trim().toLowerCase() !== t(`accountType.${account.type}`).toLowerCase() &&
+                            t(`accountType.${account.type}`) + " · "}
+                          {account.currency}
                         </p>
                         <InterestNote account={account} />
                       </div>

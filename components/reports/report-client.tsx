@@ -39,9 +39,10 @@ export function ReportClient({
     <div className="space-y-4">
       <div className="no-print flex flex-wrap items-center justify-between gap-2">
         <Button asChild variant="outline" size="sm">
-          <Link href="/reports/month" data-testid="month-report-link">
+          <Link href="/reports/month" aria-label={t("mr.open")} data-testid="month-report-link">
             <FileText className="size-4" />
-            {t("mr.open")}
+            <span className="min-[380px]:hidden">{t("annual.pdf")}</span>
+            <span className="hidden min-[380px]:inline">{t("mr.open")}</span>
           </Link>
         </Button>
         <TransfersToggle checked={includeTransfers} onChange={setIncludeTransfers} />

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { LocalApiClient } from "@/lib/api/LocalApiClient";
+import { addRealizedEvent, dividendIncome, investmentTotals } from "@/lib/api/local/investments";
+import { createInitialState } from "@/lib/api/local/state";
 import { balanceHistory } from "@/lib/accounts/balance-history";
 import { buildEmergencyFund } from "@/lib/emergency-fund";
 import { buildYoY } from "@/lib/reports/period-report";
@@ -74,4 +76,20 @@ it("compares through the same date including leap day and ignores later postings
     current: { income: 100 }, previous: { income: 100 }, incomeChangePct: 0
   });
   expect(buildYoY(rows, 2024).current.income).toBe(200);
+});
+
+it("converts dividends for both views and stops at today, including in leap years", () => {
+  const state = createInitialState();
+  state.currencyRates = { RUB: 1, USD: 90 };
+  vi.setSystemTime(new Date(2024, 1, 29, 15));
+  for (const [date, currency, amount] of [
+    ["2023-02-28", "RUB", 20],
+    ["2023-03-01", "USD", 2],
+    ["2024-02-29", "RUB", 3],
+    ["2024-03-01", "USD", 100]
+  ]) addRealizedEvent(state, { type: "DIVIDEND", ticker: "T", date, currency, amount });
+  expect(dividendIncome(state)).toEqual({
+    total: 203, lastTwelveMonths: 183, byYear: [{ year: 2024, total: 3 }, { year: 2023, total: 200 }]
+  });
+  expect(investmentTotals(state, [])).toMatchObject({ dividends: 203, dividends12m: 183, total: 203 });
 });

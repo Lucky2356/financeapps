@@ -19,6 +19,10 @@
           {
             "lead": "Navigation.",
             "text": "Open the year from Home. Account actions fit in a row and single-page lists no longer show disabled navigation."
+          },
+          {
+            "lead": "Investments.",
+            "text": "The dividend tracker and portfolio convert payments to the same currency and use the same twelve-month period."
           }
         ]
       }

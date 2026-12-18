@@ -74,7 +74,7 @@ export function StatTile({
             <span
               className={cn(
                 "flex size-6 shrink-0 items-center justify-center rounded-lg sm:size-8",
-                compact && "max-sm:hidden",
+                compact ? "max-sm:hidden" : "max-[400px]:hidden",
                 chipTone[tone]
               )}
             >
@@ -85,7 +85,7 @@ export function StatTile({
       {loading ? (
         <Skeleton data-testid="stat-skeleton" className="mt-2 h-6 w-24 sm:h-7" />
       ) : (
-        <p className="stat num mt-2 truncate text-lg sm:text-xl">
+        <p className={cn("stat num mt-2 leading-tight [overflow-wrap:anywhere]", value.length > 11 ? "text-base sm:text-lg" : "text-lg sm:text-xl")}>
           <AnimatedValue text={value} />
         </p>
       )}
