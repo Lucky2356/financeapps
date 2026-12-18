@@ -54,20 +54,19 @@ test("главное выкидывает другие, остальные — �
   await second.getByRole("button", { name: /Синхронизировать устройства/ }).click();
   await second.getByRole("button", { name: /Подключиться к другому устройству/ }).click();
   await second.getByLabel(/ссылк/i).fill(link);
-  const reloaded = second.waitForEvent("framenavigated", { timeout: 30_000 });
   await second.getByRole("button", { name: "Подключить", exact: true }).click();
-  await reloaded;
-  await second.waitForLoadState("load");
+  // Первый запуск после QR завершается без перезагрузки.
+  await expect(second.getByRole("link", { name: "Настройки", exact: true })).toBeVisible({
+    timeout: 30_000
+  });
 
   // Второе устройство: чужое выкинуть нельзя, себя — можно.
   await openSettled(second, "/settings?section=sync");
   const theirs = second.locator("#set-devices");
   await expect(theirs.getByText("главное")).toBeVisible({ timeout: 30_000 });
   await expect(theirs.getByTestId("dev-not-primary")).toBeVisible();
-  // По тексту, а не по роли: поверх нового устройства может стоять окно
-  // обучения, и оно прячет страницу от поиска по ролям.
-  await expect(theirs.getByText("Выкинуть", { exact: true })).toHaveCount(0);
-  await expect(theirs.getByText("Отключить это устройство")).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "Выкинуть", exact: true })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: "Отключить это устройство" })).toBeVisible();
 
   // Главное: выкидывает второе — с подтверждением.
   await openSettled(page, "/settings?section=sync");
