@@ -129,7 +129,7 @@ footer {
   margin: 62px 0 20px;
 }
 .mobile {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .mobile .photo {
   aspect-ratio: 390/844;
@@ -198,4 +198,41 @@ footer {
 .icon {
   width: 1em;
   height: 1em;
+}
+aside {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  gap: 4%;
+}
+aside h2 {
+  margin: 0;
+  font-size: 21px;
+}
+aside a {
+  border: 0;
+}
+.mobile .photo {
+  width: min(100%, 268px);
+  margin: auto;
+}
+.mobile > a {
+  max-width: 268px;
+  width: 100%;
+  margin-inline: auto;
+}
+@media (max-width: 740px) {
+  aside {
+    display: block;
+  }
+  aside a {
+    border-top: 1px solid #0002;
+  }
+  aside h2 {
+    margin: 0 0 14px;
+  }
+  .mobile h2 {
+    font-size: clamp(14px, 3.8vw, 18px);
+  }
 }

@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#09090f" />
+    <title>Линия капитала · Финансовый помощник</title>
+    <link rel="icon" href="../../assets/icon.png" />
+    <link
+      rel="preload"
+      href="../../lab/fonts/manrope.woff"
+      as="font"
+      type="font/woff"
+      crossorigin
+    />
+    <link rel="stylesheet" href="../base.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="wave.js"></script>
+    <script defer src="page.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <defs>
+        <linearGradient id="titanium" x1="0" y1="0" x2=".8" y2=".6">
+          <stop stop-color="#817c8a" />
+          <stop offset=".45" stop-color="#fefeff" />
+          <stop offset=".74" stop-color="#a7a4b7" />
+          <stop offset="1" stop-color="#fff" />
+        </linearGradient>
+        <symbol id="logo" viewBox="0 0 42 42">
+          <path
+            fill="url(#titanium)"
+            d="M1 40V14Q1 12 3 10L11 2H41L34 10Q32 12 29 12H15L11 16H29L22 24Q20 26 17 26H13Z"
+          />
+          <path d="M1 26V15L4 12H15Z" fill="#14111e" opacity=".3" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24">
+          <path d="M3 12h17M13 5l7 7-7 7" />
+        </symbol>
+        <symbol id="get" viewBox="0 0 24 24">
+          <path d="M12 2v14m-6-6 6 6 6-6M3 16v4q0 1 1 1h16q1 0 1-1v-4" />
+        </symbol>
+        <symbol id="out" viewBox="0 0 24 24">
+          <path d="M4 20 20 4M5 4h15v15" />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas aria-hidden="true" id="ribbons"></canvas>
+    <header>
+      <div class="wrap row">
+        <a class="brand btn" href="#overview"
+          ><svg aria-hidden="true"><use href="#logo" /></svg>Финансовый
+          помощник</a
+        >
+        <nav class="row" id="navigation" aria-label="По сайту">
+          <a href="#overview">Обзор</a><a href="#budget">Возможности</a
+          ><a href="#questions">Вопросы</a>
+        </nav>
+        <a class="repo btn" href="https://github.com/Lucky2356/financeapps"
+          >GitHub <svg class="icon" aria-hidden="true"><use href="#out" /></svg
+        ></a>
+        <button
+          class="menu btn"
+          aria-label="Меню"
+          aria-controls="navigation"
+          aria-expanded="false"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 8h20M2 16h20" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section id="overview">
+        <div class="intro">
+          <h1>Финансы в&nbsp;одном окне</h1>
+          <p>
+            Смотрите, сколько можно потратить сегодня и&nbsp;что останется
+            до&nbsp;зарплаты.
+          </p>
+          <div class="actions btn">
+            <a class="download btn" href="#download"
+              ><svg class="icon" aria-hidden="true"><use href="#get" /></svg
+              >Скачать бесплатно</a
+            >
+            <a class="os" href="#download">Windows и Android</a>
+          </div>
+        </div>
+        <div class="monitor" id="monitor">
+          <a
+            class="device pc shot"
+            href="../../assets/desktop.png"
+            aria-label="Увеличить главный экран на компьютере"
+          >
+            <img
+              src="../../assets/desktop.png"
+              width="1366"
+              height="800"
+              alt="Главная страница с графиком капитала и дневным бюджетом" />
+            <svg class="curve" viewBox="0 0 1366 800" aria-hidden="true">
+              <defs>
+                <path
+                  id="capital-line"
+                  d="M304 346H891C995 346 985 302 1096 302S1195 262 1294 262C1331 262 1352 260 1386 250"
+                  pathLength="1"
+                />
+              </defs>
+              <use href="#capital-line" class="trace" />
+              <use href="#capital-line" class="spark" /></svg
+            ><span class="anchor"></span
+          ></a>
+        </div>
+        <svg
+          class="near"
+          aria-hidden="true"
+          viewBox="0 0 800 260"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id="silk" x1="0%" y1="0%" x2="95%" y2="20%">
+              <stop stop-color="#161423" />
+              <stop offset=".18" stop-color="#837aaa" />
+              <stop offset=".3" stop-color="#e7e4ff" />
+              <stop offset=".38" stop-color="#8172a5" />
+              <stop offset=".51" stop-color="#49405d" />
+              <stop offset=".65" stop-color="#f9f4ff" />
+              <stop offset=".79" stop-color="#8b78b7" />
+              <stop offset="1" stop-color="#332649" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#silk)"
+            d="M-50 13C170 5 272 173 797 237Q442 292 160 193Q26 134 -50 156Z"
+          />
+          <path
+            stroke="#b481ff"
+            stroke-width="9"
+            fill="none"
+            d="M-30 98C135 71 301 289 743 244"
+          />
+        </svg>
+        <button
+          class="motion btn"
+          aria-label="Приостановить анимацию"
+          title="Приостановить анимацию"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14M16 5v14" />
+          </svg>
+        </button>
+        <a class="more btn" href="#budget"
+          ><svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+          Посмотреть возможности</a
+        >
+      </section>
+      <section class="chapter" id="budget">
+        <figure>
+          <a
+            class="device phone shot"
+            href="../../assets/home.png"
+            aria-label="Увеличить экран бюджета"
+            ><img
+              src="../../assets/home.png"
+              width="390"
+              height="844"
+              alt="Дневной бюджет в приложении"
+          /></a>
+          <div class="glass">Можно тратить сегодня<b>7 671 ₽</b></div>
+        </figure>
+        <div class="copy">
+          <p class="index">01 <span>/</span> 03 <i></i> Дневной бюджет</p>
+          <h2>Сколько можно<br />потратить сегодня?</h2>
+          <p class="summary">
+            Помощник учитывает ваши траты и&nbsp;предстоящие платежи
+            до&nbsp;зарплаты.
+          </p>
+          <dl>
+            <div>
+              <dt>Бюджет на день</dt>
+              <dd>16 971 ₽</dd>
+            </div>
+            <div>
+              <dt>Уже потрачено</dt>
+              <dd>−9 300 ₽</dd>
+            </div>
+            <div>
+              <dt>Осталось</dt>
+              <dd>7 671 ₽</dd>
+            </div>
+          </dl>
+          <a class="next btn" href="#payments"
+            >Дальше — платежи
+            <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section class="chapter" id="payments">
+        <figure>
+          <a
+            class="device phone shot"
+            href="../../assets/transactions.png"
+            aria-label="Увеличить журнал операций"
+            ><img
+              src="../../assets/transactions.png"
+              width="390"
+              height="844"
+              alt="Операции с итогами по дням"
+          /></a>
+          <div class="glass">Аптека и врач<b>−9 300 ₽</b></div>
+        </figure>
+        <div class="copy">
+          <p class="index">02 <span>/</span> 03 <i></i> Платежи</p>
+          <h2>На что ушли<br />деньги?</h2>
+          <p class="summary">
+            В журнале видно, как каждая покупка меняет итог дня. Нужный платёж
+            можно найти по сумме или описанию.
+          </p>
+          <dl>
+            <div>
+              <dt>Сегодня · Здоровье</dt>
+              <dd>−9 300 ₽</dd>
+            </div>
+            <div>
+              <dt>16 декабря · Рестораны</dt>
+              <dd>−12 600 ₽</dd>
+            </div>
+            <div>
+              <dt>12 декабря · Подработка</dt>
+              <dd>+17 000 ₽</dd>
+            </div>
+          </dl>
+          <a class="next btn" href="#year"
+            >Дальше — итоги года
+            <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg
+          ></a>
+        </div>
+      </section>
+      <section class="chapter" id="year">
+        <figure>
+          <a
+            class="device phone shot"
+            href="../../assets/reports.png"
+            aria-label="Увеличить годовой отчёт"
+            ><img
+              src="../../assets/reports.png"
+              width="390"
+              height="844"
+              alt="Годовой отчёт с доходами и расходами"
+          /></a>
+          <div class="glass">Осталось от дохода<b>228 300 ₽</b></div>
+        </figure>
+        <div class="copy">
+          <p class="index">03 <span>/</span> 03 <i></i> Итоги года</p>
+          <h2>Сколько удалось<br />сохранить?</h2>
+          <p class="summary">
+            Сравните доходы и расходы по месяцам. В этом примере от дохода
+            осталось 53%.
+          </p>
+          <dl>
+            <div>
+              <dt>Доходы</dt>
+              <dd>431 000 ₽</dd>
+            </div>
+            <div>
+              <dt>Расходы</dt>
+              <dd>−202 700 ₽</dd>
+            </div>
+            <div>
+              <dt>Разница</dt>
+              <dd>228 300 ₽</dd>
+            </div>
+          </dl>
+          <a class="next btn" href="#download"
+            >Скачать приложение
+            <svg class="icon" aria-hidden="true"><use href="#get" /></svg
+          ></a>
+        </div>
+      </section>
+      <section id="download">
+        <div class="pair" aria-hidden="true">
+          <div class="device pc">
+            <img
+              src="../../assets/desktop.png"
+              width="1366"
+              height="800"
+              alt=""
+            />
+          </div>
+          <div class="device phone">
+            <img src="../../assets/home.png" width="390" height="844" alt="" />
+          </div>
+        </div>
+        <h2>На компьютере и телефоне</h2>
+        <p>
+          Бесплатно · Стабильная версия <span id="version">2.9.0</span> ·
+          Загрузка с GitHub
+        </p>
+        <div class="actions btn">
+          <a
+            id="windows"
+            class="btn download"
+            href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_x64-setup.exe"
+            ><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M1 1h10v10H1zM13 1h10v10H13zM1 13h10v10H1zM13 13h10v10H13z"
+              /></svg
+            >Windows</a
+          >
+          <a
+            id="android"
+            class="btn download"
+            href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_universal.apk"
+            ><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M17.5 8.2 19.6 4.5a.45.45 0 0 0-.8-.45l-2.1 3.7a12.7 12.7 0 0 0-9.4 0L5.2 4.05a.45.45 0 0 0-.8.45l2.1 3.7A11.55 11.55 0 0 0 .4 17.73h23.2a11.55 11.55 0 0 0-6.1-9.53ZM6.7 14.3a1 1 0 1 1 0-2 1 1 0 1 1 0 2Zm10.6 0a1 1 0 1 1 0-2 1 1 0 1 1 0 2Z"
+                fill-rule="evenodd"
+              /></svg
+            >Android</a
+          >
+        </div>
+        <p class="sub">
+          На снимках показана версия 2.16 с демоданными.
+          <a href="https://github.com/Lucky2356/financeapps/releases"
+            >Все версии ↗</a
+          >
+        </p>
+      </section>
+      <section id="questions">
+        <h2>Вопросы</h2>
+        <div>
+          <details>
+            <summary>Как установить приложение?</summary>
+            <p>
+              На Windows 10 или 11 x64 скачайте и запустите EXE. На Android
+              откройте APK из загрузок. Если потребуется разрешение на
+              установку, проверьте, что скачали файл из репозитория
+              Lucky2356/financeapps на GitHub. После установки разрешение можно
+              отозвать.
+            </p>
+          </details>
+          <details>
+            <summary>Где хранятся мои данные?</summary>
+            <p>
+              Записи хранятся на устройстве. Для работы на нескольких
+              устройствах можно включить синхронизацию зашифрованных записей.
+              Сохраните код восстановления отдельно и регулярно делайте
+              резервные копии.
+            </p>
+          </details>
+          <details>
+            <summary>Как перенести данные на новое устройство?</summary>
+            <p>
+              В разделе «Данные» сохраните резервную копию. Перенесите её на
+              новое устройство и восстановите в приложении. Прежде чем удалять
+              старую копию, сверьте счета и операции.
+            </p>
+          </details>
+          <details>
+            <summary>Почему у меня другой интерфейс?</summary>
+            <p>
+              Основные кнопки загружают стабильную версию. На этой странице
+              показаны экраны тестовой версии 2.16. Пре-релизы доступны
+              <a href="https://github.com/Lucky2356/financeapps/releases"
+                >на GitHub</a
+              >. Перед тестированием сохраните резервные копии.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap row">
+      <a href="../">← Все варианты</a><a href="../../">Основной сайт</a
+      ><a href="#overview">Наверх ↑</a>
+    </footer>
+    <dialog aria-label="Снимок экрана">
+      <button aria-label="Закрыть">×</button><img alt="" />
+    </dialog>
+  </body>
+</html>
