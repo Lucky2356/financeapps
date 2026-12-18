@@ -27,7 +27,7 @@ import { matchRule } from "@/lib/categorization-rules";
 import { isoDay } from "@/lib/net-worth-snapshots";
 import type { WatchRow } from "@/lib/analytics/watchdog";
 import type { AccountRow, TransactionRow } from "@/types/finance";
-import { balanceHistory } from "@/lib/accounts/balance-history";
+import { afterSnapshot, balanceHistory } from "@/lib/accounts/balance-history";
 import {
   type LocalState,
   withCurrentNames,
@@ -422,10 +422,11 @@ export function createSplit(state: LocalState, body: unknown): TransactionRow[] 
  * История остатка (lib/accounts/balance-history.ts) — по счетам в их валюте
  * и итогом в основной: все деньги и подушка (сбережения и цели).
  */
-export function balanceHistoryPage(state: LocalState, months: string[]) {
+export function balanceHistoryPage(state: LocalState, months: string[], through?: string) {
   const rates = ratesOf(state);
   const live = state.accounts.filter((account) => !account.isArchived);
   const history = balanceHistory({
+    through,
     accounts: live.map((account) => ({
       id: account.id,
       name: account.name,
@@ -461,7 +462,7 @@ export function balanceHistoryPage(state: LocalState, months: string[]) {
         ? -movement.accountDelta
         : convert(movement.amount, state.currency, account.currency, rates);
     account.values = account.values.map((value, index) =>
-      movement.date.slice(0, 7) > months[index] ? roundMoney(value + amount) : value
+      afterSnapshot(movement.date, months[index], through) ? roundMoney(value + amount) : value
     );
   }
   const inBase = (amount: number, currency: string) =>

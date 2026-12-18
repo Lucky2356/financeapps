@@ -67,8 +67,10 @@ function StripBar({
     const left =
       tab.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
     const right = left + tab.offsetWidth;
-    if (left < strip.scrollLeft || right > strip.scrollLeft + strip.clientWidth) {
-      strip.scrollLeft = Math.max(0, left - 24);
+    // Keep the entire active label clear of both 32px edge fades.
+    const inset = 32;
+    if (left < strip.scrollLeft + inset || right > strip.scrollLeft + strip.clientWidth - inset) {
+      strip.scrollLeft = Math.max(0, (left + right - strip.clientWidth) / 2);
     }
   }, [pathname]);
 
@@ -89,7 +91,7 @@ function StripBar({
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-11 items-center shrink-0 snap-start whitespace-nowrap border-b-2 px-0.5 text-sm font-medium transition-colors",
+              "inline-flex min-h-11 items-center shrink-0 snap-center whitespace-nowrap border-b-2 px-0.5 text-sm font-medium transition-colors",
               active
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground"

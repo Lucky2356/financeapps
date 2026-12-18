@@ -10,6 +10,7 @@
 import type { RecapRow } from "@/lib/analytics/month-recap";
 
 export type YearRecap = {
+  through?: string;
   year: number;
   /** Год ещё идёт — итоги на сегодня. */
   partial: boolean;
@@ -58,7 +59,10 @@ export function buildYearRecap(input: {
   cushion: { start: number; end: number };
 }): YearRecap {
   const prefix = String(input.year);
-  const mine = input.rows.filter((row) => row.date.startsWith(prefix));
+  const through = input.today < `${prefix}-12-31` ? input.today.slice(0, 10) : `${prefix}-12-31`;
+  const mine = input.rows.filter(row =>
+    row.date.startsWith(prefix + "-") && row.date.slice(0, 10) <= through
+  );
   const partial = input.today.startsWith(prefix);
   const total = sums(mine);
 
@@ -107,6 +111,7 @@ export function buildYearRecap(input: {
     .slice(0, 5);
 
   return {
+    through,
     year: input.year,
     partial,
     ...total,
@@ -115,7 +120,7 @@ export function buildYearRecap(input: {
     months,
     best: ranked.length > 0 ? { month: ranked[0].month, saved: ranked[0].saved } : null,
     worst:
-      ranked.length > 1
+      ranked.length > 1 && ranked[0].saved !== ranked[ranked.length - 1].saved
         ? { month: ranked[ranked.length - 1].month, saved: ranked[ranked.length - 1].saved }
         : null,
     top,

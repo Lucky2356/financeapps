@@ -210,9 +210,7 @@ export async function dashboardPage(state: LocalState): Promise<DashboardData> {
     // emergency fund either — the two figures have to agree.
     state.accounts.filter((account) => account.type === "SAVINGS" && !account.isArchived)
   );
-  const averageMonthlyExpense =
-    finance.monthlyCashflow.reduce((sum, month) => sum + month.expense, 0) /
-    Math.max(finance.monthlyCashflow.length, 1);
+  const averageMonthlyExpense = reserveAverage(finance.monthlyCashflow);
   const emergencyFund = buildEmergencyFund({
     savingsBalance,
     averageMonthlyExpense,
@@ -407,6 +405,13 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
   };
 }
 
+// A new ledger has no observations for the empty months before it started.
+// A recorded month with income and no expense still belongs in the average.
+function reserveAverage(months: Array<{ income: number; expense: number }>) {
+  const active = months.filter(month => month.income > 0 || month.expense > 0);
+  return active.reduce((sum, month) => sum + month.expense, 0) / Math.max(active.length, 1);
+}
+
 /**
  * The three-month picture the health score, recommendations and the emergency
  * fund are built from.
@@ -439,9 +444,7 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
   const expenseRows = rows.filter(
     (row) => row.type === "EXPENSE" && row.date.startsWith(monthKey(0))
   );
-  const averageExpense =
-    monthlyCashflow.reduce((sum, month) => sum + month.expense, 0) /
-    Math.max(monthlyCashflow.length, 1);
+  const averageExpense = reserveAverage(monthlyCashflow);
   const emergencyFund = sumInBase(
     state,
     // Archived accounts are outside capital, so they cannot back the reserve
@@ -475,7 +478,9 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
     currentMonthExpense: currentMonth.expense,
     freeCashflow,
     savingsRate: currentMonth.income > 0 ? percent(freeCashflow, currentMonth.income) : 0,
-    emergencyFundMonths: averageExpense > 0 ? emergencyFund / averageExpense : 0,
+    emergencyFundMonths: averageExpense > 0
+      ? emergencyFund / averageExpense
+      : emergencyFund > 0 ? state.emergencyFundMonthsTarget : 0,
     emergencyFundTargetMonths: state.emergencyFundMonthsTarget,
     essentialExpenseShare:
       currentMonth.income > 0 ? percent(essentialExpense, currentMonth.income) : 0,

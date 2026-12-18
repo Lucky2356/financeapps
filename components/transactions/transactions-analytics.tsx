@@ -162,18 +162,18 @@ export function TransactionsAnalytics() {
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
                   <p className="mb-2 text-sm font-medium">{t("txa.cashflow")}</p>
-                  <CashflowChart data={data.monthlyCashflow} />
+                  <CashflowChart data={data.monthlyCashflow} currency={currency} />
                 </div>
                 <div>
                   <p className="mb-2 text-sm font-medium">{t("txa.byCategory")}</p>
-                  <ExpenseCategoryChart
+                  <ExpenseCategoryChart currency={currency}
                     data={toSlices(data.topExpenseCategories, t("section.other"))}
                   />
                 </div>
                 {data.topIncomeCategories.length > 0 ? (
                   <div>
                     <p className="mb-2 text-sm font-medium">{t("txa.incomeByCategory")}</p>
-                    <ExpenseCategoryChart
+                    <ExpenseCategoryChart currency={currency}
                       data={toSlices(data.topIncomeCategories, t("section.other"))}
                     />
                   </div>

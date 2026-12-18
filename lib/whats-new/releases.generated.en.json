@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.15.0",
+    "date": "2026-12-18",
+    "summary": "Year in review, monthly comparisons and more accurate balances.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Reports.",
+            "text": "Select a month in the chart or open a spending category to see its transactions. Compare cash and savings at the start and end of the period."
+          },
+          {
+            "lead": "Calculations.",
+            "text": "Year-to-date reports exclude future entries and compare matching dates. Period totals use the full ledger. Monthly limits include rollover and reserve estimates use months with data."
+          },
+          {
+            "lead": "Navigation.",
+            "text": "Open the year from Home. Account actions fit in a row and single-page lists no longer show disabled navigation."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.14.0",
     "date": "2026-12-17",
     "summary": "Faster navigation, account transfers and more accurate financial reports.",
@@ -282,102 +307,6 @@
           {
             "lead": "",
             "text": "A stricter page security policy: only the app's own inline scripts are allowed, by fingerprint."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.3",
-    "date": "2026-10-30",
-    "summary": "🛡️ Money no longer disappears or appears from nowhere, receipt photos come back with their operations, statements import more accurately, and the Sheet no longer shows “not a number”.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed — money",
-        "items": [
-          {
-            "lead": "",
-            "text": "A transfer involving an archived account can no longer be deleted or changed: before, the money dropped out of your net worth and couldn't be brought back."
-          },
-          {
-            "lead": "",
-            "text": "Half of a transfer can't become income or an expense — net worth no longer grows from nothing."
-          },
-          {
-            "lead": "",
-            "text": "Autopay no longer charges a different account when the chosen one is archived. Deleting a manual payment made by mistake lets autopay run this month again."
-          },
-          {
-            "lead": "",
-            "text": "Selling a security you don't hold credits the chosen account; undoing a partial sale no longer loses shares on the next purchase."
-          },
-          {
-            "lead": "",
-            "text": "A recurring transaction switched from weekly to monthly counts its day from the new date; one on an archived account can be paused."
-          },
-          {
-            "lead": "",
-            "text": "Account balances, debt amounts and rates stay within sensible limits."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — backups and “Merge”",
-        "items": [
-          {
-            "lead": "Receipt photos come back with their operations",
-            "text": "— after restoring a local copy, undoing a clear, or restoring a file on the same device."
-          },
-          {
-            "lead": "",
-            "text": "“Merge” updates the balances of matching accounts, goals and debts."
-          },
-          {
-            "lead": "",
-            "text": "A backup from a newer version of the app now says to update the app."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — statements",
-        "items": [
-          {
-            "lead": "",
-            "text": "The duplicate check no longer drops real rows, and re-importing your own export no longer duplicates operations."
-          },
-          {
-            "lead": "",
-            "text": "Dates like “05-10-2026”, “2026/10/05” and Excel serial numbers, and amounts like “1234.5678” and “1.2E+3” are read correctly; one bad amount no longer rejects the whole file."
-          },
-          {
-            "lead": "",
-            "text": "The account currency from your own export is kept; an archived account's operations are not duplicated."
-          }
-        ]
-      },
-      {
-        "title": "Fixed — Sheet",
-        "items": [
-          {
-            "lead": "",
-            "text": "“0.1+0.2−0.3” no longer turns a month's total — and every month after it — into “not a number”; card numbers in a free sheet stay text."
-          },
-          {
-            "lead": "",
-            "text": "“=1200 x3” is 3,600 again; the formula bar saves once and doesn't interfere with the next edit; clicking another cell while editing selects it."
-          },
-          {
-            "lead": "",
-            "text": "Delete after an edit on the budget sheet clears only the selected cell."
-          },
-          {
-            "lead": "",
-            "text": "CSV files in cp1251 and the app's own column names (English too) import correctly; “(500)” is minus 500."
-          },
-          {
-            "lead": "",
-            "text": "Huge sheets and ranges no longer crash; MIN and MAX of an empty range are 0."
           }
         ]
       }

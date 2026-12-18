@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChartPie, Eye, EyeOff, ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react";
+import { CalendarRange, ChartPie, Eye, EyeOff, ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { CashflowChart, ExpenseCategoryChart, NetWorthChart } from "@/components/charts/lazy";
@@ -211,7 +211,7 @@ export function DashboardClient({
       <BankSuggestionsCard currency={data.currency} />
       <MonthRecapCard currency={data.currency} />
       <WeekRecapCard currency={data.currency} />
-      <div className="flex flex-wrap items-center justify-between gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-1 sm:justify-end sm:gap-3">
         {!isHidden(layout, "charts") && (
           <button type="button" className="inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline"
             onClick={() => document.getElementById("expense-categories")?.scrollIntoView({ block: "start" })}>
@@ -219,6 +219,11 @@ export function DashboardClient({
           </button>
         )}
         <MonthRecapButton currency={data.currency} />
+        <Link href="/reports" aria-label={t("annual.open")} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline">
+          <CalendarRange aria-hidden className="size-4" />
+          <span className="sm:hidden">{t("annual.year")}</span>
+          <span className="hidden sm:inline">{t("annual.open")}</span>
+        </Link>
       </div>
 
       {layout.order.map((widget) => {

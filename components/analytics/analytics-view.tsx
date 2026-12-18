@@ -280,6 +280,7 @@ export function AnalyticsView({
           otherLabel={t("section.other")}
           empty={t("an.noIncome6m")}
           currency={data.currency}
+          includeTransfers={includeTransfers}
           linkType="INCOME"
           from={data.from}
           to={data.to}
@@ -291,6 +292,7 @@ export function AnalyticsView({
           otherLabel={t("section.other")}
           empty={t("an.noData6m")}
           currency={data.currency}
+          includeTransfers={includeTransfers}
           linkType="EXPENSE"
           from={data.from}
           to={data.to}
@@ -311,6 +313,7 @@ function StructureCard({
   empty,
   currency,
   linkType,
+  includeTransfers,
   from,
   to
 }: {
@@ -321,6 +324,7 @@ function StructureCard({
   empty: string;
   currency: string;
   /** Rows open the ledger filtered to this category and this side of it. */
+  includeTransfers: boolean;
   linkType: "INCOME" | "EXPENSE";
   /**
    * The six months this card is drawn over. The link carries them, so the sum
@@ -417,7 +421,7 @@ function StructureCard({
                 ) : (
                   <Link
                     key={cat.category}
-                    href={`/transactions?categoryId=${encodeURIComponent(cat.categoryId)}&type=${linkType}&from=${from}&to=${to}`}
+                    href={`/transactions?categoryId=${encodeURIComponent(cat.categoryId)}&type=${linkType}&from=${from}&to=${to}&${includeTransfers ? "includeTransfers" : "excludeTransfers"}=1`}
                     className="block rounded-md px-1 py-0.5 transition-colors hover:bg-muted/50"
                   >
                     {row}

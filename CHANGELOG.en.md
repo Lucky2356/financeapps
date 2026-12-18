@@ -6,6 +6,15 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.15.0] — 2026-12-18
+
+Year in review, monthly comparisons and more accurate balances.
+
+### Changed
+- **Reports.** Select a month in the chart or open a spending category to see its transactions. Compare cash and savings at the start and end of the period.
+- **Calculations.** Year-to-date reports exclude future entries and compare matching dates. Period totals use the full ledger. Monthly limits include rollover and reserve estimates use months with data.
+- **Navigation.** Open the year from Home. Account actions fit in a row and single-page lists no longer show disabled navigation.
+
 ## [2.14.0] — 2026-12-17
 
 Faster navigation, account transfers and more accurate financial reports.

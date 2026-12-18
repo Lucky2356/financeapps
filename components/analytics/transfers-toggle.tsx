@@ -14,15 +14,16 @@ export function TransfersToggle({
 }) {
   const { t } = useI18n();
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground">
       <input
         type="checkbox"
-        className="size-4 rounded border accent-primary"
+        className="size-4 shrink-0 rounded border accent-primary"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         data-testid="transfers-toggle"
       />
-      <span>{t("an.includeTransfers")}</span>
+      <span className="sm:hidden" aria-hidden>{t("annual.transfers")}</span>
+      <span className="max-sm:sr-only">{t("an.includeTransfers")}</span>
     </label>
   );
 }

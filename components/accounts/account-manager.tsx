@@ -294,15 +294,15 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
               <div className="stagger grid gap-3 md:hidden">
                 {visible.map((account) => (
                   <div key={account.id} className="reveal rounded-xl bg-muted/40 p-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-[7rem] flex-1">
                         <p className="flex items-center gap-2 font-semibold [overflow-wrap:anywhere]"><WalletCards aria-hidden className="size-4 shrink-0 text-primary" />{account.name}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {t(`accountType.${account.type}`)}
                         </p>
                         <InterestNote account={account} />
                       </div>
-                      <p className="font-semibold">
+                      <p className="max-w-full font-semibold tabular-nums [overflow-wrap:anywhere]">
                         <AnimatedMoney value={account.balance} currency={account.currency} />
                       </p>
                     </div>
@@ -317,14 +317,14 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                           {t("common.transactions")}
                         </Link>
                       </Button>
-                      <div className="flex w-full flex-wrap items-center justify-between gap-1">
-                      <Button variant="ghost" size="sm" className="min-h-10 px-2" onClick={() => setReconciling(account)}>
+                      <div className="grid w-full grid-cols-3 items-center gap-1">
+                      <Button variant="ghost" size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm" onClick={() => setReconciling(account)}>
                         <Scale className="size-4" />
                         {t("recon.short")}
                       </Button>
                       <Button
                         variant="ghost"
-                        size="sm" className="min-h-10 px-2"
+                        size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm"
                         onClick={() => setEditingAccount(account)}
                       >
                         <Edit2 className="size-4" />
@@ -336,7 +336,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                           void removeAccount(account);
                         }}
                       >
-                        <Button type="submit" variant="ghost" size="sm" className="min-h-10 px-2">
+                        <Button type="submit" variant="ghost" size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm">
                           <Trash2 className="size-4 text-destructive" />
                           {t("common.archive")}
                         </Button>

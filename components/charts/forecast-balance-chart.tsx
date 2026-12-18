@@ -18,7 +18,7 @@ import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette
 import { useI18n } from "@/lib/i18n/context";
 import type { ForecastPoint } from "@/types/finance";
 
-export function ForecastBalanceChart({ data }: { data: ForecastPoint[] }) {
+export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]; currency?: string }) {
   const { t, locale } = useI18n();
   return (
     <div className="h-72 w-full sm:h-80" role="img" aria-label={t("chart.aria.forecast")}>
@@ -39,7 +39,7 @@ export function ForecastBalanceChart({ data }: { data: ForecastPoint[] }) {
             tick={chartAxisTick}
             width={64}
           />
-          <Tooltip {...chartTooltipProps} formatter={(value) => formatCurrency(Number(value))} />
+          <Tooltip {...chartTooltipProps} formatter={(value) => formatCurrency(Number(value), currency)} />
           <ReferenceLine y={0} stroke={chartTokens.danger} strokeDasharray="4 4" />
           <Area
             type="monotone"

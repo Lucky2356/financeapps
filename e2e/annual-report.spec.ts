@@ -1,0 +1,30 @@
+import { expect, test } from "@playwright/test";
+import { openSettled, seedExampleData } from "./helpers";
+
+test("год, месяц и категория открывают свой период на телефоне", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await seedExampleData(page);
+  await openSettled(page, "/");
+  await page.getByRole("link", { name: "Итоги года", exact: true }).click();
+  const report = page.getByTestId("year-recap");
+  await expect(report.getByTestId("year-saved")).toBeVisible();
+  const months = report.getByTestId("year-chart").locator("button");
+  await expect(months).toHaveCount(12);
+  const first = report.getByTestId("year-chart").locator("button:enabled").first();
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(report.getByTestId("year-selected")).toHaveAttribute("href", /from=\d{4}-\d{2}-01/);
+  const previous = report.getByRole("button", { name: "Предыдущий год" });
+  const next = report.getByRole("button", { name: "Следующий год" });
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(next).toBeEnabled();
+  await next.click();
+  await report.getByTestId("year-category").first().click();
+  await expect(page).toHaveURL(/transactions\?.*categoryId=/);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("from")).toMatch(/^\d{4}-01-01$/);
+  expect(params.get("type")).toBe("EXPENSE");
+  await expect(page.getByTestId("tx-card").first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

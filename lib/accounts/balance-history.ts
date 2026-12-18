@@ -45,16 +45,24 @@ export function monthsBack(current: string, count: number): string[] {
   return out;
 }
 
+export function afterSnapshot(date: string, month: string, through?: string) {
+  return through?.slice(0, 7) === month
+    ? date.slice(0, 10) > through
+    : date.slice(0, 7) > month;
+}
+
 export function balanceHistory(input: {
   accounts: readonly HistoryAccount[];
   flows: readonly HistoryFlow[];
   goalsNow: number;
   goalMovements: readonly HistoryGoalMovement[];
   months: readonly string[];
+  /** Optional inclusive day, in the last month, for a year-to-date snapshot. */
+  through?: string;
 }): BalanceHistory {
   // Что случилось ПОСЛЕ конца месяца m: всё, что датировано месяцем позже m.
   const after = (month: string, items: Array<{ date: string; value: number }>) =>
-    items.reduce((sum, item) => (item.date.slice(0, 7) > month ? sum + item.value : sum), 0);
+    items.reduce((sum, item) => (afterSnapshot(item.date, month, input.through) ? sum + item.value : sum), 0);
 
   const byAccount = new Map<string, Array<{ date: string; value: number }>>();
   for (const flow of input.flows) {

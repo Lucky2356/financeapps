@@ -634,6 +634,24 @@
     display: none !important;
   }
 
+  /* Month columns double as controls on screen and data on paper. */
+  #year-recap .annual-bar {
+    display: block !important;
+  }
+  #year-recap {
+    break-inside: avoid;
+  }
+  #year-recap .fa-hero {
+    background: #fff !important;
+    border: 1px solid #ccc;
+  }
+  #year-recap .fa-hero, #year-recap .fa-hero * {
+    color: #14142a !important;
+  }
+  #year-recap .fa-hero > svg {
+    display: none;
+  }
+
   /* Shown only on paper — the report's own cover block. */
   .print-only {
     display: block !important;

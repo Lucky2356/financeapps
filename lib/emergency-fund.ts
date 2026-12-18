@@ -2,7 +2,7 @@
 // desktop dashboard builders, so the metric is computed identically in both.
 
 import type { EmergencyFundStatus } from "@/types/finance";
-import { clamp } from "@/lib/utils";
+import { clamp, roundMoney } from "@/lib/utils";
 
 export function buildEmergencyFund(params: {
   savingsBalance: number;
@@ -20,7 +20,7 @@ export function buildEmergencyFund(params: {
       : savingsBalance > 0
         ? targetMonths
         : 0;
-  const targetAmount = Math.round(targetMonths * averageMonthlyExpense);
+  const targetAmount = roundMoney(targetMonths * averageMonthlyExpense);
   const progress =
     targetAmount > 0
       ? clamp(Math.round((savingsBalance / targetAmount) * 100), 0, 100)
@@ -29,7 +29,7 @@ export function buildEmergencyFund(params: {
         : 0;
 
   return {
-    amount: Math.round(savingsBalance),
+    amount: roundMoney(savingsBalance),
     months: Math.round(months * 10) / 10,
     targetMonths,
     targetAmount,

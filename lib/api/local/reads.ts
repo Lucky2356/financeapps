@@ -18,6 +18,7 @@ import { convert } from "@/lib/currency";
 import { createMarketDataProvider } from "@/services/market/createMarketDataProvider";
 import { historyRangeStart } from "@/lib/market/history-range";
 import { isoDay } from "@/lib/net-worth-snapshots";
+import { effectiveLimit } from "@/lib/budget-rollover";
 import { buildMonthRecap, previousMonth } from "@/lib/analytics/month-recap";
 import { findLeaks } from "@/lib/analytics/watchdog";
 import { buildWeekRecap } from "@/lib/analytics/week-recap";
@@ -69,6 +70,9 @@ function monthRecap({ state, searchParams }: ReadRequest) {
   const month = /^\d{4}-\d{2}$/.test(searchParams.get("month") ?? "")
     ? String(searchParams.get("month"))
     : previousMonth(today.slice(0, 7));
+  const asOf = month === today.slice(0, 7)
+    ? { ...counted, transactions: counted.transactions.filter(row => row.date.slice(0, 10) <= today) }
+    : counted;
   return buildMonthRecap({
     month,
     // Идущий месяц — на сегодня, и прошлый для сравнения — к тому же числу.
@@ -81,7 +85,10 @@ function monthRecap({ state, searchParams }: ReadRequest) {
       category: row.category.label,
       color: row.category.color
     })),
-    budgets: budgetsPage(counted, month).budgets
+    budgets: budgetsPage(asOf, month).budgets.map(budget => ({
+      ...budget,
+      limitAmount: effectiveLimit(budget.limitAmount, budget.rolloverAmount ?? 0)
+    }))
   });
 }
 
@@ -229,12 +236,14 @@ function balanceHistory({ state, searchParams }: ReadRequest) {
 
 function yearRecap({ state, searchParams }: ReadRequest) {
   const today = isoDay(new Date());
-  const year = Number(searchParams.get("year")) || Number(today.slice(0, 4));
-  const counted = countingState(inBase(state), false);
+  const current = Number(today.slice(0, 4));
+  const asked = Number(searchParams.get("year"));
+  const year = Number.isInteger(asked) && asked >= 1000 && asked <= current ? asked : current;
+  const counted = countingState(inBase(state), searchParams.get("transfers") === "1");
   const history = balanceHistoryPage(state, [
     `${year - 1}-12`,
     today.startsWith(String(year)) ? today.slice(0, 7) : `${year}-12`
-  ]);
+  ], today);
   return buildYearRecap({
     year,
     today,

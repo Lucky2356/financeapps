@@ -34,7 +34,7 @@ export function TransactionPagination({
   return (
     <div className="mt-4 flex flex-col gap-3 border-t pt-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
       <span>{t("tx.page.showing", { from, to, total })}</span>
-      <div className="flex gap-2">
+      {(hasPreviousPage || hasNextPage) && <div className="flex gap-2">
         {hasPreviousPage ? (
           <Button asChild variant="outline" size="sm">
             <Link href={pageHref(page - 1)}>{t("tx.page.prev")}</Link>
@@ -53,7 +53,7 @@ export function TransactionPagination({
             {t("tx.page.next")}
           </Button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

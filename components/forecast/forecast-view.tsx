@@ -85,7 +85,7 @@ export function ForecastView({ data }: { data: ForecastData }) {
             </Button>
           </CardHeader>
           <CardContent>
-            <ForecastBalanceChart data={data.points} />
+            <ForecastBalanceChart data={data.points} currency={data.currency} />
           </CardContent>
         </Card>
 
