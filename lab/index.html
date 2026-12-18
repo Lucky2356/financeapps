@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ru" data-design="orbit">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Финансовый помощник · Для Windows и Android</title>
+    <link rel="icon" href="../assets/icon.png" />
+    <script>
+      const styleName = new URLSearchParams(location.search).get("design");
+      if (["check", "horizon"].includes(styleName))
+        document.documentElement.dataset.design = styleName;
+    </script>
+    <link rel="stylesheet" href="lab.css" />
+    <script defer src="lab.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="out" viewBox="0 0 24 24">
+          <path d="M5 19 19 5M6 5h13v13" />
+        </symbol>
+        <symbol id="down" viewBox="0 0 24 24">
+          <path d="M12 3v15m-7-6 7 7 7-7" />
+        </symbol>
+
+        <symbol id="diamond" viewBox="-12 -12 24 24">
+          <path
+            d="M0 -12Q1 -1 12 0Q1 1 0 12Q-1 1 -12 0Q-1 -1 0 -12"
+            fill="currentColor"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <header class="wrap">
+      <a class="brand" href="#start">
+        <svg
+          viewBox="0 0 44 44"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          aria-hidden="true"
+        >
+          <circle cx="22" cy="22" r="17" />
+          <path d="M19 33V13h6a5.6 5.6 0 0 1 0 11H15m0 4h11" />
+          <path
+            class="orbit"
+            d="M6 25C-7 39 15 34 29 25S46 8 35 12"
+            stroke-width="1.7"
+          />
+        </svg>
+        <span>Финансовый<br />помощник</span></a
+      >
+      <nav aria-label="Меню">
+        <a href="#about">Обзор</a><a href="#install">Установка</a>
+      </nav>
+      <a class="git" href="https://github.com/Lucky2356/financeapps"
+        >GitHub <svg class="line" aria-hidden="true"><use href="#out" /></svg
+      ></a>
+    </header>
+    <main>
+      <section class="hero" id="start">
+        <div class="intro wrap">
+          <div class="pitch">
+            <a
+              href="https://github.com/Lucky2356/financeapps/releases/latest"
+              class="version"
+              ><i></i>Стабильная версия <span id="version">2.9.0</span></a
+            >
+            <h1>
+              <span class="orbit">Финансы<br /><em>без хаоса.</em></span
+              ><span class="check">Куда ушли<br /><em>деньги?</em></span
+              ><span class="horizon">Спокойно<br /><em>о деньгах</em></span>
+            </h1>
+            <p class="lead">
+              <span class="orbit"
+                >Сколько можно потратить сегодня? Помощник учтёт ваши расходы и
+                ближайшие платежи до зарплаты.</span
+              >
+              <span class="check"
+                >От утреннего кофе до платежа по кредиту. Записывайте траты и
+                смотрите, сколько осталось на день.</span
+              >
+              <span class="horizon"
+                >Планируйте расходы, следите за счетами и откладывайте на то, о
+                чём мечтаете.</span
+              >
+            </p>
+            <div class="actions" aria-label="Скачать приложение">
+              <a
+                id="windows"
+                class="cta"
+                href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_x64-setup.exe"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M1 1h10v10H1zM13 1h10v10H13zM1 13h10v10H1zM13 13h10v10H13z"
+                  />
+                </svg>
+                <span><small>Скачать для</small>Windows</span>
+              </a>
+              <a
+                id="android"
+                class="cta"
+                href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_universal.apk"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="m17.56 8.19 1.99-3.44a.42.42 0 0 0-.73-.42l-2.03 3.49a12.7 12.7 0 0 0-9.58 0L5.18 4.33a.42.42 0 0 0-.73.42l1.99 3.44A11.55 11.55 0 0 0 .4 17.73h23.2a11.55 11.55 0 0 0-6.04-9.54ZM6.7 14.3a1 1 0 1 1 0-2 1 1 0 1 1 0 2Zm10.6 0a1 1 0 1 1 0-2 1 1 0 1 1 0 2Z"
+                    fill-rule="evenodd"
+                  />
+                </svg>
+                <span><small>Скачать для</small>Android</span>
+              </a>
+            </div>
+            <p class="meta">Бесплатно <span>·</span> Загрузка с GitHub</p>
+          </div>
+          <div class="space orbit">
+            <div class="disc disc1"></div>
+            <div class="disc disc2"></div>
+            <div class="disc disc3"></div>
+            <a
+              class="phone zoom"
+              href="../assets/home.png"
+              aria-label="Увеличить главный экран приложения"
+              ><img
+                src="../assets/home.png"
+                alt="Главный экран версии 2.16 с демоданными"
+            /></a>
+            <img alt="" class="orb rub" src="ruble.webp" /><img
+              alt=""
+              class="orb usd"
+              src="dollar.webp"
+            /><img alt="" class="orb eur" src="euro.webp" />
+            <img alt="" class="orb ball" src="ball.webp" /><img
+              alt=""
+              class="orb mini"
+              src="ball.webp"
+            />
+            <svg class="star" aria-hidden="true"><use href="#diamond" /></svg
+            ><svg class="star second" aria-hidden="true">
+              <use href="#diamond" /></svg
+            ><svg class="star third" aria-hidden="true">
+              <use href="#diamond" />
+            </svg>
+          </div>
+          <div class="paper check">
+            <div class="ticket">
+              <div class="paperclip" aria-hidden="true"></div>
+              <div class="slip">
+                <div class="ticket-title">Бюджет на день</div>
+                <div class="between">
+                  <span>ПРИМЕР</span><span>ЧЕК № 001</span>
+                </div>
+                <div class="between start">
+                  <span>Было утром</span><b>3 000 ₽</b>
+                </div>
+                <fieldset>
+                  <legend>Отметьте свои траты</legend>
+                  <label
+                    ><input type="checkbox" value="260" checked />Капучино
+                    <b>260 ₽</b></label
+                  >
+                  <label
+                    ><input type="checkbox" value="560" checked />Обед
+                    <b>560 ₽</b></label
+                  >
+                  <label
+                    ><input type="checkbox" value="340" />Такси
+                    <b>340 ₽</b></label
+                  >
+                  <label
+                    ><input type="checkbox" value="1120" />Продукты
+                    <b>1 120 ₽</b></label
+                  >
+                </fieldset>
+                <div class="between sum">
+                  Осталось <output aria-live="polite">2 180 ₽</output>
+                </div>
+                <div class="code"></div>
+              </div>
+            </div>
+            <div class="stamp" aria-hidden="true">
+              <svg viewBox="0 0 120 120">
+                <defs>
+                  <path
+                    id="round"
+                    d="M60 60m-43 0a43 43 0 1 1 86 0a43 43 0 1 1 -86 0"
+                  />
+                </defs>
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="58"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <text>
+                  <textPath href="#round" textLength="266">
+                    • ВСЁ УЧТЕНО • ВСЁ УЧТЕНО
+                  </textPath>
+                </text>
+                <path
+                  d="M33 59 52 79 87 40"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="11"
+                />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <a class="explore" href="#about"
+          ><svg class="line" aria-hidden="true"><use href="#down" /></svg>
+          Посмотреть приложение</a
+        >
+      </section>
+      <section class="wrap gallery" id="about">
+        <div class="tour">
+          <h2>Загляните внутрь</h2>
+          <div class="pager">
+            <button aria-label="Предыдущий экран">
+              <svg class="line" aria-hidden="true"><use href="#down" /></svg>
+            </button>
+            <button aria-label="Следующий экран">
+              <svg class="line" aria-hidden="true"><use href="#down" /></svg>
+            </button>
+          </div>
+          <div
+            aria-live="polite"
+            class="views"
+            role="group"
+            aria-label="Посмотреть экран приложения"
+          >
+            <button type="button" aria-pressed="true" data-view="home">
+              <strong>Бюджет на сегодня</strong
+              ><span
+                >Проверьте, сколько осталось до зарплаты с учётом предстоящих
+                платежей.</span
+              >
+            </button>
+            <button type="button" aria-pressed="false" data-view="transactions">
+              <strong>Операции по дням</strong
+              ><span
+                >Найдите покупку по сумме или названию и посмотрите итог
+                дня.</span
+              >
+            </button>
+            <button type="button" aria-pressed="false" data-view="reports">
+              <strong>Итоги года</strong
+              ><span>Сравните месяцы и разберите расходы по категориям.</span>
+            </button>
+            <button type="button" aria-pressed="false" data-view="investments">
+              <strong>Инвестиции</strong
+              ><span
+                >Сопоставьте вложенную сумму с текущей стоимостью бумаг.</span
+              >
+            </button>
+
+            <button type="button" aria-pressed="false" data-view="desktop">
+              <strong>Версия для ПК</strong
+              ><span
+                >Откройте сводку по счетам, платежам и расходам на большом
+                экране.</span
+              >
+            </button>
+          </div>
+        </div>
+        <figure>
+          <a
+            class="zoom"
+            id="selected"
+            href="../assets/home.png"
+            aria-label="Увеличить снимок экрана"
+            ><img
+              src="../assets/home.png"
+              alt="Бюджет на сегодня"
+              loading="lazy"
+          /></a>
+          <figcaption>Интерфейс 2.16 · Демоданные</figcaption>
+        </figure>
+      </section>
+      <section class="wrap help" id="install">
+        <h2>Установка<br />и данные</h2>
+        <div>
+          <details>
+            <summary>Как установить на Windows?</summary>
+            <p>
+              Скачайте EXE для Windows 10 или 11 (64 бита), откройте файл и
+              пройдите установку. Системные требования и порядок обновления есть
+              в
+              <a
+                href="https://github.com/Lucky2356/financeapps/blob/main/docs/УСТАНОВКА.md"
+                >инструкции для Windows</a
+              >.
+            </p>
+          </details>
+          <details>
+            <summary>Как установить на Android?</summary>
+            <p>
+              Скачайте APK и откройте его в «Загрузках». Если Android запросит
+              разрешение на установку из этого источника, сначала убедитесь, что
+              файл получен из репозитория Lucky2356/financeapps. После установки
+              разрешение можно отозвать.
+              <a
+                href="https://github.com/Lucky2356/financeapps/blob/main/docs/ANDROID.md"
+                >Инструкция для Android</a
+              >
+            </p>
+          </details>
+          <details>
+            <summary>Где хранятся мои данные?</summary>
+            <p>
+              Данные хранятся на устройстве. Для работы на нескольких
+              устройствах можно включить синхронизацию. Служба хранит
+              зашифрованные записи. Сохраните код восстановления отдельно и
+              регулярно делайте резервные копии.
+            </p>
+          </details>
+          <details>
+            <summary>Как перенести данные на новое устройство?</summary>
+            <p>
+              Сохраните резервную копию в разделе «Данные» и перенесите её на
+              новое устройство. Проверьте остатки на счетах до удаления старой
+              копии.
+              <a
+                href="https://github.com/Lucky2356/financeapps/blob/main/docs/ИНСТРУКЦИЯ.md"
+                >Руководство пользователя</a
+              >
+            </p>
+          </details>
+        </div>
+      </section>
+      <aside class="wrap test">
+        <div>
+          <h3>Пре-релиз <span id="beta-number">2.16.2</span></h3>
+          <p>
+            Перед тестированием сохраните резервные копии и обновите оба
+            устройства.
+          </p>
+        </div>
+        <a href="https://github.com/Lucky2356/financeapps/releases/tag/v2.16.2"
+          >Открыть на GitHub
+          <svg class="line" aria-hidden="true"><use href="#out" /></svg
+        ></a>
+      </aside>
+    </main>
+    <footer class="wrap">
+      <a href="#start">↑ К скачиванию</a
+      ><a href="../"
+        >Основной сайт
+        <svg class="line" aria-hidden="true"><use href="#out" /></svg
+      ></a>
+    </footer>
+    <nav class="switch" aria-label="Варианты дизайна">
+      <a href="./" data-mode="orbit"><i></i>Орбита</a>
+      <a href="?design=check" data-mode="check"><i></i>Чек</a>
+      <a href="?design=horizon" data-mode="horizon"><i></i>Горизонт</a>
+    </nav>
+    <dialog aria-label="Снимок экрана">
+      <form method="dialog">
+        <button aria-label="Закрыть" autofocus>×</button>
+      </form>
+      <img id="full" alt="" />
+    </dialog>
+  </body>
+</html>
