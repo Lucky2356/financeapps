@@ -102,6 +102,7 @@ export function suggestFavorites(
     if (row.transferId || row.splitGroupId) continue;
     if (row.date.slice(0, 10) < since || row.date.slice(0, 10) > todayDay(today)) continue;
     const key = favoriteKey(row);
+    if (hidden.has(favoriteKey({ ...row, currency: undefined }))) continue;
     const group = groups.get(key);
     if (group) {
       group.count += 1;

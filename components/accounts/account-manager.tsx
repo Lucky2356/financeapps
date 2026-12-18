@@ -198,7 +198,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                 </div>
               )}
               {!visible.length && <p role="status" className="my-4 text-center text-sm text-muted-foreground">{t("rev.noAccounts")}</p>}
-              <div className="hidden md:block">
+              <div className="hidden lg:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -291,7 +291,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                 </Table>
               </div>
 
-              <div className="stagger grid gap-3 md:hidden">
+              <div className="stagger grid gap-3 lg:hidden">
                 {visible.map((account) => (
                   <div key={account.id} className="reveal rounded-xl bg-muted/40 p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">

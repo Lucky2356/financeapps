@@ -70,6 +70,7 @@ export function FavoriteChips({
   const [favorites, setFavorites] = useState<Favorite[]>([]);
   const [menu, setMenu] = useState<Favorite | null>(null);
   const [busy, setBusy] = useState(false);
+  const [prefsWithCurrency, setPrefsWithCurrency] = useState<FavoritePrefs | null>(null);
 
   async function load() {
     const since = formatInputDate(new Date(Date.now() - 60 * 86_400_000));
@@ -82,6 +83,7 @@ export function FavoriteChips({
       if (!currency) return [];
       return [{ ...item, currency, key: favoriteKey({ ...item, currency }) }];
     });
+    setPrefsWithCurrency({ ...prefs, pinned });
     setFavorites(
       suggestFavorites(
         ledger.transactions.filter(row => !row.liabilityId && !row.investmentSale).map((row) => ({
@@ -146,7 +148,7 @@ export function FavoriteChips({
   }
 
   function change(next: (prefs: FavoritePrefs) => FavoritePrefs) {
-    writeFavoritePrefs(next(readFavoritePrefs()));
+    writeFavoritePrefs(next(prefsWithCurrency ?? readFavoritePrefs()));
     setMenu(null);
     void load();
   }

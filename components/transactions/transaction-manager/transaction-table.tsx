@@ -24,7 +24,7 @@ import {
   type TransactionRow
 } from "@/components/transactions/transaction-manager/helpers";
 
-/** Список операций таблицей — на широком экране (md и шире). */
+/** Список операций таблицей — на широком экране (lg и шире). */
 export function TransactionTable({
   dayStarts,
   transactions,
@@ -53,7 +53,7 @@ export function TransactionTable({
   const { t } = useI18n();
 
   return (
-    <div className="hidden md:block">
+    <div className="hidden lg:block">
       <Table>
         <TableHeader className={dayStarts.size ? "[&_tr]:border-0" : undefined}>
           <TableRow>

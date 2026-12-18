@@ -254,9 +254,11 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
         date: isoDay(new Date()), quantity: held.quantity, price: held.averageBuyPrice
       }]
     : [];
-  const lots = [...prior, ...purchases.map((lot, index) =>
-    buying || (action === "addLot" && index === purchases.length - 1)
-      ? { ...lot, tradeId: id("lot") } : lot)];
+  const lots = [...prior, ...purchases.map((lot, index) => {
+    if (action === "addLot" && index < purchases.length - 1)
+      return held?.lots?.[index] ?? lot;
+    return buying || action === "addLot" ? { ...lot, tradeId: id("lot") } : lot;
+  })];
   const fromLots = lots.length > 0 ? summarizeLots(lots) : null;
   const quantity = fromLots ? fromLots.quantity : Number(input.quantity);
   const averageBuyPrice = fromLots ? fromLots.averageBuyPrice : Number(input.averageBuyPrice);

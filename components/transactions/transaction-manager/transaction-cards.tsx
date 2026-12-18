@@ -39,7 +39,7 @@ export function TransactionCards({
   // листаешь именно этот день, и уходит вместе с его последней карточкой.
   if (dayStarts.size === 0) {
     return (
-      <div className="space-y-2 md:hidden">
+      <div className="space-y-2 lg:hidden">
         {transactions.map((transaction) => (
           <TransactionCard key={transaction.id} transaction={transaction} showDate {...card} />
         ))}
@@ -56,7 +56,7 @@ export function TransactionCards({
   }
 
   return (
-    <div className="space-y-3 md:hidden">
+    <div className="space-y-3 lg:hidden">
       {days.map(({ group, rows }) => (
         <section key={rows[0].id} data-testid="day-group" className="space-y-2 first:mt-0 mt-4">
           {group ? <DayHeader group={group} /> : null}
