@@ -1,0 +1,236 @@
+@font-face {
+  font-family: Manrope;
+  src: url(../lab/fonts/manrope.woff);
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Oswald;
+  src: url(../lab/fonts/oswald.woff);
+  font-weight: 200 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lora;
+  src: url(../lab/fonts/lora.woff);
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+body {
+  font:
+    550 16px/1.45 Manrope,
+    Arial,
+    sans-serif;
+}
+a,
+button,
+input,
+summary {
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  text-decoration: none;
+}
+button {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: inherit;
+  font: inherit;
+}
+input,
+select {
+  font: inherit;
+}
+button,
+a {
+  transition:
+    transform 0.18s,
+    background-color 0.2s,
+    opacity 0.2s;
+}
+button:active,
+a:active {
+  scale: 0.98;
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+:is(button, a, summary, input, select):focus-visible {
+  outline: 3px solid #ff8e25;
+  outline-offset: 3px;
+}
+svg {
+  display: block;
+}
+[hidden] {
+  display: none !important;
+}
+.row,
+.btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.row {
+  justify-content: space-between;
+}
+.btn {
+  justify-content: center;
+  min-height: 44px;
+}
+.icon {
+  display: inline-block;
+  width: 1.28em;
+  height: 1.28em;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog.install {
+  background: #fcfbff;
+  border: 0;
+  border-radius: 26px;
+  padding: 26px;
+  color: #191821;
+  width: min(510px, 94vw);
+  max-height: 92dvh;
+  font:
+    550 15px/1.45 Manrope,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.01em;
+  box-shadow: 0 40px 100px #0005;
+  text-align: left;
+}
+.install::backdrop {
+  background: #0b0a16b8;
+  backdrop-filter: blur(8px);
+}
+.install .cross {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  font-size: 23px;
+  border-radius: 50%;
+  background: #ecebf3;
+  width: 44px;
+}
+.install h2 {
+  font:
+    800 clamp(22px, 5vw, 29px)/1.2 Manrope,
+    sans-serif;
+  letter-spacing: -0.05em;
+  margin: 4px 42px 12px 0;
+}
+.install .links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 20px auto;
+}
+.install .links a {
+  background: #151525;
+  color: #fff;
+  text-align: center;
+  padding: 15px 3px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+.install small {
+  display: block;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.install .links a:hover {
+  background: #5940ad;
+}
+.install .qr {
+  display: flex;
+  gap: 17px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.install .qr img {
+  width: 128px;
+  border: 1px solid #ececf4;
+}
+.install p,
+.install summary {
+  margin: 10px 0;
+}
+.install p {
+  color: #4d4b5b;
+}
+.install summary {
+  font-weight: 800;
+  padding: 8px 0;
+}
+.install .preview {
+  max-width: 100%;
+  max-height: 52vh;
+  display: block;
+  margin: auto;
+  border-radius: 8px;
+}
+.install .fine {
+  font-size: 13px;
+  border-top: 1px solid #d6d5e0;
+  padding-top: 16px;
+  margin-top: 18px;
+}
+.install .fine a {
+  display: inline-block;
+  text-decoration: underline;
+  padding: 8px 0;
+}
+.install select {
+  padding: 10px;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  color: #151525;
+  background: white;
+}
+@media (max-width: 600px) {
+  .install .qr {
+    display: none;
+  }
+  dialog.install {
+    padding: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:after,
+  *:before {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

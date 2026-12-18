@@ -1,0 +1,274 @@
+body {
+  background: #121819;
+  color: #fffbf6;
+}
+main {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: 1fr auto;
+  min-height: 100svh;
+  gap: 50px 20px;
+  overflow: hidden;
+  padding: 0 6vw;
+}
+.land,
+.land div,
+main:after {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  overflow: hidden;
+}
+.land div {
+  background-size: cover;
+  background-position: center;
+  transition: opacity 1s;
+  opacity: 0;
+}
+.land div.live {
+  opacity: 1;
+  animation: zoom 24s ease-out both;
+}
+@keyframes zoom {
+  to {
+    transform: scale(1.09);
+  }
+}
+main:after {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0b171edb, transparent 83%),
+    linear-gradient(0deg, #020b10b8, transparent 63%, #0004);
+}
+header {
+  height: 92px;
+  grid-column: 1/-1;
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.03em;
+}
+header b {
+  margin-right: auto;
+}
+header a {
+  width: 44px;
+  background: #ffffff20;
+  border-radius: 50%;
+}
+.money {
+  padding: 10px 22px;
+  background: #fdfcee;
+  color: #1f2423;
+  border-radius: 32px;
+  font-size: 15px;
+}
+article {
+  align-self: center;
+  max-width: 980px;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+}
+.eyebrow span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff6832;
+}
+.eyebrow b {
+  border-left: 1px solid #fff9;
+  padding-left: 13px;
+  font-weight: 550;
+}
+h1 {
+  font:
+    500 italic clamp(70px, min(8.7vw, 15vh), 161px)/1 Lora,
+    serif;
+  letter-spacing: -0.067em;
+  margin: 28px 0;
+}
+article p {
+  font-size: clamp(17px, 1.3vw, 22px);
+  max-width: 28em;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 32px;
+}
+.answers button {
+  border: 1px solid #fffc;
+  border-radius: 80px;
+  font-weight: 700;
+  padding: 16px 27px;
+  background: #0e16132e;
+  backdrop-filter: blur(16px);
+}
+.answers button:first-child {
+  color: #202421;
+  background: #ffeaaf;
+  border-color: transparent;
+}
+.answers button:hover,
+.money:hover,
+.controls button:hover {
+  background: #fff;
+  color: #16161a;
+  transform: translateY(-3px);
+}
+aside {
+  align-self: end;
+  width: clamp(245px, 24vw, 365px);
+  padding: 24px;
+  border: 1px solid #ffffff50;
+  background: #1527264d;
+  border-radius: 22px;
+  backdrop-filter: blur(24px);
+  font-size: 15px;
+}
+aside strong {
+  font-size: clamp(20px, 2.1vw, 36px);
+  letter-spacing: -0.05em;
+}
+aside small {
+  font-size: 13px;
+}
+.meter {
+  height: 5px;
+  border-radius: 10px;
+  background: #fff3;
+  margin: 10px 0;
+  overflow: hidden;
+}
+.meter div {
+  height: 100%;
+  transition: width 0.6s;
+  background: #ffeaaf;
+}
+footer {
+  padding: 0 0 42px;
+  grid-column: 1/-1;
+}
+.reel {
+  display: flex;
+  gap: 9px;
+  width: min(78%, 1150px);
+}
+.reel button {
+  flex: 1;
+  padding: 13px 0;
+  text-align: left;
+  border-top: 3px solid #ffffff50;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.reel button[aria-current="true"] {
+  border-color: #ffeaaf;
+  color: #ffeaaf;
+  font-weight: 800;
+}
+.reel button:hover {
+  border-color: white;
+}
+.reel b {
+  margin-right: 15px;
+  font-size: 0.85em;
+}
+.controls button {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 1px solid #ffffff75;
+}
+@media (max-width: 850px) {
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 27px;
+  }
+  main:after {
+    background: linear-gradient(#0b191eaa, #08101455 24%, #020b10d4 80%);
+  }
+  header {
+    height: 76px;
+    font-size: 14px;
+    gap: 8px;
+  }
+  header b {
+    max-width: 105px;
+    line-height: 1.08;
+  }
+  .money {
+    font-size: 14px;
+    padding: 8px 15px;
+  }
+  article {
+    margin: auto 0 0;
+    width: 100%;
+    padding-top: 12vh;
+  }
+  h1 {
+    font-size: clamp(52px, 13vw, 79px);
+    margin: 18px 0;
+  }
+  article p {
+    font-size: 16px;
+  }
+  .answers {
+    margin-top: 22px;
+  }
+  .answers button {
+    font-size: 14px;
+    padding: 14px 18px;
+  }
+  aside {
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    backdrop-filter: none;
+  }
+  .meter {
+    margin: 5px 0;
+  }
+  aside small {
+    font-size: 12px;
+  }
+  footer {
+    padding: 0 0 20px;
+  }
+  .reel {
+    width: auto;
+    flex: 1;
+  }
+  .reel button {
+    font-size: 0;
+  }
+  .reel b {
+    font-size: 13px;
+    margin: 0;
+  }
+  .controls {
+    gap: 6px;
+  }
+  .controls button {
+    width: 44px;
+    height: 44px;
+  }
+  .eyebrow {
+    font-size: 10px;
+    gap: 10px;
+    letter-spacing: 0.11em;
+  }
+}

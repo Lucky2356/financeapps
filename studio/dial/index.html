@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Регулятор · Финансовый помощник</title>
+    <link rel="icon" href="../../assets/icon.png" />
+    <link rel="stylesheet" href="../base.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="../base.js"></script>
+    <script defer src="page.js"></script>
+  </head>
+  <body>
+    <header class="row">
+      <a href="../" class="btn" aria-label="Все варианты"
+        ><i data-icon="grid"></i></a
+      ><strong>Финансовый помощник</strong
+      ><button class="btn" data-install>
+        Скачать <i data-icon="download"></i>
+      </button>
+    </header>
+    <main>
+      <div class="row info">
+        <h1>До зарплаты</h1>
+        <p>Поверните регулятор, чтобы изменить сумму на счёте.</p>
+      </div>
+      <section>
+        <div class="console">
+          <div class="plate row">
+            <b>FP—01</b><span>ДНЕВНОЙ БЮДЖЕТ</span><i></i>
+          </div>
+          <div class="lcd">
+            <div class="row">МОЖНО ТРАТИТЬ <span>₽ / ДЕНЬ</span></div>
+            <output aria-live="polite"></output>
+            <div class="bars"></div>
+          </div>
+          <div class="settings">
+            <label for="days">До зарплаты</label>
+            <div class="step">
+              <button aria-label="На день меньше">−</button
+              ><input
+                id="days"
+                type="number"
+                value="12"
+                min="1"
+                max="90"
+                inputmode="numeric"
+              /><button aria-label="На день больше">+</button>
+            </div>
+            <label for="bills">Платежи, ₽</label>
+            <div class="step">
+              <button aria-label="Уменьшить платежи">−</button
+              ><input
+                id="bills"
+                type="number"
+                min="0"
+                max="100000"
+                step="500"
+                inputmode="numeric"
+                value="15000"
+              /><button aria-label="Увеличить платежи">+</button>
+            </div>
+          </div>
+          <div class="row foot">
+            <div class="vents"></div>
+            <button class="reset btn"><i data-icon="back"></i> Сброс</button>
+          </div>
+        </div>
+        <div class="wheel">
+          <div class="dial">
+            <div class="marks"></div>
+            <div
+              class="knob"
+              tabindex="0"
+              role="slider"
+              aria-label="Остаток на счёте в рублях"
+              aria-valuemin="0"
+              aria-valuemax="100000"
+              aria-valuenow="45000"
+            >
+              <div class="inner"><div></div></div>
+            </div>
+          </div>
+          <div class="balance row">
+            <button aria-label="Уменьшить остаток">−</button>
+            <div>На счёте <b></b></div>
+            <button aria-label="Увеличить остаток">+</button>
+          </div>
+        </div>
+      </section>
+      <div class="row note">
+        <p>
+          Пример расчёта. Из остатка вычитаем платежи и делим на число дней.
+        </p>
+        <button class="btn" data-install="home">
+          В приложении <i data-icon="out"></i>
+        </button>
+      </div>
+    </main>
+  </body>
+</html>

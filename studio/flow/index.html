@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Поток · Финансовый помощник</title>
+    <link rel="icon" href="../../assets/icon.png" />
+    <link rel="stylesheet" href="../base.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="../base.js"></script>
+    <script defer src="page.js"></script>
+  </head>
+  <body>
+    <header class="row">
+      <a class="btn" href="../" aria-label="Все варианты"
+        ><i data-icon="grid"></i></a
+      ><b>Финансовый помощник</b>
+      <button class="btn get" data-install>
+        Скачать <i data-icon="download"></i>
+      </button>
+    </header>
+    <main>
+      <div class="row title">
+        <div>
+          <p>ИНТЕРАКТИВНЫЙ ПРИМЕР</p>
+          <h1>Путь денег<span>.</span></h1>
+        </div>
+        <div class="period row">
+          <button class="btn" aria-label="Раньше">
+            <i data-icon="left"></i></button
+          ><strong>Март</strong
+          ><button class="btn" aria-label="Позже">
+            <i data-icon="right"></i>
+          </button>
+        </div>
+      </div>
+      <section aria-label="Распределение средств">
+        <div class="income">
+          <div class="arrow"><i data-icon="right"></i></div>
+          Всего пришло<b></b>
+        </div>
+        <div class="bands">
+          <p class="empty" hidden>
+            Увеличьте доход с помощью ползунка внизу, чтобы распределить деньги.
+          </p>
+          <svg
+            viewBox="0 0 760 460"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          ></svg>
+        </div>
+        <div class="dest"></div>
+      </section>
+      <div class="panel">
+        <div class="category">
+          <p></p>
+          <h2></h2>
+        </div>
+        <div class="scale">
+          <div class="row">
+            <label for="amount">Сумма за месяц</label><output></output>
+          </div>
+          <input id="amount" type="range" min="0" step="500" />
+        </div>
+        <div class="free">Останется <b></b></div>
+        <button class="reset btn" aria-label="Вернуть исходные суммы">
+          <i data-icon="back"></i>
+        </button>
+      </div>
+      <footer class="row">
+        <p>
+          Выберите статью справа. Измените сумму и посмотрите, как меняется
+          остаток.
+        </p>
+        <button class="btn" data-install="reports">
+          Отчёты в приложении <i data-icon="out"></i>
+        </button>
+      </footer>
+    </main>
+  </body>
+</html>

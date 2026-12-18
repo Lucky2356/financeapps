@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Карточки · Финансовый помощник</title>
+    <link rel="icon" href="../../assets/icon.png" />
+    <link rel="stylesheet" href="../base.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="../base.js"></script>
+    <script defer src="page.js"></script>
+  </head>
+  <body>
+    <header class="row">
+      <a class="btn" href="../" aria-label="Все варианты"
+        ><i data-icon="grid"></i></a
+      ><b>Финансовый помощник</b>
+      <button class="btn" data-install>
+        Скачать <i data-icon="download"></i>
+      </button>
+    </header>
+    <main>
+      <div class="copy">
+        <p>01 — 04</p>
+        <h1>Что для вас<br />важнее<span>?</span></h1>
+        <p>
+          Выберите, с чего хотите начать. Соберём подсказки для первых шагов в
+          приложении.
+        </p>
+        <div class="points"></div>
+      </div>
+      <section aria-label="Выбор целей">
+        <div class="deck"></div>
+        <div class="controls">
+          <button class="pass btn">Пропустить <i data-icon="right"></i></button
+          ><button class="yes btn"><i data-icon="plus"></i> Выбрать</button>
+        </div>
+      </section>
+      <div class="result" hidden>
+        <div class="list"></div>
+        <button class="btn restart">
+          <i data-icon="back"></i> Пройти ещё раз
+        </button>
+      </div>
+    </main>
+    <footer class="row">
+      <button class="undo btn"><i data-icon="left"></i> Назад</button
+      ><button class="btn" data-install="home">
+        Сразу к обзору <i data-icon="out"></i>
+      </button>
+    </footer>
+  </body>
+</html>

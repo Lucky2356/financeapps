@@ -1,0 +1,274 @@
+body {
+  background: #88cfea;
+  font:
+    600 16px/1.35 "Courier New",
+    monospace;
+  color: #1d1930;
+  --paper: #fff8df;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+#wall {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% center;
+  position: fixed;
+  inset: 0;
+  image-rendering: pixelated;
+  z-index: -1;
+}
+header {
+  height: 48px;
+  padding: 0 24px;
+  border-bottom: 2px solid;
+  background: var(--paper);
+}
+header b {
+  margin-right: auto;
+  line-height: 1.04;
+}
+header a {
+  width: 40px;
+}
+time {
+  border-left: 2px solid;
+  padding-left: 22px;
+  margin-left: 10px;
+}
+main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  padding: 54px 0;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: absolute;
+  left: 4%;
+  gap: 21px;
+}
+nav button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+nav button span {
+  background: var(--paper);
+  padding: 2px 6px;
+}
+nav svg {
+  width: 57px;
+  height: 53px;
+  filter: drop-shadow(3px 4px #19142c55);
+}
+nav button:hover svg {
+  transform: translateY(-5px);
+}
+section {
+  position: relative;
+  width: min(61%, 635px);
+  border: 3px solid;
+  background: var(--paper);
+  box-shadow: 9px 10px 0 #1d1930;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.bar {
+  background: #fbbec9;
+  border-bottom: 2px solid;
+  padding: 0 6px 0 16px;
+  height: 48px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  gap: 15px;
+}
+.bar span {
+  height: 18px;
+  background: repeating-linear-gradient(#312039 0 2px, transparent 2px 4px);
+  flex: 1;
+}
+.bar button {
+  width: 40px;
+  min-height: 38px;
+  font-size: 24px;
+}
+.body {
+  padding: clamp(18px, 3vw, 38px);
+}
+.body h1 {
+  font:
+    800 clamp(30px, 4.1vw, 64px)/1.07 Manrope,
+    sans-serif;
+  letter-spacing: -0.07em;
+  margin: 4px 0 23px;
+}
+.body p {
+  font-size: 14px;
+}
+.body form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-block: 21px;
+}
+.body label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+}
+.body input,
+.body select,
+.body .btn,
+footer button {
+  border: 2px solid #1d1930;
+  color: #1d1930;
+  background: white;
+  min-width: 0;
+  border-radius: 3px;
+  height: 48px;
+  padding: 0 12px;
+  font:
+    700 16px "Courier New",
+    monospace;
+}
+.body input {
+  width: 100%;
+  cursor: text;
+}
+.body .btn,
+footer button {
+  font-size: 15px;
+  box-shadow: 3px 3px #1d1930;
+  background: #b8ee94;
+}
+.body .btn:hover,
+footer button:hover {
+  background: #fcd251;
+}
+.body form button {
+  grid-column: 1/-1;
+  margin-top: 6px;
+}
+.transactions {
+  border-top: 2px dashed #1d1930;
+  margin-top: 6px;
+  padding-top: 12px;
+}
+.transactions .row {
+  padding-block: 3px;
+  font-size: 14px;
+}
+.transactions button {
+  min-height: 39px;
+  text-decoration: underline;
+  color: #682a46;
+  font-size: 13px;
+}
+.body output {
+  font-size: 13px;
+  grid-column: 1/-1;
+  color: #aa1700;
+}
+.body .summary {
+  padding: 6px 0 18px;
+  font-size: 14px;
+}
+.body .summary div {
+  height: 11px;
+  background: #fbbec9;
+  border: 1px solid;
+  margin-top: 4px;
+}
+footer {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 0 32px;
+}
+footer button {
+  background: var(--paper);
+  min-width: 165px;
+}
+footer button:last-child {
+  background: #ffcb54;
+}
+@media (max-width: 850px) {
+  header {
+    padding: 0 12px;
+    font-size: 14px;
+    gap: 9px;
+  }
+  time {
+    margin-left: 0;
+    padding-left: 10px;
+  }
+  header b {
+    max-width: 107px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    padding: 25px 0;
+    gap: 24px;
+  }
+  nav {
+    position: static;
+    flex-direction: row;
+    gap: 0;
+    justify-content: space-between;
+    width: min(94%, 530px);
+  }
+  nav button {
+    font-size: 12px;
+  }
+  nav button span {
+    padding: 2px 3px;
+  }
+  nav svg {
+    width: 44px;
+    height: 43px;
+  }
+  section {
+    width: min(90%, 560px);
+    box-shadow: 5px 6px 0 #1d1930;
+  }
+  .bar {
+    cursor: default;
+    font-size: 14px;
+    padding-left: 10px;
+  }
+  .body {
+    padding: 16px;
+  }
+  .body input,
+  .body select {
+    font-size: 14px;
+    padding: 0 5px;
+  }
+  .body form {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    padding-block: 14px;
+  }
+  .body label,
+  .body p,
+  .transactions .row {
+    font-size: 13px;
+  }
+  footer {
+    padding-bottom: 22px;
+  }
+  footer button {
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}
