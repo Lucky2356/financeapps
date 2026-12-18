@@ -254,7 +254,9 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
         date: isoDay(new Date()), quantity: held.quantity, price: held.averageBuyPrice
       }]
     : [];
-  const lots = [...prior, ...purchases];
+  const lots = [...prior, ...purchases.map((lot, index) =>
+    buying || (action === "addLot" && index === purchases.length - 1)
+      ? { ...lot, tradeId: id("lot") } : lot)];
   const fromLots = lots.length > 0 ? summarizeLots(lots) : null;
   const quantity = fromLots ? fromLots.quantity : Number(input.quantity);
   const averageBuyPrice = fromLots ? fromLots.averageBuyPrice : Number(input.averageBuyPrice);
@@ -341,6 +343,9 @@ export function addRealizedEvent(state: LocalState, body: unknown): RealizedInve
     sellPrice: Math.max(Number(input.sellPrice ?? 0), 0),
     buyPrice: Math.max(Number(input.buyPrice ?? 0), 0),
     amount: Math.max(Number(input.amount ?? 0), 0),
+    ...(input.type === "DIVIDEND" && Number.isFinite(Number(input.grossAmount)) &&
+      Number(input.grossAmount) >= Number(input.amount)
+      ? { grossAmount: Number(input.grossAmount) } : {}),
     fee: Math.max(Number(input.fee ?? 0), 0),
     currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency
   };
@@ -506,7 +511,7 @@ function postProceeds(state: LocalState, event: RealizedInvestmentEvent, account
 export function undoSale(state: LocalState, event: RealizedInvestmentEvent) {
   const sold = event.soldFrom;
   if (!sold) return;
-  if (sold.transactionId) deleteTransaction(state, sold.transactionId);
+  if (sold.transactionId) deleteTransaction(state, sold.transactionId, true);
   if (sold.outsidePortfolio) return;
 
   const current = state.investments.portfolio.find((item) => item.ticker === event.ticker);
@@ -568,6 +573,9 @@ export function addExpectedDividend(state: LocalState, body: unknown): ExpectedD
     name: String(input.name ?? "").trim(),
     date: String(input.date ?? "").slice(0, 10) || isoDay(new Date()),
     amount: Math.max(Number(input.amount ?? 0), 0),
+    ...(input.type === "DIVIDEND" && Number.isFinite(Number(input.grossAmount)) &&
+      Number(input.grossAmount) >= Number(input.amount)
+      ? { grossAmount: Number(input.grossAmount) } : {}),
     currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency
   };
   state.expectedDividends = [dividend, ...(state.expectedDividends ?? [])].sort((a, b) =>

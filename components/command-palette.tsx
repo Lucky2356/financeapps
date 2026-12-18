@@ -191,7 +191,7 @@ export function CommandPalette() {
             data.transactions.map((tx) => ({
               id: `tx-${tx.id}`,
               label: tx.description || tx.category.label,
-              hint: `${tx.type === "INCOME" ? "+" : "−"}${formatCurrency(tx.amount)} · ${tx.category.label}`,
+              hint: `${tx.type === "INCOME" ? "+" : "−"}${formatCurrency(tx.amount, data.accounts.find(a => a.id === tx.account.id)?.currency ?? data.currency)} · ${tx.category.label}`,
               href: `/transactions?q=${encodeURIComponent(q)}`,
               group: "transactions",
               icon: ReceiptText

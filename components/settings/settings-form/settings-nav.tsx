@@ -66,7 +66,7 @@ export function SettingsNav({
       <nav
         aria-label={t("set.sections")}
         data-testid="settings-nav"
-        className="space-y-4 lg:space-y-2"
+        className="space-y-3 lg:space-y-2"
       >
         {sections.length === 0 && (
           <p role="status" className="px-2 py-4 text-sm text-muted-foreground">
@@ -94,8 +94,8 @@ export function SettingsNav({
                     <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-border/60 py-3 pr-3 group-last:border-0 lg:border-0 lg:py-2 lg:pr-0">
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-medium lg:text-sm">{section.label}</span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground lg:hidden">
-                          {section.id === "general" ? summary : section.summary}
+                        <span className={cn("mt-0.5 block text-xs text-muted-foreground", !trimmedQuery && "lg:hidden")}>
+                          {trimmedQuery && section.keywords.toLowerCase().includes(trimmedQuery) ? section.keywords.split(/[,; ]+/).filter(word => word.toLowerCase().includes(trimmedQuery)).slice(0, 3).join(" · ") : section.id === "general" ? summary : section.summary}
                         </span>
                       </span>
                       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground lg:hidden" />

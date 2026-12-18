@@ -120,7 +120,7 @@ export function SettingsForm({ data }: { data: SettingsPageData }) {
   const search = <SettingsSearch query={query} onQueryChange={setQuery} />;
 
   return (
-    <div className="grid gap-4 lg:gap-8 lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start">
+    <div className="grid gap-3 lg:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
       <SettingsNav
         sections={trimmedQuery ? matches : sections}
         summary={summary}

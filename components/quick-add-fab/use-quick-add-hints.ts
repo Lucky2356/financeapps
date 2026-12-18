@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
+import { convert } from "@/lib/currency";
+import { exchange, parseRate, quote } from "@/lib/transactions/fx";
 import { limitHint } from "@/lib/budget-limit-hint";
 import { bestCard, rateFor } from "@/lib/cashback/cashback";
 import type { BudgetsPageData } from "@/lib/data";
@@ -61,11 +63,20 @@ export function useQuickAddHints(form: QuickAddForm) {
     limits?.month === operationMonth
       ? limits.rows.find((row) => row.categoryId === categoryId)
       : undefined;
+  const entered = splitParts.length > 0 ? Math.max(splitRemainder(amount, splitParts), 0) : toNumber(amount);
+  const base = form.refs.currency ?? "RUB";
+  const account = activeAccounts.find(a => a.id === accountId)?.currency ?? base;
+  const from = form.entryCurrency || account;
+  const pair = JSON.stringify([type, accountId, form.toAccountId, from, account]);
+  const rate = form.rateOverride?.pair === pair ? parseRate(form.rateOverride.value)
+    : quote(from, account, form.refs.currencyRates).rate;
+  const charge = from === account ? entered : exchange(entered, from, account, rate);
+  const inBase = from === base ? entered : convert(charge, account, base, form.refs.currencyRates);
   const limitNote =
     type === "EXPENSE" && categoryId
       ? limitHint(
           limitRow,
-          splitParts.length > 0 ? Math.max(splitRemainder(amount, splitParts), 0) : toNumber(amount)
+          Number.isFinite(inBase) ? inBase : 0
         )
       : null;
 

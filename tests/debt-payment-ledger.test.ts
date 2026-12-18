@@ -29,6 +29,15 @@ async function setup(extra: Record<string, string> = {}) {
 }
 
 describe("платёж по долгу и долг", () => {
+  it("показывает остаток взноса и не создаёт вторую запись", async () => {
+    const { client, debt, account } = await setup({ autoPay: "true" });
+    const { id } = await debt();
+    await client.post("/debts/pay", { id, amount: "1000", accountId: account.id });
+    expect((await debt()).remainingDue).toBe(2000);
+    expect((await client.get("/recurring")).debtPayments[0].amount).toBe(2000);
+    expect((await client.post("/debts/auto-pay", {})).posted).toBe(0);
+  });
+
   it("удалили платёж — долг и счёт как были", async () => {
     const { client, account, debt, ledger, cash } = await setup();
     const { id } = await debt();

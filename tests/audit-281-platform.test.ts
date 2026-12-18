@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { importCsvRows } from "@/lib/api/local/ledger";
+import { importCsvRows } from "@/lib/api/local/statement-import";
 import { createInitialState } from "@/lib/api/local/state";
 import * as categorySuggest from "@/lib/category-suggest";
 import type { SuggestHistoryItem } from "@/lib/category-suggest";

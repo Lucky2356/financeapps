@@ -231,7 +231,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                           <AnimatedMoney value={account.balance} currency={account.currency} />
                         </TableCell>
                         <TableCell>
-                          <div className="flex justify-end gap-1">
+                          <div className="flex flex-wrap justify-end gap-0.5 [&_button]:size-9 [&_a]:size-9 [&_button:last-child]:ml-1">
                             {pageData.accounts.length > 1 && <Button variant="ghost" size="icon"
                               aria-label={t("rev.from", { name: account.name })} title={t("rev.send")}
                               onClick={() => transfer(account.id)}><ArrowRightLeft /></Button>}

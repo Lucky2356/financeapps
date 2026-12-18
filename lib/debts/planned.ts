@@ -73,7 +73,7 @@ export function plannedDebtPayments(
       return {
         id: liability.id,
         name: liability.name,
-        amount: paymentAmount(liability),
+        amount: paymentAmount(liability, liability.lastPaidMonth !== monthKey(today)),
         dueDate: dueDate.toISOString(),
         daysUntilNext: Math.max(0, daysUntilNext),
         isDue: daysUntilNext <= 0,

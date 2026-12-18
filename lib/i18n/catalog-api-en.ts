@@ -80,6 +80,8 @@ export const en: Messages = {
   "api.inv.salePrice": "Enter a valid sale price greater than zero.",
   "api.ledger.currencyChanged": "Account currency changed. Check the amount again.",
   "api.inv.quantityPositive": "Enter a quantity greater than zero.",
+  "api.inv.linkedSale": "This credit is linked to a sale. Undo the sale in Investments.",
+  "api.inv.favoriteDebt": "Select this category in the form and confirm which debt to pay.",
   "api.inv.recheck": "Details changed. Reopen the portfolio and check the amount.",
   "api.inv.noCash": "Insufficient account balance.",
   "api.inv.pricePositive": "Enter an average price greater than zero.",

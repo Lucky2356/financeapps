@@ -159,10 +159,11 @@ export function QuickAddFab({
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] gap-3 max-sm:p-4">
           <DialogHeader>
             <DialogTitle>{t("qa.title")}</DialogTitle>
           </DialogHeader>
+          <div className="-mx-1 grid min-h-0 min-w-0 gap-3 overflow-y-auto overscroll-contain px-1 py-1">
           <div className="grid gap-2">
             {restored ? <DraftBanner onDiscard={startOver} /> : null}
             <QuickAddTypeSwitch
@@ -171,7 +172,7 @@ export function QuickAddFab({
               canTransfer={activeAccounts.length >= 2}
             />
 
-            <form onSubmit={handleSubmit} className="grid min-w-0 gap-2">
+            <form id="quick-entry" onSubmit={handleSubmit} className="grid min-w-0 gap-2">
               <div className="space-y-2">
                 <Label htmlFor="fab-amount">{t("common.amount")}</Label>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
@@ -229,7 +230,7 @@ export function QuickAddFab({
                 {autoSuggested ? (
                   <p className="text-xs text-primary">{t("tx.dialog.autoSuggested")}</p>
                 ) : null}
-                {limitNote ? <LimitHint note={limitNote} /> : null}
+                {limitNote ? <LimitHint currency={form.refs.currency} note={limitNote} /> : null}
                 <SplitPartsEditor
                   amount={amount}
                   splitParts={splitParts}
@@ -353,12 +354,7 @@ export function QuickAddFab({
               ) : null}
 
               </div>
-              <DialogFooter className="sticky -bottom-6 z-10 grid grid-cols-[auto_1fr] gap-2 bg-card pt-2 pb-3 sm:flex">
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                  {t("tx.dialog.cancel")}
-                </Button>
-                <Button type="submit" disabled={busy} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
-              </DialogFooter>
+
             </form>
           </div>
           {cameraPossible() ? (
@@ -375,6 +371,7 @@ export function QuickAddFab({
           {type !== "TRANSFER" ? (
             <FavoriteChips
               key={type}
+              currency={sourceCurrency}
               type={type}
               accountId={accountId}
               onRecorded={() => {
@@ -384,6 +381,13 @@ export function QuickAddFab({
               }}
             />
           ) : null}
+          </div>
+              <DialogFooter className="grid grid-cols-[auto_1fr] gap-2 sm:flex">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                  {t("tx.dialog.cancel")}
+                </Button>
+                <Button type="submit" form="quick-entry" disabled={busy} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
+              </DialogFooter>
         </DialogContent>
       </Dialog>
 

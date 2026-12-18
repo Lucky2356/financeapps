@@ -1,3 +1,4 @@
+import { instalment } from "@/lib/debts/instalment";
 // Долги: запись кредита или займа, платёж, автоплатежи и страница «Долги».
 
 import type { LiabilitiesPageData } from "@/lib/data";
@@ -257,10 +258,12 @@ export function autoPayDebts(state: LocalState) {
       "POST"
     );
     // paymentAmount не больше остатка — платёж снимает с долга всю сумму.
-    recordDebtApplied(state, tx.id, amount);
-    state.transactions = state.transactions.map((row) =>
-      row.id === tx.id ? { ...row, autoPaid: true } : row
-    );
+    // The same scheduled posting on two offline devices is one transaction.
+    const scheduledId = `auto-debt-${liability.id}-${monthKey(today)}`;
+    const originalId = tx.id;
+    state.transactions = state.transactions.map(row => row.id === originalId
+      ? { ...row, id: scheduledId, autoPaid: true, debtApplied: amount } : row);
+
 
     state.liabilities = state.liabilities.map((item) =>
       item.id === liability.id
@@ -280,7 +283,7 @@ export function autoPayDebts(state: LocalState) {
 export function debtsPage(state: LocalState): LiabilitiesPageData {
   const names = new Map(state.categories.map(c => [c.id, c.label]));
   const liabilities = state.liabilities.map(item => ({
-    ...recomputeLiability(item),
+    ...instalment(recomputeLiability(item), state.transactions),
     ...(item.paymentCategoryId ? { paymentCategoryName: names.get(item.paymentCategoryId) } : {})
   }));
   const active = activeDebts(liabilities);

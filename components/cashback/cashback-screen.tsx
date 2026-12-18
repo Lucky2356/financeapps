@@ -67,7 +67,7 @@ export function CashbackScreen() {
   const accountName = (id: string) => accounts.find((item) => item.id === id)?.name ?? "—";
   const categoryName = (id: string) =>
     id === ANY_CATEGORY ? words.cbAny : (categories.find((item) => item.id === id)?.name ?? "—");
-  const money = (value: number) => formatCurrency(value);
+  const money = (value: number) => formatCurrency(value, accountsData.currency);
 
   const byCard = useMemo(() => {
     const groups = new Map<string, CashbackRule[]>();

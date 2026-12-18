@@ -26,6 +26,7 @@
 // удалили, слияние оставляет строку и заносит случай в спорные. Лишняя строка
 // видна, и её удалят второй раз за секунду; пропавшая правка не видна никак.
 
+import { combinePurchases } from "@/lib/sync/portfolio-merge";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
 import {
   DELETIONS_FIELD,
@@ -249,7 +250,8 @@ function mergeCollection(
   theirs: Book,
   mineMarks: Map<string, Tombstone>,
   theirsMarks: Map<string, Tombstone>,
-  conflicts: RowConflict[]
+  conflicts: RowConflict[],
+  combine?: typeof combinePurchases
 ): Row[] {
   const baseRows = indexRows(base?.[collection], identify);
   const mineRows = indexRows(mine[collection], identify);
@@ -279,6 +281,14 @@ function mergeCollection(
 
     const rowHere = rowOf(here);
     const rowThere = rowOf(there);
+
+    if (combine && rowHere && rowThere) {
+      const combined = combine(was, rowHere, rowThere, mine, theirs, base);
+      if (combined) {
+        merged.set(key, combined);
+        continue;
+      }
+    }
 
     // Тронуто с обеих — но одинаково. Это не спор.
     if (rowHere && rowThere && sameRow(rowHere, rowThere)) {
@@ -326,7 +336,7 @@ function mergeCollection(
   return inTheirOrder(merged, mineRows, theirsRows);
 }
 
-function mergeNested(base: Book | null, mine: Book, theirs: Book): Book {
+function mergeNested(base: Book | null, mine: Book, theirs: Book, conflicts: RowConflict[]): Book {
   const groups = new Map<string, Array<readonly [string, Identity]>>();
   for (const [parent, field, identify] of NESTED_ROWS) {
     const list = groups.get(parent) ?? [];
@@ -353,7 +363,8 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book): Book {
         theirsParent,
         new Map(),
         new Map(),
-        []
+        field === "portfolio" ? conflicts : [],
+        field === "portfolio" && baseParent ? combinePurchases : undefined
       );
     }
     result[parent] = next;
@@ -396,7 +407,7 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
   }
 
   // Account reconciliation also needs the merged cash movements in the portfolio.
-  Object.assign(state, mergeNested(base, mine, theirs));
+  Object.assign(state, mergeNested(base, mine, theirs, conflicts));
   if (base) reconcileBalances(base, mine, theirs, state);
 
   for (const field of UNIONS) {

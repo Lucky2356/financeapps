@@ -722,3 +722,16 @@
     margin: 14mm;
   }
 }
+
+/* A full year needs two rows for legible, touchable month labels. */
+@media screen and (max-width: 639px) {
+  #year-recap .annual-full {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    row-gap: .625rem;
+  }
+  .annual-full .annual-bar > span:first-child { height: 4.5rem; }
+}
+@media screen and (min-width: 768px) {
+  .page-grid { row-gap: .75rem; }
+  .page-grid td { padding-block: min(var(--density-row-y), .4rem); }
+}

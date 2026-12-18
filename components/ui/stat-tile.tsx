@@ -100,7 +100,7 @@ export function StatTile({
     </>
   );
 
-  const surface = cn("reveal rounded-xl bg-card p-3.5 transition-shadow hover:shadow-soft-sm", compact && "max-sm:p-3");
+  const surface = cn("reveal rounded-xl bg-card p-3.5 transition-shadow hover:shadow-soft-sm", compact && "max-sm:py-2 max-sm:px-3");
 
   if (href) {
     return (

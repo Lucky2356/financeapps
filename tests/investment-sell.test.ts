@@ -183,6 +183,15 @@ describe("deleting a sale", () => {
     return { api, accountId };
   };
 
+  it("rejects independent deletion of a linked sale credit", async () => {
+    const { api } = await soldEverything();
+    const [event] = (await api.get("/investments/events")).events;
+    const id = event.soldFrom?.transactionId;
+    expect(id).toBeTruthy();
+    await expect(api.delete(`/transactions?id=${id}`)).rejects.toThrow();
+    expect((await api.get("/investments/events")).events).toHaveLength(1);
+  });
+
   it("puts the shares back and takes the money away again", async () => {
     const { api, accountId } = await soldEverything();
     const [event] = (await api.get("/investments/events")).events;

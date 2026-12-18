@@ -293,6 +293,7 @@ export type LiabilityRow = {
   /** Derived for the debt list only. */
   paymentCategoryName?: string;
   /** YYYY-MM of the last auto-posted payment — keeps posting idempotent. */
+  remainingDue?: number;
   lastPaidMonth?: string;
   /**
    * ISO date the owner marked the debt as repaid. A settled debt keeps its
@@ -556,6 +557,7 @@ export type RealizedInvestmentEvent = {
   sellPrice: number;
   buyPrice: number;
   amount: number;
+  grossAmount?: number;
   fee: number;
   currency: string;
   /**

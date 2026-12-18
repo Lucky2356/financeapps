@@ -1,5 +1,39 @@
 [
   {
+    "version": "2.16.0",
+    "date": "2026-12-18",
+    "summary": "Improved calculations and mobile navigation.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "Purchases of the same security on two devices are combined. Scheduled debt payments count once per month."
+          },
+          {
+            "lead": "Debts and currencies.",
+            "text": "Forecasts reserve the unpaid part of an instalment. Frequent transactions respect account currency. Corrected subscription totals, deductions and dividends."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Undo a sale and its cash credit together in the investment log."
+          }
+        ]
+      },
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Interface.",
+            "text": "Open all tabs in Ledger and Plans, expand account totals by type, and keep quick entry actions clear of form fields."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.15.0",
     "date": "2026-12-18",
     "summary": "Year in review, monthly comparisons and more accurate balances.",
@@ -273,44 +307,6 @@
           {
             "lead": "Balances after offline changes.",
             "text": "When both devices reach the same balance, the app checks which transactions they have in common. Syncing again does not count the same purchase twice."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.4",
-    "date": "2026-10-31",
-    "summary": "🔐 Backups can be locked with a password, the app now has exactly the permissions it needs, and plan vs actual no longer counts transfers.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Plan vs actual no longer counts transfers between your own accounts.",
-            "text": "A transfer from a card to a deposit that arrived as two bank statements was counted as income and spending: “Transfers” columns appeared and “To savings” showed zero. Import now links such pairs itself when the bank called both halves a transfer; other similar pairs can be linked right on plan vs actual (“Looks like transfers…” → “Link all”)."
-          }
-        ]
-      },
-      {
-        "title": "Security",
-        "items": [
-          {
-            "lead": "Password-protected backups.",
-            "text": "“Download a copy” offers to lock the file with a password; scheduled backups can too (“Encrypt with a password”). Restoring recognises a locked file and asks for the password; a locked backup opens on any device with just the password. Unlocked backups work as before."
-          },
-          {
-            "lead": "File access only where you choose.",
-            "text": "The app can no longer read, write or delete files across your whole home folder: the page sees only what you picked in an open or save dialog. Scheduled backups and the cloud-folder sync file are written by dedicated commands that touch only the app's own files."
-          },
-          {
-            "lead": "",
-            "text": "On Android, the app's own data is out of the page's reach."
-          },
-          {
-            "lead": "",
-            "text": "A stricter page security policy: only the app's own inline scripts are allowed, by fingerprint."
           }
         ]
       }

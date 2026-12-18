@@ -6,6 +6,18 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.0] — 2026-12-18
+
+Improved calculations and mobile navigation.
+
+### Fixed
+- **Sync.** Purchases of the same security on two devices are combined. Scheduled debt payments count once per month.
+- **Debts and currencies.** Forecasts reserve the unpaid part of an instalment. Frequent transactions respect account currency. Corrected subscription totals, deductions and dividends.
+- **Investments.** Undo a sale and its cash credit together in the investment log.
+
+### Changed
+- **Interface.** Open all tabs in Ledger and Plans, expand account totals by type, and keep quick entry actions clear of form fields.
+
 ## [2.15.0] — 2026-12-18
 
 Year in review, monthly comparisons and more accurate balances.

@@ -56,13 +56,14 @@ export function PortfolioHero({
             <AnimatedValue text={formatCurrency(value / rubPerUnit, currency)} />
           </p>
           <p className="num mt-2 flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="text-muted-foreground">{t("design.openResult")}</span>
             <span className={pnl >= 0 ? "font-semibold text-success" : "font-semibold text-destructive"}>
               {pnl >= 0 ? "+" : ""}{formatCurrency(pnl / rubPerUnit, currency)} ({formatDecimal(returnPct, 2)}%)
             </span>
-            <span className="text-muted-foreground">{t("design.result")}</span>
+
           </p>
           <p className="num mt-1 text-sm text-muted-foreground">
-            {t("inv.invested")} {formatCurrency(cost / rubPerUnit, currency)}
+            {t("inv.invested")} <span className="font-medium text-foreground">{formatCurrency(cost / rubPerUnit, currency)}</span>
             
           </p>
           {dayBase > 0 && <p className="num mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">

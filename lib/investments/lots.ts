@@ -11,6 +11,7 @@
 // so every other calculation (P&L, tax, rebalancing) is untouched by this file.
 
 export type PurchaseLot = {
+  tradeId?: string;
   /** Trade date, YYYY-MM-DD. Kept for the user's own bookkeeping. */
   date: string;
   quantity: number;

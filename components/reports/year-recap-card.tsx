@@ -72,8 +72,8 @@ function MonthChart({ data, currency, link }: {
           <span className="flex items-center gap-1"><i className="size-2 rounded-full bg-primary" />{t("rep.expense")}</span>
         </div>
       </div>
-      <div className="relative mt-3 grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="group" aria-label={t("annual.trend")}>
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-6 top-2 flex flex-col justify-between">
+      <div className={cn("relative mt-3 grid", !sparse && "annual-full")} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} role="group" aria-label={t("annual.trend")}>
+        <div aria-hidden className={cn("pointer-events-none absolute inset-x-0 bottom-6 top-2 flex flex-col justify-between", !sparse && "max-sm:hidden")}>
           {[0, 1, 2].map(n => <span key={n} className="border-t border-dashed last:border-solid" />)}
         </div>
         {items.map(({ key, row }) => {
@@ -91,7 +91,7 @@ function MonthChart({ data, currency, link }: {
                   : <span className="mb-1 size-1 rounded-full bg-muted-foreground/30" />}
               </span>
               <span aria-hidden className="block h-6 leading-6 capitalize sm:hidden">
-                {items.length < 3 ? name : sparse ? monthLabel(key, locale, true).slice(0, 3) : name[0]}
+                {items.length < 3 ? name : monthLabel(key, locale, true).slice(0, 3)}
               </span>
               <span aria-hidden className="hidden h-6 leading-6 capitalize sm:block">{items.length < 4 ? name : monthLabel(key, locale, true).slice(0, 3)}</span>
             </button>

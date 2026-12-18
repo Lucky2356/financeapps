@@ -1,3 +1,4 @@
+import { importCsvRows, undoLastImport } from "@/lib/api/local/statement-import";
 // Таблицы записей и удалений: путь → обработчик. Здесь те, что меняют только
 // документ: обработчик правит переданный ему `state` и возвращает ответ, а
 // сохраняет документ LocalApiClient — один раз, после обработчика, и только
@@ -40,12 +41,10 @@ import {
   createSplit,
   createTransfer,
   deleteTransaction,
-  importCsvRows,
   isArchivedAccount,
   linkTransfer,
   reconcileAccount,
   restoreTransaction,
-  undoLastImport,
   upsertAccount,
   upsertTransaction,
   watchRows

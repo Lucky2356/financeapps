@@ -147,6 +147,7 @@ function family({ state, searchParams }: ReadRequest) {
   }));
   return {
     members,
+    currency: state.currency,
     picture: familyPicture(
       members,
       inBase(state).transactions,
@@ -271,7 +272,7 @@ function transferPairs({ state, searchParams }: ReadRequest) {
     state.accounts.filter((a) => !a.isArchived).map((account) => [account.id, account.currency])
   );
   const rows = state.transactions.filter((row) => active.has(row.account.id));
-  return { pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed) };
+  return { currencies: Object.fromEntries(active), pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed) };
 }
 
 function watchdog({ state }: ReadRequest) {
@@ -355,7 +356,7 @@ function trips({ state }: ReadRequest) {
 
 function deductions({ state, searchParams }: ReadRequest) {
   const year = Number(searchParams.get("year")) || new Date().getFullYear();
-  const based = countingState(inBase(state), false);
+  const based = countingState(inBase({ ...state, currency: "RUB" }), false);
   const kinds = new Map(
     state.categories.flatMap((c) => (c.deduction ? [[c.id, c.deduction] as const] : []))
   );

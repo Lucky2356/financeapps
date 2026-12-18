@@ -11,6 +11,9 @@ import { normalizeMerchant } from "@/lib/subscriptions/detect";
 export type HistoryTx = {
   type: string;
   amount: number;
+  baseAmount?: number;
+  transferId?: string | null;
+  account?: { id: string };
   date: string;
   description: string | null;
   recurringId?: string;
@@ -27,7 +30,7 @@ export type SubscriptionHistory = {
 const round = (value: number) => Math.round(value * 100) / 100;
 
 export function subscriptionHistory(
-  subscription: { id: string; description: string | null },
+  subscription: { account?: { id: string }; id: string; description: string | null },
   transactions: readonly HistoryTx[],
   today: string
 ): SubscriptionHistory {
@@ -36,10 +39,11 @@ export function subscriptionHistory(
   const charges = transactions
     .filter(
       (row) =>
-        row.type === "EXPENSE" &&
+        row.type === "EXPENSE" && !row.transferId && row.date.slice(0, 10) <= today &&
         (row.recurringId === subscription.id ||
-          (!row.recurringId && name !== "" && normalizeMerchant(row.description) === name))
+          (!row.recurringId && (!subscription.account || subscription.account.id === row.account?.id) && name !== "" && normalizeMerchant(row.description) === name))
     )
+    .map(row => ({ ...row, amount: row.baseAmount ?? row.amount }))
     .sort((a, b) => a.date.localeCompare(b.date));
   const lastYear = charges.filter((row) => row.date.slice(0, 10) > yearAgo);
   const last = charges[charges.length - 1];

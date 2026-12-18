@@ -213,6 +213,7 @@ export const watchlistRowSchema = z.object({
 // One purchase of a security. Optional on a position: holdings entered before
 // v7 (and quick "add suggestion" buys) only carry the resulting average.
 export const purchaseLotSchema = z.object({
+  tradeId: z.string().optional(),
   date: z.string().min(1),
   quantity: z.coerce.number().finite().positive(),
   price: z.coerce.number().finite().positive()
@@ -258,6 +259,7 @@ export const realizedEventSchema = z.object({
   sellPrice: z.coerce.number().finite().min(0).default(0),
   buyPrice: z.coerce.number().finite().min(0).default(0),
   amount: z.coerce.number().finite().min(0).default(0),
+  grossAmount: z.coerce.number().finite().positive().optional(),
   fee: z.coerce.number().finite().min(0).default(0),
   currency: z.enum(CURRENCY_CODES).default("RUB"),
   /**

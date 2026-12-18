@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { useHiddenSections } from "@/hooks/use-hidden-sections";
@@ -51,6 +52,7 @@ function StripBar({
   pathname: string;
 }) {
   const { t } = useI18n();
+  const router = useRouter();
   const stripRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLAnchorElement>(null);
   // Полосы без полосы прокрутки не видно, что она прокручивается: на телефоне
@@ -75,12 +77,13 @@ function StripBar({
   }, [pathname]);
 
   return (
+    <div className={cn("min-w-0 items-center gap-2 mb-2 md:mb-3", className)}>
     <div
       ref={stripRef}
       data-testid="hub-tabs"
       data-surface={surface}
       data-fade={fadeAttribute(edges)}
-      className={cn("fa-hubstrip min-w-0 gap-5 overflow-x-auto border-b mb-2 md:mb-4", className)}
+      className={cn("fa-hubstrip min-w-0 flex-1 gap-4 overflow-x-auto border-b", className)}
     >
       {tabs.map((tab) => {
         const active = pathname === tab.href;
@@ -101,6 +104,16 @@ function StripBar({
           </Link>
         );
       })}
+    </div>
+    {surface === "mobile" && tabs.length > 4 && (
+      <label className="relative flex h-11 shrink-0 items-center gap-0.5 px-1 text-sm font-medium text-primary focus-within:ring-2">
+        {t("nav.every")} <ChevronDown aria-hidden className="size-4" />
+        <select aria-label={t("ux.all")} className="absolute inset-0 h-full w-full opacity-0"
+          value={pathname} onChange={event => router.push(event.target.value)}>
+          {tabs.map(tab => <option key={tab.href} value={tab.href}>{t(tab.labelKey)}</option>)}
+        </select>
+      </label>
+    )}
     </div>
   );
 }

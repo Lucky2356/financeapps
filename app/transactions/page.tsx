@@ -14,9 +14,9 @@ export default async function TransactionsPage() {
   const data = await getTransactionsPageData({});
 
   return (
-    <div className="page-grid max-md:gap-2">
+    <div className="page-grid gap-2">
       <div className="hidden md:block">
-        <PageHeader titleKey="page.transactions.title" descriptionKey="page.transactions.desc" />
+        <PageHeader titleKey="page.transactions.title" />
       </div>
       <TransferPairsCard />
       <AiQuickAdd />

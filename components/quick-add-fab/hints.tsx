@@ -23,7 +23,7 @@ export function DraftBanner({ onDiscard }: { onDiscard: () => void }) {
 }
 
 /** Сколько осталось в лимите категории — до траты, с уже набранной суммой. */
-export function LimitHint({ note }: { note: NonNullable<ReturnType<typeof limitHint>> }) {
+export function LimitHint({ note, currency }: { currency?: string; note: NonNullable<ReturnType<typeof limitHint>> }) {
   const { t } = useI18n();
   return (
     <p
@@ -41,8 +41,8 @@ export function LimitHint({ note }: { note: NonNullable<ReturnType<typeof limitH
             : "limit.left",
         {
           category: note.category,
-          amount: formatCurrency(note.amount),
-          limit: formatCurrency(note.limit)
+          amount: formatCurrency(note.amount, currency),
+          limit: formatCurrency(note.limit, currency)
         }
       )}
     </p>

@@ -106,7 +106,7 @@ export function DashboardOverview({
         : t("dash.health.critical");
 
   return (
-    <section className="space-y-3 sm:space-y-4">
+    <section className="space-y-2 sm:space-y-3">
       {/* The one painted card in the app — the home screen's privilege. */}
       <HeroCard
         variant="accent"
@@ -169,7 +169,7 @@ export function DashboardOverview({
             <p className="mt-0.5 text-base font-semibold">
               {data.health.noData ? t("dash.health.noData") : healthLabel}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{data.health.summary}</p>
+            <p className="mt-1 hidden text-sm text-muted-foreground sm:block">{data.health.summary}</p>
           </div>
         </Link>
       )}

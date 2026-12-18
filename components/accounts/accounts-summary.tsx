@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CreditCard, LineChart, PiggyBank } from "lucide-react";
+import { Banknote, ChevronDown, CreditCard, LineChart, PiggyBank } from "lucide-react";
 
 import { HeroCard } from "@/components/ui/hero-card";
 import { StatGrid } from "@/components/ui/stat-grid";
@@ -74,6 +74,10 @@ export function AccountsSummary({ data }: { data: AccountsPageData }) {
         value={formatCurrency(pageData.totalBalance, currency)}
         caption={t("acc.hero.caption", { count: pageData.accounts.length })}
       />
+      <details className="group rounded-xl bg-card px-4 open:pb-3">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium">
+          {t("acc.grouped")} <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
       <StatGrid title={t("dash.widget.overview")}>
         {tiles.map((tile) => (
           <StatTile
@@ -86,6 +90,7 @@ export function AccountsSummary({ data }: { data: AccountsPageData }) {
           />
         ))}
       </StatGrid>
+      </details>
     </>
   );
 }

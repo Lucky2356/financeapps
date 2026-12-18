@@ -201,7 +201,7 @@ export class CashflowForecastService {
         // заранее — и на сегодня «перерасход».
         if (liability.lastPaidMonth === format(date, "yyyy-MM")) continue;
 
-        const amount = roundMoney(Math.min(liability.minPayment, outstanding));
+        const amount = roundMoney(Math.min(month === 0 ? liability.remainingDue ?? liability.minPayment : liability.minPayment, outstanding));
         if (amount <= 0) break;
         outstanding = roundMoney(outstanding - amount);
 

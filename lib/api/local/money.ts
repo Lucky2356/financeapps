@@ -1,3 +1,4 @@
+import { instalment } from "@/lib/debts/instalment";
 // Деньги в базовой валюте: таблица курсов, суммы по счетам, пересчёт операций
 // на чтение и движение баланса. На этом стоят все остальные разделы.
 
@@ -156,6 +157,10 @@ export function sumInBase(
 }
 
 type LiabilityInBase = {
+  name: string;
+  id: string;
+  lastPaidMonth?: string;
+  remainingDue?: number;
   balance: number;
   originalAmount: number;
   minPayment: number;
@@ -172,6 +177,7 @@ type LiabilityInBase = {
  * долги туда не входили.
  */
 export function debtInBase<T extends LiabilityInBase>(state: LocalState, liability: T): T {
+  liability = instalment(liability, state.transactions);
   if (liability.currency === state.currency) return liability;
   const rates = ratesOf(state);
   const inBase = (amount: number) =>
@@ -181,6 +187,7 @@ export function debtInBase<T extends LiabilityInBase>(state: LocalState, liabili
     balance: inBase(liability.balance),
     originalAmount: inBase(liability.originalAmount),
     minPayment: inBase(liability.minPayment),
+    ...(liability.remainingDue ? { remainingDue: inBase(liability.remainingDue) } : {}),
     currency: state.currency
   };
 }

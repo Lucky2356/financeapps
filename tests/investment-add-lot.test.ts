@@ -37,7 +37,7 @@ describe("докупка к позиции", () => {
     expect(sber?.lots).toEqual([
       { date: "2024-01-10", quantity: 60, price: 200 },
       { date: "2025-06-01", quantity: 40, price: 325 },
-      { date: "2026-09-27", quantity: 10, price: 300 }
+      { tradeId: expect.stringMatching(/^lot-/), date: "2026-09-27", quantity: 10, price: 300 }
     ]);
     // (60×200 + 40×325 + 10×300) / 110
     expect(sber?.averageBuyPrice).toBeCloseTo(254.5455, 3);
@@ -72,7 +72,7 @@ describe("докупка к позиции", () => {
 
     const lkoh = (await portfolio(api)).find((row) => row.ticker === "LKOH");
     expect(lkoh?.quantity).toBe(2);
-    expect(lkoh?.lots).toEqual([{ date: "2026-09-27", quantity: 2, price: 7000 }]);
+    expect(lkoh?.lots).toEqual([{ tradeId: expect.stringMatching(/^lot-/), date: "2026-09-27", quantity: 2, price: 7000 }]);
   });
 });
 
