@@ -12,6 +12,7 @@ const { apiClientMock } = vi.hoisted(() => ({
 vi.mock("@/lib/api/client", () => ({ apiClient: apiClientMock }));
 
 import { DividendTracker } from "@/components/investments/dividend-tracker";
+import type { ReadResponses } from "@/lib/api/routes";
 import { emitDataChanged } from "@/lib/api/data-events";
 
 describe("карточка со своим запросом перечитывает книгу", () => {
@@ -20,7 +21,13 @@ describe("карточка со своим запросом перечитыва
   });
 
   it("дивиденды: изменение книги — новый запрос, без перехода на другой экран", async () => {
-    apiClientMock.get.mockResolvedValue({ dividends: [], realized: [], currency: "RUB" });
+    const initial: ReadResponses["/investments/dividends"] = {
+      dividends: [],
+      realized: [],
+      currency: "RUB",
+      summary: { total: 0, lastTwelveMonths: 0, byYear: [] }
+    };
+    apiClientMock.get.mockResolvedValue(initial);
     render(<DividendTracker />);
     await waitFor(() => expect(apiClientMock.get).toHaveBeenCalledTimes(1));
     expect(apiClientMock.get).toHaveBeenCalledWith("/investments/dividends");
