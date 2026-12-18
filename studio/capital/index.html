@@ -16,9 +16,8 @@
       crossorigin
     />
     <link rel="stylesheet" href="../base.css" />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="wave.js"></script>
-    <script defer src="page.js"></script>
+    <link rel="stylesheet" href="style.css?v=2" />
+    <script defer src="page.js?v=2"></script>
   </head>
   <body>
     <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -47,7 +46,6 @@
         </symbol>
       </defs>
     </svg>
-    <canvas aria-hidden="true" id="ribbons"></canvas>
     <header>
       <div class="wrap row">
         <a class="brand btn" href="#overview"
@@ -76,17 +74,17 @@
     <main>
       <section id="overview">
         <div class="intro">
-          <h1>Финансы в&nbsp;одном окне</h1>
+          <h1>Финансы <span>в&nbsp;одном окне</span></h1>
           <p>
-            Смотрите, сколько можно потратить сегодня и&nbsp;что останется
+            Узнайте, сколько можно потратить сегодня и&nbsp;что останется
             до&nbsp;зарплаты.
           </p>
           <div class="actions btn">
             <a class="download btn" href="#download"
               ><svg class="icon" aria-hidden="true"><use href="#get" /></svg
-              >Скачать бесплатно</a
+              >Скачать</a
             >
-            <a class="os" href="#download">Windows и Android</a>
+            <span class="os">Бесплатно для <span>Windows и Android</span></span>
           </div>
         </div>
         <div class="monitor" id="monitor">
@@ -96,11 +94,17 @@
             aria-label="Увеличить главный экран на компьютере"
           >
             <img
+              fetchpriority="high"
               src="../../assets/desktop.png"
               width="1366"
               height="800"
               alt="Главная страница с графиком капитала и дневным бюджетом" />
-            <svg class="curve" viewBox="0 0 1366 800" aria-hidden="true">
+            <svg
+              class="curve"
+              viewBox="300 235 1090 130"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
               <defs>
                 <path
                   id="capital-line"
@@ -108,40 +112,21 @@
                   pathLength="1"
                 />
               </defs>
-              <use href="#capital-line" class="trace" />
-              <use href="#capital-line" class="spark" /></svg
-            ><span class="anchor"></span
+              <use href="#capital-line" class="trace" /></svg
           ></a>
+          <a
+            class="device phone shot"
+            href="../../assets/home.png"
+            aria-label="Увеличить главный экран на телефоне"
+          >
+            <img
+              src="../../assets/home.png"
+              width="390"
+              height="844"
+              alt="Дневной бюджет и счета на телефоне"
+            />
+          </a>
         </div>
-        <svg
-          class="near"
-          aria-hidden="true"
-          viewBox="0 0 800 260"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <linearGradient id="silk" x1="0%" y1="0%" x2="95%" y2="20%">
-              <stop stop-color="#161423" />
-              <stop offset=".18" stop-color="#837aaa" />
-              <stop offset=".3" stop-color="#e7e4ff" />
-              <stop offset=".38" stop-color="#8172a5" />
-              <stop offset=".51" stop-color="#49405d" />
-              <stop offset=".65" stop-color="#f9f4ff" />
-              <stop offset=".79" stop-color="#8b78b7" />
-              <stop offset="1" stop-color="#332649" stop-opacity="0" />
-            </linearGradient>
-          </defs>
-          <path
-            fill="url(#silk)"
-            d="M-50 13C170 5 272 173 797 237Q442 292 160 193Q26 134 -50 156Z"
-          />
-          <path
-            stroke="#b481ff"
-            stroke-width="9"
-            fill="none"
-            d="M-30 98C135 71 301 289 743 244"
-          />
-        </svg>
         <button
           class="motion btn"
           aria-label="Приостановить анимацию"
@@ -163,6 +148,8 @@
             href="../../assets/home.png"
             aria-label="Увеличить экран бюджета"
             ><img
+              loading="lazy"
+              decoding="async"
               src="../../assets/home.png"
               width="390"
               height="844"
@@ -171,12 +158,14 @@
           <div class="glass">Можно тратить сегодня<b>7 671 ₽</b></div>
         </figure>
         <div class="copy">
-          <p class="index">01 <span>/</span> 03 <i></i> Дневной бюджет</p>
-          <h2>Сколько можно<br />потратить сегодня?</h2>
-          <p class="summary">
-            Помощник учитывает ваши траты и&nbsp;предстоящие платежи
-            до&nbsp;зарплаты.
-          </p>
+          <div class="lead">
+            <p class="index">01 <span>/</span> 03 <i></i> Дневной бюджет</p>
+            <h2>Сколько можно<br />потратить сегодня?</h2>
+            <p class="summary">
+              Помощник учитывает ваши траты и&nbsp;предстоящие платежи
+              до&nbsp;зарплаты.
+            </p>
+          </div>
           <dl>
             <div>
               <dt>Бюджет на день</dt>
@@ -204,6 +193,8 @@
             href="../../assets/transactions.png"
             aria-label="Увеличить журнал операций"
             ><img
+              loading="lazy"
+              decoding="async"
               src="../../assets/transactions.png"
               width="390"
               height="844"
@@ -212,12 +203,14 @@
           <div class="glass">Аптека и врач<b>−9 300 ₽</b></div>
         </figure>
         <div class="copy">
-          <p class="index">02 <span>/</span> 03 <i></i> Платежи</p>
-          <h2>На что ушли<br />деньги?</h2>
-          <p class="summary">
-            В журнале видно, как каждая покупка меняет итог дня. Нужный платёж
-            можно найти по сумме или описанию.
-          </p>
+          <div class="lead">
+            <p class="index">02 <span>/</span> 03 <i></i> Платежи</p>
+            <h2>На что ушли<br />деньги?</h2>
+            <p class="summary">
+              В журнале видно, как каждая покупка меняет итог дня. Нужный платёж
+              можно найти по сумме или описанию.
+            </p>
+          </div>
           <dl>
             <div>
               <dt>Сегодня · Здоровье</dt>
@@ -245,6 +238,8 @@
             href="../../assets/reports.png"
             aria-label="Увеличить годовой отчёт"
             ><img
+              loading="lazy"
+              decoding="async"
               src="../../assets/reports.png"
               width="390"
               height="844"
@@ -253,12 +248,14 @@
           <div class="glass">Осталось от дохода<b>228 300 ₽</b></div>
         </figure>
         <div class="copy">
-          <p class="index">03 <span>/</span> 03 <i></i> Итоги года</p>
-          <h2>Сколько удалось<br />сохранить?</h2>
-          <p class="summary">
-            Сравните доходы и расходы по месяцам. В этом примере от дохода
-            осталось 53%.
-          </p>
+          <div class="lead">
+            <p class="index">03 <span>/</span> 03 <i></i> Итоги года</p>
+            <h2>Сколько удалось<br />сохранить?</h2>
+            <p class="summary">
+              Сравните доходы и расходы по месяцам. В этом примере от дохода
+              осталось 53%.
+            </p>
+          </div>
           <dl>
             <div>
               <dt>Доходы</dt>
@@ -283,6 +280,8 @@
         <div class="pair" aria-hidden="true">
           <div class="device pc">
             <img
+              loading="lazy"
+              decoding="async"
               src="../../assets/desktop.png"
               width="1366"
               height="800"
@@ -290,7 +289,14 @@
             />
           </div>
           <div class="device phone">
-            <img src="../../assets/home.png" width="390" height="844" alt="" />
+            <img
+              loading="lazy"
+              decoding="async"
+              src="../../assets/home.png"
+              width="390"
+              height="844"
+              alt=""
+            />
           </div>
         </div>
         <h2>На компьютере и телефоне</h2>

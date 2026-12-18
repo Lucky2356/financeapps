@@ -66,79 +66,8 @@ async function stable() {
 stable().catch(() => {}); // Offline or rate limited. The checked-in stable URLs still work.
 
 const motion = find(".motion");
-let paused = false,
-  request = 0;
-const still = matchMedia("(prefers-reduced-motion:reduce)");
-const clamp = (x) => Math.max(0, Math.min(1, x));
-const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
-const desktop = find("#monitor");
-const anchor = find(".anchor");
-const chapters = [...document.querySelectorAll(".chapter")];
-const pair = find(".pair");
-const draw = createRibbons(find("#ribbons"));
-let pending = false,
-  live = 0,
-  last = 0,
-  scene;
-function progress(el) {
-  const r = el.getBoundingClientRect();
-  return (
-    (r.top + r.height * 0.5 - innerHeight * 0.54) /
-    Math.max(innerHeight, r.height)
-  );
-}
-function position() {
-  document.body.classList.toggle("scrolled", scrollY > 35);
-  const width = innerWidth,
-    height = innerHeight;
-  const at = chapters.map(progress);
-  const finish = progress(pair);
-  // A single, continuous scroll coordinate links the opening chart, each
-  // chapter and the final device shot. No wheel events or forced snapping.
-  const fade = smooth((scrollY / height - 0.1) * 1.25);
-  desktop.style.setProperty("--t", paused ? 0 : fade);
-  find("#overview").style.setProperty("--t", fade);
-  chapters.forEach((section, i) => {
-    const dy = paused ? 0 : Math.max(-1, Math.min(1, at[i]));
-    section.style.setProperty("--travel", dy);
-    section.style.setProperty("--rise", smooth((Math.abs(dy) - 0.12) / 0.51));
-  });
-  pair.style.setProperty("--travel", paused ? 0 : clamp(finish));
-  const edge = anchor.getBoundingClientRect();
-  const shift = at.map((p) => smooth(1 - Math.abs(p)));
-  scene = {
-    x: edge.left / width,
-    y: edge.top / height,
-    fade,
-    side: width <= 800 ? 0 : shift[0] - shift[1] + shift[2],
-    low: smooth((0.5 - finish) * 1.4),
-    end: smooth((-finish - 0.32) * 1.6),
-    scroll: scrollY / height,
-  };
-  pending = false;
-  draw(scene, still.matches ? 0 : live);
-}
-function schedule() {
-  if (!pending) {
-    pending = true;
-    requestAnimationFrame(position);
-  }
-}
-function loop(t) {
-  if (still.matches || paused) return;
-  if (t - last >= (innerWidth <= 800 ? 40 : 32)) {
-    live += Math.min(0.08, (t - last) / 1000);
-    last = t;
-    if (scene && !pending && !zoom.open && scene.end < 1) draw(scene, live);
-  }
-  request = requestAnimationFrame(loop);
-}
-window.addEventListener("scroll", schedule, { passive: true });
-window.addEventListener("resize", schedule);
-window.addEventListener("load", schedule);
-document.fonts.ready.then(schedule);
+let paused = false;
 function updateMotion() {
-  cancelAnimationFrame(request);
   const label = paused ? "Включить анимацию" : "Приостановить анимацию";
   motion.setAttribute("aria-label", label);
   motion.title = label;
@@ -146,12 +75,9 @@ function updateMotion() {
     .querySelector("path")
     .setAttribute("d", paused ? "M6 4v16l13-8z" : "M8 5v14M16 5v14");
   document.body.classList.toggle("paused", paused);
-  position();
-  if (!still.matches && !paused) request = requestAnimationFrame(loop);
 }
 motion.onclick = () => {
   paused = !paused;
   updateMotion();
 };
-still.addEventListener("change", updateMotion);
 updateMotion();

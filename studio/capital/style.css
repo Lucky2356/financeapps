@@ -4,27 +4,18 @@
   --silver: #bbb9c6;
   --lilac: #ccb3ff;
   --mint: #84ecd5;
-  --bar: clamp(72px, 8.5svh, 102px);
-  --size: min(92%, 1640px);
+  --bar: clamp(60px, 8svh, 80px);
+  --size: min(90%, 1440px);
   scroll-behavior: smooth;
   scroll-padding-top: var(--bar);
 }
 body {
   font-weight: 550;
   letter-spacing: -0.02em;
-  background: radial-gradient(ellipse at 50% 70%, #1d1b2b 0, transparent 71%)
-    fixed;
 }
-.defs,
-#ribbons {
-  position: fixed;
-  inset: 0;
+.defs {
+  position: absolute;
   pointer-events: none;
-}
-#ribbons {
-  width: 100%;
-  height: 100%;
-  z-index: 0;
 }
 main,
 footer {
@@ -39,16 +30,11 @@ header {
   position: fixed;
   z-index: 5;
   inset: 0 0 auto;
-  transition: background 0.3s;
-}
-.scrolled header {
-  background: #09090fd9;
-  backdrop-filter: blur(16px);
-  box-shadow: 0 1px #ffffff10;
+  background: #09090f;
 }
 header .wrap {
   height: var(--bar);
-  font-size: clamp(16px, 1.3vw, 23px);
+  font-size: 16px;
 }
 .brand {
   font-weight: 750;
@@ -62,12 +48,11 @@ nav.row {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  gap: clamp(24px, 4vw, 85px);
-  font-size: 0.92em;
+  gap: clamp(24px, 3vw, 52px);
+  font-size: 14px;
   white-space: nowrap;
 }
 nav a,
-.os,
 .repo,
 footer a {
   display: flex;
@@ -76,7 +61,6 @@ footer a {
 }
 nav a:hover,
 .repo:hover,
-.os:hover,
 footer a:hover,
 .next:hover,
 .more:hover {
@@ -94,10 +78,9 @@ footer a:hover,
 }
 #overview {
   text-align: center;
-  min-height: 100svh;
-  padding-top: calc(var(--bar) + clamp(26px, 4svh, 65px));
-  --t: 0;
-  perspective: 2200px;
+  position: relative;
+  padding-top: calc(var(--bar) + clamp(24px, 4.7svh, 68px));
+  background: radial-gradient(ellipse 64% 41% at 50% 58%, #29243f, transparent);
 }
 .intro {
   position: relative;
@@ -113,58 +96,62 @@ h2 {
   text-wrap: balance;
 }
 h1 {
-  font-size: clamp(52px, min(5.85vw, 10svh), 110px);
+  font-size: clamp(48px, min(5.1vw, 8.5svh), 88px);
+  letter-spacing: -0.055em;
+  font-weight: 620;
+}
+h1 span {
   color: transparent;
-  background: linear-gradient(
-    170deg,
-    #fff 18%,
-    #c9c7d4 38%,
-    #fff 58%,
-    #bdbcc9 82%
-  );
+  background: linear-gradient(176deg, #fff 20%, #dcdcea 52%, #ad9bd6 98%);
   background-clip: text;
 }
 .intro p,
 #download > p {
-  font-size: clamp(17px, 1.63vw, 29px);
+  font-size: clamp(16px, 1.25vw, 20px);
   color: var(--silver);
-  margin: clamp(10px, 1.4svh, 22px) auto 0;
+  margin: clamp(10px, 1.5svh, 18px) auto 0;
   letter-spacing: -0.021em;
   font-weight: 500;
   line-height: 1.4;
   text-wrap: balance;
 }
 .actions {
-  gap: clamp(20px, 2.4vw, 48px);
-  font-size: clamp(16px, 1.32vw, 23px);
-  margin-top: clamp(20px, 3.35svh, 46px);
+  gap: 20px;
+  font-size: 14px;
+  margin-top: clamp(18px, 2.9svh, 32px);
 }
 .download {
-  padding: 0.75em 1.65em;
+  padding: 0 20px;
+  gap: 9px;
   color: #12111a;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-weight: 760;
   background: linear-gradient(#fff, #eaeaf0);
+  border-radius: 12px;
   box-shadow:
-    inset 0 1px 0 #fff,
-    0 1px 0 1px #fff3,
-    0 10px 24px #0004;
-  border-radius: 0.57em;
-  min-height: 52px;
+    inset 0 1px #fff,
+    0 5px 16px #0004;
 }
 .download:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 0 35px #ae94ff42;
+  transform: translateY(-2px);
+  box-shadow: 0 0 22px #ae94ff42;
 }
 .download .icon {
-  stroke-width: 2.1;
+  stroke-width: 2;
 }
-.os,
+.os {
+  font-size: 14px;
+  color: var(--silver);
+  text-align: left;
+  font-weight: 500;
+}
+.os span {
+  color: #ebebf3;
+  white-space: nowrap;
+}
 .next {
   position: relative;
   display: inline-flex;
 }
-.os:after,
 .next:after {
   content: "";
   position: absolute;
@@ -176,14 +163,59 @@ h1 {
   opacity: 0.72;
 }
 .monitor {
-  width: min(66.25vw, 1300px, 124svh);
-  margin: clamp(36px, 5.6svh, 84px) auto 0;
   position: relative;
+  width: clamp(420px, min(59vw, calc(105svh - 110px)), 1060px);
+  margin: clamp(32px, 5.3svh, 72px) auto 0;
+  left: 2.6%;
   transform-origin: center 25%;
-  transform: perspective(2100px) rotateX(calc(5deg + 36deg * var(--t)))
-    rotateY(calc(-19deg * var(--t))) scale(calc(1 - 0.27 * var(--t)))
-    translateY(calc(-9% * var(--t)));
-  opacity: calc(1 - var(--t) * 0.96);
+  transform: perspective(2100px) rotateX(4deg);
+}
+/* Both textures are pre-rendered from the original wave. The origin of
+   the right crest stays aligned with the last point of the chart. */
+.monitor:before,
+.monitor:after,
+figure:before,
+.pair:before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: url(fold.webp) center / 100% 100% no-repeat;
+  width: max(34vw, calc(53vw - 32%));
+  height: 120%;
+  right: 88%;
+  top: -10%;
+  z-index: -1;
+  transform-origin: right center;
+  animation: swell 8s ease-in-out infinite alternate;
+}
+.monitor:before {
+  mask-image: linear-gradient(to right, #000 74%, transparent 92%);
+}
+.monitor:after {
+  right: auto;
+  left: 99.6%;
+  top: 32%;
+  width: max(24vw, calc(50vw - 39%));
+  height: 112%;
+  translate: 0 -83.333%;
+  transform-origin: 0 83.333%;
+  background-image: url(crest.webp);
+  animation-direction: alternate-reverse;
+  animation-duration: 6s;
+}
+@keyframes swell {
+  from {
+    transform: rotate(-4deg) scale(1.02, 0.92);
+  }
+  to {
+    transform: rotate(5deg) scale(1.12, 1.08);
+  }
+}
+.monitor .phone {
+  height: 76%;
+  left: -9%;
+  bottom: -5%;
+  transform: rotate(-6deg);
 }
 .device {
   display: block;
@@ -227,10 +259,10 @@ h1 {
 }
 .curve {
   position: absolute;
-  left: 1.15%;
-  width: 97.7%;
-  top: 1.88%;
-  height: 96.24%;
+  left: 22.61%;
+  width: 77.96%;
+  top: 30.15%;
+  height: 15.64%;
   overflow: visible;
   pointer-events: none;
   fill: none;
@@ -238,50 +270,11 @@ h1 {
   stroke-width: 2;
   filter: drop-shadow(0 0 4px #c784ff) drop-shadow(0 0 10px #9a41ff);
 }
-.curve .trace {
-  stroke-dasharray: 1;
-  animation: draw 1.75s cubic-bezier(0.25, 0.5, 0.1, 1) both;
-}
-.spark {
-  stroke: white;
-  stroke-width: 3;
-  stroke-dasharray: 0.105 0.895;
-  animation: sweep 6s ease-in-out infinite;
-}
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes sweep {
-  0%,
-  30% {
-    stroke-dashoffset: 0.12;
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-  90%,
-  100% {
-    stroke-dashoffset: -1;
-    opacity: 0;
-  }
-}
-.anchor {
-  position: absolute;
-  right: 0;
-  top: 31.95%;
-  width: 1px;
-  height: 1px;
-}
 .more {
-  margin: clamp(28px, 6svh, 80px) auto 1em;
+  margin: clamp(36px, 6svh, 82px) auto 1em;
   color: var(--silver);
   width: fit-content;
+  font-size: 14px;
 }
 .more svg {
   rotate: 90deg;
@@ -296,8 +289,6 @@ h1 {
   min-height: calc(100svh - var(--bar));
   padding: 6svh 0;
   --side: 1;
-  --travel: 0;
-  --rise: 0;
 }
 #payments {
   --side: -1;
@@ -310,7 +301,29 @@ figure {
   height: min(76svh, 50vw, 880px);
   position: relative;
   perspective: 1600px;
-  transform: translateY(calc(var(--travel) * 9%));
+}
+figure:before,
+.pair:before {
+  left: auto;
+  right: 14%;
+  top: 10%;
+  width: max(115%, calc(50vw + 5%));
+  height: 80%;
+  mask-image: linear-gradient(90deg, black 45%, transparent 100%);
+  opacity: 0.64;
+  animation: none;
+}
+#payments figure:before {
+  transform-origin: center;
+  left: 14%;
+  right: auto;
+  scale: -1 1;
+}
+.pair:before {
+  width: max(100%, 50vw);
+  right: 60%;
+  top: 0;
+  opacity: 0.45;
 }
 .phone {
   position: absolute;
@@ -318,8 +331,7 @@ figure {
   height: 100%;
   border-radius: 15% / 7%;
   transform: rotateZ(calc(-8deg * var(--side)))
-    rotateY(calc(10deg * var(--side) - 48deg * var(--travel)))
-    rotateX(calc(-8deg * var(--travel)));
+    rotateY(calc(10deg * var(--side)));
   box-shadow:
     inset 0 0 0 1px #fff9,
     inset 1px 2px 6px #fff8,
@@ -366,10 +378,10 @@ figure .phone {
   border-radius: 1.4em;
   background: linear-gradient(
     155deg,
-    #484756bb 1%,
-    #14131fbf 50%,
-    #1f1b3bcc 85%,
-    #6432aa77
+    #484756fa 1%,
+    #14131ff5 50%,
+    #1f1b3bfa 85%,
+    #6432aaf0
   );
   padding: 1.17em 1.55em 1.05em;
   box-shadow:
@@ -380,14 +392,10 @@ figure .phone {
     0 21px 45px #04030d99;
   border: 1px solid #d5ccff77;
   white-space: nowrap;
-  backdrop-filter: blur(13px);
   font-size: clamp(17px, min(1.7vw, 3.05svh), 33px);
   font-weight: 600;
   transform: rotateZ(calc(-7deg * var(--side)))
-    rotateY(calc(-12deg * var(--side)))
-    translateX(calc(var(--rise) * -48% * var(--side)))
-    scale(calc(1 - var(--rise) * 0.42));
-  opacity: calc(1 - var(--rise));
+    rotateY(calc(-12deg * var(--side)));
   pointer-events: none;
 }
 #payments .glass {
@@ -490,20 +498,20 @@ dl div:last-child {
 }
 .pair {
   position: relative;
-  width: min(62vw, 80svh, 980px);
+  isolation: isolate;
+  width: min(58vw, 74svh, 870px);
   margin: 0 auto 5svh;
   --side: -1;
-  --travel: 0;
 }
 .pair .pc {
   width: 88%;
-  transform: perspective(1300px) rotateY(calc(8deg + 32deg * var(--travel)));
+  transform: perspective(1300px) rotateY(8deg);
 }
 .pair .phone {
   right: 1%;
   bottom: -1%;
   height: 95%;
-  transform: rotate(6deg) translateX(calc(var(--travel) * 35%));
+  transform: rotate(6deg);
 }
 #download > p {
   font-size: clamp(16px, 1.3vw, 24px);
@@ -512,7 +520,7 @@ dl div:last-child {
   gap: 14px;
 }
 #download .download {
-  min-width: 10em;
+  min-width: 134px;
 }
 #android {
   background: #171723;
@@ -621,7 +629,7 @@ body:has(dialog[open]) {
     gap: 22px;
   }
   .monitor {
-    width: 75vw;
+    width: min(70vw, max(440px, 100svh));
   }
   .chapter {
     grid-template-columns: 48% 47%;
@@ -642,9 +650,6 @@ body:has(dialog[open]) {
   }
   #payments .glass {
     right: 32%;
-  }
-  #overview {
-    min-height: unset;
   }
   #download {
     min-height: unset;
@@ -693,7 +698,7 @@ body:has(dialog[open]) {
     display: grid;
   }
   .monitor {
-    width: 81vw;
+    width: 76vw;
   }
   #overview {
     padding-top: calc(var(--bar) + 35px);
@@ -715,8 +720,33 @@ body:has(dialog[open]) {
     padding: 35px 0 64px;
   }
   .copy {
+    display: contents;
+  }
+  .lead,
+  dl {
     width: min(100%, 520px);
-    padding-top: 14px;
+  }
+  .lead {
+    order: -1;
+  }
+  .next {
+    align-self: flex-end;
+    margin-right: max(0px, 50% - 260px);
+  }
+  .chapter .summary {
+    margin-bottom: 0;
+  }
+  .chapter figure {
+    margin-block: 14px;
+  }
+  .chapter .next {
+    margin-top: 0;
+  }
+  .monitor:before {
+    right: 79%;
+  }
+  .monitor:after {
+    width: 24vw;
   }
   figure {
     height: auto;
@@ -778,42 +808,57 @@ body:has(dialog[open]) {
     font-size: 14px;
   }
   #overview {
-    padding-top: calc(var(--bar) + 6svh);
+    padding-top: calc(var(--bar) + clamp(16px, 3.8svh, 38px));
+    padding-bottom: 2svh;
   }
   h1 {
-    font-size: clamp(42px, 11.9vw, 66px);
-    max-width: 7em;
-    margin: auto;
-    line-height: 1.02;
+    font-size: clamp(38px, 11.4vw, 60px);
+    line-height: 1.04;
+  }
+  h1 span {
+    display: block;
   }
   .intro p {
-    margin: 19px auto 0;
-    font-size: 16px;
-    line-height: 1.43;
-    width: 94%;
-    text-wrap: balance;
+    font-size: 15px;
+    line-height: 1.45;
+    width: 92%;
+    margin-top: 16px;
   }
   .intro .actions {
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 24px;
+    gap: 16px;
+    margin-top: 20px;
   }
   .os {
-    font-size: 14px;
+    font-size: 13px;
   }
-  .os:after {
-    bottom: 7px;
+  .os span {
+    display: block;
   }
   .monitor {
-    width: 89vw;
-    margin-top: clamp(54px, 9svh, 110px);
+    width: 78vw;
+    left: 5%;
+    margin-top: clamp(19vw, 10svh, 26vw);
+    margin-bottom: calc(21vw + 26px);
+  }
+  .monitor .phone {
+    height: 155%;
+    bottom: -41%;
+    left: -6%;
+  }
+  .monitor:before {
+    width: 55vw;
+    right: 69%;
+    height: 200%;
+    top: -48%;
+  }
+  .monitor:after {
+    width: 20vw;
+    height: 148%;
   }
   .more {
-    font-size: 14px;
-    margin-top: 46px;
-  }
-  #overview {
-    padding-bottom: 4svh;
+    font-size: 13px;
+    gap: 6px;
+    margin-bottom: 0;
   }
   .chapter,
   #payments {
@@ -843,14 +888,11 @@ body:has(dialog[open]) {
     width: 86vw;
   }
   #download .actions {
-    width: 100%;
     gap: 10px;
   }
   #download .download {
-    min-width: 0;
-    padding: 0.85em 0.9em;
-    flex: 1;
-    gap: 9px;
+    min-width: min(130px, 42vw);
+    padding-inline: 12px;
   }
   #download > p {
     font-size: 14px;
@@ -863,56 +905,14 @@ body:has(dialog[open]) {
     gap: 7px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    scroll-behavior: auto;
-  }
-  .monitor,
-  .chapter,
-  .pair {
-    --travel: 0 !important;
-    --t: 0 !important;
-    --rise: 0 !important;
-  }
-}
-@media (min-width: 1061px) {
-  #overview {
-    padding-top: calc(var(--bar) + clamp(20px, 3.55svh, 55px));
-  }
-  .intro p {
-    margin-top: 9px;
-  }
-  .intro .actions {
-    margin-top: clamp(20px, 3svh, 48px);
-  }
+@media (max-width: 550px) and (min-aspect-ratio: 3/5) {
   .monitor {
-    margin-top: clamp(27px, 4.75svh, 66px);
+    margin-top: 11vw;
+    margin-bottom: calc(10vw + 26px);
   }
-  .brand {
-    font-size: 1.04em;
-  }
-  h1 {
-    font-size: clamp(52px, min(5.96vw, 10svh), 110px);
-    font-weight: 600;
-    letter-spacing: -0.043em;
-  }
-}
-.near {
-  width: 53%;
-  height: auto;
-  position: absolute;
-  left: -9%;
-  top: min(80svh, 78%);
-  pointer-events: none;
-  filter: blur(11px);
-  opacity: calc(0.74 - var(--t));
-  transform: translateY(calc(-95% * var(--t))) rotate(-2deg);
-  animation: float 9s ease-in-out infinite alternate;
-}
-@keyframes float {
-  to {
-    translate: -2vw 5vh;
-    rotate: 4deg;
+  .monitor .phone {
+    height: 118%;
+    bottom: -18%;
   }
 }
 .motion {
@@ -928,31 +928,22 @@ body:has(dialog[open]) {
 .motion:hover {
   background: #393442;
 }
-.paused .near,
-.paused .spark,
-.paused .trace {
+.paused .monitor:before,
+.paused .monitor:after,
+body:has(dialog[open]) .monitor:before,
+body:has(dialog[open]) .monitor:after {
   animation-play-state: paused;
 }
 @media (max-width: 800px) {
-  .near {
-    display: none;
-  }
   .motion {
     top: auto;
-    bottom: 6%;
+    bottom: 1em;
   }
 }
 @media (max-width: 550px) {
   .motion {
+    bottom: 2svh;
     right: 3%;
-    bottom: calc(4svh + 14px);
-  }
-  .more {
-    font-size: 13px;
-    gap: 6px;
-  }
-  h1 {
-    max-width: 7.8em;
   }
 }
 @media (max-width: 370px) {
@@ -977,8 +968,80 @@ body:has(dialog[open]) {
     font-size: 14px;
   }
 }
-@media (max-width: 550px) {
-  .monitor {
-    width: 84vw;
+/* Browsers without scroll timelines keep the centered product shots. */
+@supports (animation-timeline: view()) and
+  (animation-range: cover 0% cover 100%) {
+  @media (prefers-reduced-motion: no-preference) {
+    body:not(.paused) .monitor {
+      animation: leave linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 6svh 99svh;
+    }
+    figure {
+      view-timeline-name: --phone;
+    }
+    body:not(.paused) figure .phone,
+    body:not(.paused) .glass {
+      animation: turn linear both;
+      animation-timeline: --phone;
+      animation-range: cover 0% cover 100%;
+    }
+    body:not(.paused) .glass {
+      animation-name: reveal;
+    }
+    body:not(.paused) .pair {
+      animation: arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+@keyframes leave {
+  from {
+    transform: perspective(2100px) rotateX(4deg);
+    opacity: 1;
+  }
+  to {
+    transform: perspective(2100px) rotateX(32deg) rotateY(-12deg) scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes turn {
+  from {
+    transform: rotateZ(calc(-8deg * var(--side)))
+      rotateY(calc(-26deg * var(--side))) rotateX(-6deg);
+  }
+  40%,
+  60% {
+    transform: rotateZ(calc(-8deg * var(--side)))
+      rotateY(calc(10deg * var(--side))) rotateX(0deg);
+  }
+  to {
+    transform: rotateZ(calc(-8deg * var(--side)))
+      rotateY(calc(38deg * var(--side))) rotateX(6deg);
+  }
+}
+@keyframes reveal {
+  0%,
+  12%,
+  92%,
+  100% {
+    opacity: 0;
+    translate: calc(-28% * var(--side)) 0;
+    scale: 0.76;
+  }
+  34%,
+  70% {
+    opacity: 1;
+    translate: 0;
+    scale: 1;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: perspective(1300px) rotateY(25deg) scale(0.92);
+  }
+  to {
+    transform: perspective(1300px) rotateY(0deg) scale(1);
   }
 }
