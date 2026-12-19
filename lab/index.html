@@ -11,9 +11,17 @@
       const styleName = new URLSearchParams(location.search).get("design");
       if (["check", "horizon"].includes(styleName))
         document.documentElement.dataset.design = styleName;
+      if (document.documentElement.dataset.design === "orbit") {
+        try {
+          if (localStorage.getItem("orbit-theme") === "light")
+            document.documentElement.dataset.theme = "light";
+        } catch {}
+      }
     </script>
     <link rel="stylesheet" href="lab.css" />
-    <script defer src="lab.js"></script>
+    <link rel="stylesheet" href="orbit.css" />
+    <script defer src="orbit.js"></script>
+    <script defer src="lab.js?v=orbit"></script>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -52,9 +60,47 @@
         </svg>
         <span>Финансовый<br />помощник</span></a
       >
-      <nav aria-label="Меню">
-        <a href="#about">Обзор</a><a href="#install">Установка</a>
+      <nav id="sections" aria-label="Меню">
+        <template data-orbit>
+          <a href="#demo">Демо</a><a href="#dream">Цели</a
+          ><a href="#features">Возможности</a>
+        </template>
+        <a href="#about">Обзор</a
+        ><template data-orbit><a href="#trust">Приватность</a></template>
+        <a href="#install">Установка</a>
+        <template data-orbit
+          ><a class="get-link" href="#download">Скачать</a></template
+        >
       </nav>
+      <template data-orbit>
+        <button
+          class="round-control"
+          id="theme"
+          aria-label="Светлая тема"
+          title="Светлая тема"
+        >
+          <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+            <g class="sun">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 1V4M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"
+              />
+            </g>
+            <path class="moon" d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" />
+          </svg>
+        </button>
+        <button
+          id="menu"
+          class="round-control"
+          aria-controls="sections"
+          aria-expanded="false"
+          aria-label="Меню"
+        >
+          <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 8h20M2 16h20" />
+          </svg>
+        </button>
+      </template>
       <a class="git" href="https://github.com/Lucky2356/financeapps"
         >GitHub <svg class="line" aria-hidden="true"><use href="#out" /></svg
       ></a>
@@ -115,6 +161,12 @@
               </a>
             </div>
             <p class="meta">Бесплатно <span>·</span> Загрузка с GitHub</p>
+            <template data-orbit>
+              <a class="try-demo" href="#demo"
+                >Попробовать демо
+                <svg class="line" aria-hidden="true"><use href="#down" /></svg
+              ></a>
+            </template>
           </div>
           <div class="space orbit">
             <div class="disc disc1"></div>
@@ -145,6 +197,29 @@
               <use href="#diamond" />
             </svg>
           </div>
+          <template data-orbit>
+            <div
+              class="slide-controls"
+              role="group"
+              aria-label="Экраны приложения"
+            >
+              <button class="round-control prev" aria-label="Предыдущий снимок">
+                <svg aria-hidden="true" class="line"><use href="#down" /></svg>
+              </button>
+              <span id="caption" aria-live="polite">Главная</span>
+              <button class="round-control next" aria-label="Следующий снимок">
+                <svg aria-hidden="true" class="line"><use href="#down" /></svg>
+              </button>
+              <button
+                id="motion"
+                class="round-control"
+                aria-label="Отключить анимацию"
+              >
+                <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5v14M16 5v14" />
+                </svg>
+              </button></div
+          ></template>
           <div class="paper check">
             <div class="ticket">
               <div class="paperclip" aria-hidden="true"></div>
@@ -217,6 +292,294 @@
           Посмотреть приложение</a
         >
       </section>
+      <template data-orbit
+        ><section id="demo" class="wrap">
+          <div class="copy">
+            <p class="label">Дневной бюджет</p>
+            <h2>Сколько осталось <br /><em>на сегодня?</em></h2>
+            <p>
+              Бюджет на день — 16&nbsp;971&nbsp;₽. Запишите расход или выберите
+              пример покупки.
+            </p>
+            <form novalidate>
+              <label for="sum">Сумма покупки, ₽</label>
+              <div class="entry">
+                <input
+                  id="sum"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  maxlength="14"
+                  value="350"
+                  aria-describedby="error"
+                /><button class="primary btn">
+                  Добавить
+                  <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M12 4v16M4 12h16" />
+                  </svg>
+                </button>
+              </div>
+              <p id="error" role="alert"></p>
+              <div class="examples">
+                <button type="button" value="350">Кофе · 350 ₽</button
+                ><button type="button" value="1200">Такси · 1 200 ₽</button
+                ><button type="button" value="3000">Продукты · 3 000 ₽</button>
+              </div>
+            </form>
+            <a class="to-goal" href="#dream"
+              >Сколько отложить на поездку?
+              <svg class="line" aria-hidden="true"><use href="#down" /></svg
+            ></a>
+          </div>
+          <div class="ledger">
+            <img src="ruble.webp" loading="lazy" class="token" alt="" />
+            <div class="row">
+              <span id="remaining">Осталось на сегодня</span
+              ><button id="reset" disabled>
+                <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 3v6h6M3 9a9 9 0 1 1 1 9" /></svg
+                >Сбросить
+              </button>
+            </div>
+            <strong id="budget">7 671 ₽</strong>
+            <svg
+              class="chart"
+              viewBox="0 0 440 142"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Расходы за сегодня нарастающим итогом"
+            >
+              <defs>
+                <linearGradient id="violet" x2="0" y2="1">
+                  <stop stop-color="#ad91ff" stop-opacity=".48" />
+                  <stop offset="1" stop-color="#967bff" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M0 22H440M0 76H440M0 130H440"
+                stroke="#ffffff26"
+                stroke-dasharray="3 5"
+              />
+              <path id="area" fill="url(#violet)" />
+              <path
+                id="line"
+                stroke="#c3a9ff"
+                stroke-width="2.5"
+                fill="none"
+                stroke-linejoin="round"
+              />
+              <circle
+                id="point"
+                r="4"
+                fill="white"
+                stroke="#ba96ff"
+                stroke-width="3"
+              />
+            </svg>
+            <dl>
+              <div class="row">
+                <dt>Расходы сегодня</dt>
+                <dd id="total">9 300 ₽</dd>
+              </div>
+              <div class="row">
+                <dt>Баланс счетов</dt>
+                <dd id="balance">567 500 ₽</dd>
+              </div>
+            </dl>
+            <div class="row last">
+              <span id="last">Учебные данные</span
+              ><button id="undo" disabled>Отменить</button>
+            </div>
+            <div id="status" role="status" class="sr"></div>
+          </div>
+        </section>
+        <section id="dream">
+          <div class="landscape" aria-hidden="true"></div>
+          <div class="wrap trip">
+            <div>
+              <p class="label">Накопления</p>
+              <h2>Путешествие <br /><em>к озеру</em></h2>
+              <p>
+                На поездку нужно 120 000 ₽. Уже есть 48 000 ₽. Выберите, сколько
+                готовы откладывать каждый месяц.
+              </p>
+            </div>
+            <div class="plan">
+              <div class="row">
+                <label for="save">В месяц</label
+                ><output id="part" for="save"></output>
+              </div>
+              <input
+                type="range"
+                min="2000"
+                max="24000"
+                step="500"
+                value="12000"
+                id="save"
+              />
+              <label class="deposit"
+                ><input type="checkbox" id="use-rest" /><span id="option"
+                  >Добавить остаток сегодняшнего дня</span
+                ></label
+              >
+              <div class="row result">
+                До поездки <output id="months" for="save use-rest"></output>
+              </div>
+              <p id="shortfall"></p>
+            </div>
+          </div>
+        </section>
+        <section id="features" class="wrap">
+          <p class="label">Возможности</p>
+          <h2>Ваши деньги <em>в деталях</em></h2>
+          <div class="options" role="group" aria-label="Финансовые примеры">
+            <button aria-pressed="true" aria-controls="credit">Кредиты</button>
+            <button aria-pressed="false" aria-controls="fx">Валюты</button>
+            <button aria-pressed="false" aria-controls="stocks">
+              Инвестиции
+            </button>
+            <button aria-pressed="false" aria-controls="annual">
+              Итоги года
+            </button>
+          </div>
+          <article id="credit">
+            <div class="copy">
+              <h3>Как быстро погасить долг?</h3>
+              <p>
+                Осталось вернуть 120 000 ₽. Меняйте ежемесячный платёж и
+                смотрите, сколько платежей осталось. В примере нет процентов и
+                комиссий.
+              </p>
+              <div class="row">
+                <label for="pay">Платёж</label
+                ><output for="pay" id="payment"></output>
+              </div>
+              <input
+                type="range"
+                id="pay"
+                min="5000"
+                max="30000"
+                step="500"
+                value="10000"
+              />
+            </div>
+            <div class="gauge">
+              <div class="rings" aria-hidden="true"></div>
+              <div>
+                <strong id="count"></strong>
+                <p id="finalpay"></p>
+              </div>
+            </div>
+          </article>
+          <article id="fx" hidden>
+            <div class="copy">
+              <h3>Перевод между счетами</h3>
+              <p>
+                Переведите 45 000 ₽ на валютный счёт по своему курсу. Для
+                примера взяты условные курсы без комиссии.
+              </p>
+              <div class="row">
+                <label for="rate">Курс в рублях</label
+                ><output for="rate" id="quote"></output>
+              </div>
+              <input
+                type="range"
+                id="rate"
+                min="60"
+                max="150"
+                step="0.5"
+                value="90"
+              />
+            </div>
+            <div class="exchange">
+              <img src="dollar.webp" loading="lazy" class="token" alt="" />
+              <div class="row">Рублёвый счёт <strong>−45 000 ₽</strong></div>
+              <div class="units">
+                <button aria-pressed="true">USD</button
+                ><button aria-pressed="false">EUR</button>
+              </div>
+              <output for="rate" id="converted"></output>
+            </div>
+          </article>
+          <article id="stocks" hidden>
+            <div class="copy">
+              <h3>Что с портфелем?</h3>
+              <p>
+                В портфеле 50 акций по 1 000 ₽. Посмотрите, как меняется
+                стоимость при движении цены. Налоги и комиссии в примере не
+                учитываются.
+              </p>
+              <div class="row">
+                <label for="price">Цена акции</label
+                ><output for="price" id="unit"></output>
+              </div>
+              <input
+                id="price"
+                type="range"
+                value="1200"
+                min="500"
+                max="1600"
+                step="10"
+              />
+            </div>
+            <div class="holding">
+              Стоимость портфеля <output id="value" for="price"></output>
+              <div class="comparison"><i></i><i></i></div>
+              <p id="gain"></p>
+              <a
+                class="source"
+                href="../assets/investments.png"
+                target="_blank"
+                rel="noopener"
+                >Экран портфеля ↗</a
+              >
+            </div>
+          </article>
+          <article id="annual" hidden>
+            <div class="copy">
+              <h3>Сколько удалось сохранить?</h3>
+              <p>
+                Доходы, расходы и разница за год. Выберите месяц на графике,
+                чтобы посмотреть его отдельно.
+              </p>
+              <div class="row">
+                <span id="period">За год</span
+                ><button id="whole">Весь год</button>
+              </div>
+              <dl>
+                <div class="row">
+                  <dt>Доходы</dt>
+                  <dd id="plus"></dd>
+                </div>
+                <div class="row">
+                  <dt>Расходы</dt>
+                  <dd id="minus"></dd>
+                </div>
+                <div class="row">
+                  <dt>Разница</dt>
+                  <dd id="net"></dd>
+                </div>
+              </dl>
+            </div>
+            <div class="year">
+              <div
+                class="bars"
+                aria-label="Разница доходов и расходов по месяцам"
+              ></div>
+              <a
+                class="source"
+                href="../assets/reports.png"
+                target="_blank"
+                rel="noopener"
+                >Экран отчёта ↗</a
+              >
+            </div>
+          </article>
+          <p class="note">
+            Расчёты на учебных данных. При перезагрузке страницы примеры
+            сбросятся.
+          </p>
+        </section>
+      </template>
       <section class="wrap gallery" id="about">
         <div class="tour">
           <h2>Загляните внутрь</h2>
@@ -282,6 +645,63 @@
           <figcaption>Интерфейс 2.16 · Демоданные</figcaption>
         </figure>
       </section>
+      <template data-orbit
+        ><section id="trust">
+          <div class="wrap">
+            <div class="seal" aria-hidden="true">
+              <div class="disc disc1"></div>
+              <div class="disc disc2"></div>
+              <div class="disc disc3"></div>
+              <div class="lock">
+                <svg viewBox="0 0 72 80">
+                  <path
+                    d="M14 33V24C14 -4 58 -4 58 24V33"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="8"
+                  />
+                  <rect
+                    x="3"
+                    y="30"
+                    width="66"
+                    height="48"
+                    rx="14"
+                    fill="currentColor"
+                  />
+                  <circle cx="36" cy="51" r="7" />
+                  <path d="M36 51V63" stroke-width="7" stroke-linecap="round" />
+                </svg>
+              </div>
+              <img loading="lazy" src="ball.webp" alt="" class="orb mini" /><img
+                loading="lazy"
+                src="ball.webp"
+                alt=""
+                class="orb ball"
+              />
+              <svg class="star third"><use href="#diamond" /></svg
+              ><svg class="star"><use href="#diamond" /></svg>
+            </div>
+            <div>
+              <p class="label">Приватность</p>
+              <h2>Данные остаются <br /><em>у вас</em></h2>
+              <p>
+                Записи хранятся на устройстве в зашифрованном виде.
+                Синхронизацию можно включить по желанию. Тогда служба получает
+                зашифрованные записи.
+              </p>
+              <p>
+                Для учёта не нужна платная подписка. Исходный код опубликован на
+                GitHub под лицензией MIT.
+              </p>
+              <a
+                class="source"
+                href="https://github.com/Lucky2356/financeapps#readme"
+                >Посмотреть исходный код ↗</a
+              >
+            </div>
+          </div>
+        </section>
+      </template>
       <section class="wrap help" id="install">
         <h2>Установка<br />и данные</h2>
         <div>
@@ -331,6 +751,18 @@
               >
             </p>
           </details>
+          <template data-orbit
+            ><details>
+              <summary>Почему у меня другой интерфейс?</summary>
+              <p>
+                Основные кнопки загружают стабильную версию. На этой странице
+                показаны экраны тестовой версии 2.16. Пре-релизы доступны
+                <a href="https://github.com/Lucky2356/financeapps/releases"
+                  >на GitHub</a
+                >. Перед тестированием сохраните резервные копии.
+              </p>
+            </details>
+          </template>
         </div>
       </section>
       <aside class="wrap test">
@@ -346,6 +778,96 @@
           <svg class="line" aria-hidden="true"><use href="#out" /></svg
         ></a>
       </aside>
+      <template data-orbit
+        ><section id="download">
+          <div class="wrap finale">
+            <div class="devices">
+              <div class="disc disc1"></div>
+              <div class="disc disc2"></div>
+              <a class="desktop zoom" href="../assets/desktop.png"
+                ><img
+                  alt="Главная на Windows"
+                  src="../assets/desktop.png"
+                  loading="lazy"
+                  decoding="async"
+                  width="1366"
+                  height="800"
+              /></a>
+              <a class="phone zoom" href="../assets/home.png"
+                ><img
+                  alt="Главная на Android"
+                  src="../assets/home.png"
+                  loading="lazy"
+                  decoding="async"
+                  width="390"
+                  height="844"
+              /></a>
+              <svg class="star second" aria-hidden="true">
+                <use href="#diamond" />
+              </svg>
+              <img class="orb mini" src="ball.webp" alt="" loading="lazy" /><img
+                class="orb eur"
+                src="euro.webp"
+                alt=""
+                loading="lazy"
+              />
+            </div>
+            <div class="get">
+              <div>
+                <a
+                  class="version"
+                  href="https://github.com/Lucky2356/financeapps/releases/latest"
+                  ><i></i>Стабильная версия <span data-stable>2.9.0</span></a
+                >
+                <h2>Скачать <em>приложение</em></h2>
+                <p id="platform">Бесплатно для Windows и Android</p>
+                <div class="actions" aria-label="Скачать приложение">
+                  <a
+                    data-platform="windows"
+                    class="cta"
+                    href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_x64-setup.exe"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M1 1h10v10H1zM13 1h10v10H13zM1 13h10v10H1zM13 13h10v10H13z"
+                      />
+                    </svg>
+                    <span><small>Скачать для</small>Windows</span>
+                  </a>
+                  <a
+                    data-platform="android"
+                    class="cta"
+                    href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_universal.apk"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="m17.56 8.19 1.99-3.44a.42.42 0 0 0-.73-.42l-2.03 3.49a12.7 12.7 0 0 0-9.58 0L5.18 4.33a.42.42 0 0 0-.73.42l1.99 3.44A11.55 11.55 0 0 0 .4 17.73h23.2a11.55 11.55 0 0 0-6.04-9.54ZM6.7 14.3a1 1 0 1 1 0-2 1 1 0 1 1 0 2Zm10.6 0a1 1 0 1 1 0-2 1 1 0 1 1 0 2Z"
+                        fill-rule="evenodd"
+                      />
+                    </svg>
+                    <span><small>Скачать для</small>Android</span>
+                  </a>
+                </div>
+                <a
+                  href="https://github.com/Lucky2356/financeapps/releases"
+                  class="source"
+                  >Все версии на GitHub
+                  <svg class="line" aria-hidden="true"><use href="#out" /></svg
+                ></a>
+              </div>
+              <div class="qr">
+                <img
+                  src="orbit-qr.svg"
+                  loading="lazy"
+                  width="152"
+                  height="152"
+                  alt="QR-код страницы загрузки"
+                />Откройте на телефоне
+              </div>
+            </div>
+          </div>
+        </section></template
+      >
     </main>
     <footer class="wrap">
       <a href="#start">↑ К скачиванию</a

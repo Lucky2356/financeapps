@@ -8,7 +8,7 @@ function count() {
   const costs = Array.from(demo.querySelectorAll(":checked"), (el) =>
     Number(el.value),
   );
-  $("output").value =
+  demo.querySelector("output").value =
     (3000 - costs.reduce((sum, n) => sum + n, 0)).toLocaleString("ru-RU") +
     " ₽";
 }
@@ -72,8 +72,12 @@ async function refreshDownloads() {
   )
     return;
   for (const [platform, url] of Object.entries(urls))
-    document.getElementById(platform).href = url;
-  document.getElementById("version").textContent = version;
+    for (const link of $$(
+      "#" + platform + ", [data-platform=" + platform + "]",
+    ))
+      link.href = url;
+  for (const label of $$("#version, [data-stable]"))
+    label.textContent = version;
   const beta = document.getElementById("beta-number").textContent;
   const parts = version.split(".").map(Number);
   const test = beta.split(".").map(Number);
