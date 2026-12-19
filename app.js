@@ -5,7 +5,7 @@ const shot = document.querySelector("#selected");
 const switchers = document.querySelectorAll("[data-view]");
 for (const button of switchers) {
   button.addEventListener("click", () => {
-    const src = "assets/" + button.dataset.view + ".png";
+    const src = "../assets/" + button.dataset.view + ".png";
     shot.href = src;
     const image = shot.querySelector("img");
     image.src = src;

@@ -1,19 +1,22 @@
 "use strict";
 const $ = (q) => document.querySelector(q);
 const $$ = (q) => document.querySelectorAll(q);
+const isProduct = document.documentElement.hasAttribute("data-product");
 const design = document.documentElement.dataset.design;
-$('[data-mode="' + design + '"]').setAttribute("aria-current", "page");
-const demo = $(".ticket");
-function count() {
-  const costs = Array.from(demo.querySelectorAll(":checked"), (el) =>
-    Number(el.value),
-  );
-  demo.querySelector("output").value =
-    (3000 - costs.reduce((sum, n) => sum + n, 0)).toLocaleString("ru-RU") +
-    " ₽";
+if (!isProduct) {
+  $('[data-mode="' + design + '"]').setAttribute("aria-current", "page");
+  const demo = $(".ticket");
+  function count() {
+    const costs = Array.from(demo.querySelectorAll(":checked"), (el) =>
+      Number(el.value),
+    );
+    demo.querySelector("output").value =
+      (3000 - costs.reduce((sum, n) => sum + n, 0)).toLocaleString("ru-RU") +
+      " ₽";
+  }
+  demo.addEventListener("change", count);
+  window.addEventListener("pageshow", count);
 }
-demo.addEventListener("change", count);
-window.addEventListener("pageshow", count);
 const dialog = $("dialog");
 for (const el of $$(".zoom"))
   el.addEventListener("click", (e) => {
@@ -23,7 +26,7 @@ for (const el of $$(".zoom"))
     $("#full").alt = el.querySelector("img").alt;
     dialog.showModal();
   });
-dialog.addEventListener("click", (e) => {
+dialog?.addEventListener("click", (e) => {
   if (e.target === dialog) dialog.close();
 });
 for (const el of $$("[data-view]"))
@@ -31,7 +34,8 @@ for (const el of $$("[data-view]"))
     for (const item of $$("[data-view]"))
       item.setAttribute("aria-pressed", String(item === el));
     const img = $("#selected img");
-    img.src = $("#selected").href = "../assets/" + el.dataset.view + ".png";
+    img.src = $("#selected").href =
+      (isProduct ? "assets/v290/" : "../assets/") + el.dataset.view + ".png";
     img.alt = el.querySelector("strong").textContent;
   });
 // The static page is usable without the API. Only promote a stable release
@@ -78,6 +82,21 @@ async function refreshDownloads() {
       link.href = url;
   for (const label of $$("#version, [data-stable]"))
     label.textContent = version;
+  if (isProduct) {
+    for (const node of $$("[data-digest]")) {
+      const asset = release.assets.find(
+        (a) => a.browser_download_url === urls[node.dataset.digest],
+      );
+      if (/^sha256:[a-f0-9]{64}$/i.test(asset.digest)) {
+        node.textContent = asset.digest.slice(7);
+      } else if (node.dataset.version !== version) {
+        node.textContent = "Проверьте на GitHub";
+      }
+    }
+    for (const node of $$("[data-release]"))
+      node.href = releases + "/tag/" + release.tag_name;
+    return;
+  }
   const beta = document.getElementById("beta-number").textContent;
   const parts = version.split(".").map(Number);
   const test = beta.split(".").map(Number);
@@ -88,15 +107,19 @@ async function refreshDownloads() {
 refreshDownloads().catch(() => {
   // Repository unavailable or rate-limited. Retain the checked static links.
 });
-const screens = Array.from($$("[data-view]"));
-for (const [i, arrow] of $$(".pager button").entries())
-  arrow.addEventListener("click", () => {
-    const active = screens.indexOf($('.views [aria-pressed="true"]'));
-    screens[(active + (i ? 1 : -1) + screens.length) % screens.length].click();
-  });
-function screenMode() {
-  for (const screen of screens)
-    screen.tabIndex = window.innerWidth <= 800 ? -1 : 0;
+if ($("#selected")) {
+  const screens = Array.from($$("[data-view]"));
+  for (const [i, arrow] of $$(".pager button").entries())
+    arrow.addEventListener("click", () => {
+      const active = screens.indexOf($('.views [aria-pressed="true"]'));
+      screens[
+        (active + (i ? 1 : -1) + screens.length) % screens.length
+      ].click();
+    });
+  function screenMode() {
+    for (const screen of screens)
+      screen.tabIndex = window.innerWidth <= 800 ? -1 : 0;
+  }
+  window.addEventListener("resize", screenMode);
+  screenMode();
 }
-window.addEventListener("resize", screenMode);
-screenMode();

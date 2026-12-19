@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,follow" /><title>Финансовый помощник — скачать для Windows и Android</title>
+    <meta
+      name="description"
+      content="Учитывайте расходы, планируйте платежи и смотрите, сколько можно потратить сегодня. Скачать Финансовый помощник для Windows и Android с GitHub."
+    />
+    <meta name="theme-color" content="#f8f8fc" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="../assets/icon.png" />
+    <link rel="stylesheet" href="../style.css" />
+    <script defer src="../app.js?classic"></script>
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="brand" href="../"
+        ><img src="../assets/icon.png" width="38" height="38" alt="" />Финансовый помощник</a
+      >
+      <nav aria-label="Основное меню">
+        <a href="#preview">Обзор</a><a href="#help">Установка</a>
+        <a href="https://github.com/Lucky2356/financeapps/releases"
+          >Все версии
+          <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M3 13 13 3M4 3h9v9"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            /></svg
+        ></a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero wrap" id="download">
+        <div class="intro">
+          <a class="version" href="https://github.com/Lucky2356/financeapps/releases/latest"
+            ><span></span>Стабильная версия <b id="version">2.9.0</b>
+            <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M3 13 13 3M4 3h9v9"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              /></svg
+          ></a>
+          <h1>Ваши финансы<br /><em>под рукой</em></h1>
+          <p>
+            Ведите учёт расходов, планируйте платежи и смотрите, сколько можно потратить сегодня. На
+            телефоне и компьютере.
+          </p>
+          <div class="downloads">
+            <a
+              id="windows"
+              class="button"
+              href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_x64-setup.exe"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M1 1h10v10H1zM13 1h10v10H13zM1 13h10v10H1zM13 13h10v10H13z" />
+              </svg>
+              <span>Скачать для Windows<small>Windows 10 и 11 · x64 · EXE</small></span>
+            </a>
+            <a
+              id="android"
+              class="button"
+              href="https://github.com/Lucky2356/financeapps/releases/download/v2.9.0/financial-assistant_2.9.0_universal.apk"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="m17.56 8.19 1.99-3.44a.42.42 0 0 0-.73-.42l-2.03 3.49a12.7 12.7 0 0 0-9.58 0L5.18 4.33a.42.42 0 0 0-.73.42l1.99 3.44A11.55 11.55 0 0 0 .4 17.73h23.2a11.55 11.55 0 0 0-6.04-9.54ZM6.7 14.3a1 1 0 1 1 0-2 1 1 0 1 1 0 2Zm10.6 0a1 1 0 1 1 0-2 1 1 0 1 1 0 2Z"
+                  fill-rule="evenodd"
+                />
+              </svg>
+              <span>Скачать для Android<small>Универсальный APK</small></span>
+            </a>
+          </div>
+          <p class="note">Установщики загружаются напрямую с GitHub.</p>
+        </div>
+        <figure class="devices">
+          <a
+            class="desktop shot"
+            href="../assets/desktop.png"
+            aria-label="Увеличить главный экран на ПК"
+            ><img
+              width="1366"
+              height="800"
+              src="../assets/desktop.png"
+              alt="Главная страница с общим балансом и дневным бюджетом"
+          /></a>
+          <a
+            class="phone shot"
+            href="../assets/transactions.png"
+            aria-label="Увеличить журнал операций"
+            ><img
+              width="390"
+              height="844"
+              src="../assets/transactions.png"
+              alt="Операции за месяц с итогами по дням"
+          /></a>
+          <figcaption>Интерфейс 2.16 · Пример данных</figcaption>
+        </figure>
+      </section>
+      <section id="preview">
+        <div class="wrap showcase">
+          <div class="tour">
+            <h2>Как это работает</h2>
+            <div class="views" role="group" aria-label="Посмотреть экран приложения">
+              <button type="button" aria-pressed="true" data-view="home">
+                <strong>Бюджет на сегодня</strong
+                ><span>Проверьте, сколько осталось до зарплаты с учётом предстоящих платежей.</span>
+              </button>
+              <button type="button" aria-pressed="false" data-view="transactions">
+                <strong>Операции по дням</strong
+                ><span>Найдите покупку по сумме или названию и посмотрите итог дня.</span>
+              </button>
+              <button type="button" aria-pressed="false" data-view="reports">
+                <strong>Итоги года</strong
+                ><span>Сравните месяцы и разберите расходы по категориям.</span>
+              </button>
+              <button type="button" aria-pressed="false" data-view="investments">
+                <strong>Инвестиции</strong
+                ><span>Сопоставьте вложенную сумму с текущей стоимостью бумаг.</span>
+              </button>
+            </div>
+          </div>
+          <figure>
+            <a class="phone shot" id="selected" href="../assets/home.png"
+              ><img
+                width="390"
+                height="844"
+                src="../assets/home.png"
+                alt="Бюджет на сегодня"
+                loading="lazy"
+            /></a>
+            <figcaption>Снимок экрана версии 2.16</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="wrap help" id="help">
+        <h2>Установка и данные</h2>
+        <div>
+          <details>
+            <summary>Как установить на Windows?</summary>
+            <p>
+              Скачайте EXE для Windows 10 или 11 (64 бита), откройте файл и пройдите установку.
+              Системные требования и порядок обновления есть в
+              <a href="https://github.com/Lucky2356/financeapps/blob/main/docs/УСТАНОВКА.md"
+                >инструкции для Windows</a
+              >.
+            </p>
+          </details>
+          <details>
+            <summary>Как установить на Android?</summary>
+            <p>
+              Скачайте APK и откройте его в «Загрузках». Если Android запросит разрешение на
+              установку из этого источника, сначала убедитесь, что файл получен из репозитория
+              Lucky2356/financeapps. После установки разрешение можно отозвать.
+              <a href="https://github.com/Lucky2356/financeapps/blob/main/docs/ANDROID.md"
+                >Инструкция для Android</a
+              >
+            </p>
+          </details>
+          <details>
+            <summary>Где хранятся мои данные?</summary>
+            <p>
+              Данные хранятся на устройстве. Для работы на нескольких устройствах можно включить
+              синхронизацию. Служба хранит зашифрованные записи. Сохраните код восстановления
+              отдельно и регулярно делайте резервные копии.
+            </p>
+          </details>
+          <details>
+            <summary>Как перенести данные на новое устройство?</summary>
+            <p>
+              Сохраните резервную копию в разделе «Данные» и перенесите её на новое устройство.
+              Проверьте остатки на счетах до удаления старой копии.
+              <a href="https://github.com/Lucky2356/financeapps/blob/main/docs/ИНСТРУКЦИЯ.md"
+                >Руководство пользователя</a
+              >
+            </p>
+          </details>
+        </div>
+      </section>
+      <aside class="wrap beta">
+        <div>
+          <h3>Тестовая версия <span id="beta-number">2.16.2</span></h3>
+          <p>Исправлена синхронизация кредитов и сделок. Сохраните резервные копии и обновите оба устройства перед проверкой.</p>
+        </div>
+        <a id="beta-link" href="https://github.com/Lucky2356/financeapps/releases/tag/v2.16.2"
+          >Скачать пре-релиз
+          <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M3 13 13 3M4 3h9v9"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            /></svg
+        ></a>
+      </aside>
+    </main>
+    <footer class="wrap">
+      <a href="#download">↑ К скачиванию</a
+      ><a href="https://github.com/Lucky2356/financeapps"
+        >Код на GitHub
+        <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M3 13 13 3M4 3h9v9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          /></svg
+      ></a>
+    </footer>
+    <dialog aria-label="Увеличенный скриншот">
+      <form method="dialog"><button aria-label="Закрыть" autofocus>×</button></form>
+      <img alt="" id="zoom" />
+    </dialog>
+  </body>
+</html>

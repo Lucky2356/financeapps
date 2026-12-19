@@ -5,7 +5,9 @@ if (document.documentElement.dataset.design === "orbit") {
     slot.replaceWith(slot.content);
   }
   const find = (s) => document.querySelector(s);
-  find(".hero").append(find(".switch"));
+  const product = document.documentElement.hasAttribute("data-product");
+  const shots = product ? "assets/v290/" : "../assets/";
+  if (!product) find(".hero").append(find(".switch"));
   const root = document.documentElement,
     theme = find("#theme"),
     motion = find("#motion");
@@ -44,11 +46,12 @@ if (document.documentElement.dataset.design === "orbit") {
   motionLabel();
   const menu = find("#menu"),
     header = find("header");
-  find("footer").prepend(find(".git"));
-  find('footer a[href="#start"]').textContent = "↑ Наверх";
-  find(".help>h2").remove();
-  find(".meta").textContent = "Бесплатно · Загрузка с GitHub";
-
+  if (!product) {
+    find("footer").prepend(find(".git"));
+    find('footer a[href="#start"]').textContent = "↑ Наверх";
+    find(".help>h2").remove();
+    find(".meta").textContent = "Бесплатно · Загрузка с GitHub";
+  }
   const nav = [...header.querySelectorAll("nav a"), find(".get-link")];
   const sections = nav.map((a) => find(a.hash));
   let queued = false,
@@ -134,8 +137,12 @@ if (document.documentElement.dataset.design === "orbit") {
     index = (index + step + items.length) % items.length;
     const [file, name] = items[index],
       img = phone.querySelector("img");
-    phone.href = img.src = "../assets/" + file + ".png";
-    img.alt = name + " · Версия 2.16 с демоданными";
+    phone.href = img.src = shots + file + ".png";
+    img.alt =
+      name +
+      (product
+        ? " · Версия 2.9.0 с демоданными"
+        : " · Версия 2.16 с демоданными");
     phone.setAttribute("aria-label", "Увеличить снимок «" + name + "»");
     find("#caption").textContent = name;
     if (active)
@@ -235,7 +242,7 @@ if (document.documentElement.dataset.design === "orbit") {
     magnification(false);
     zoomed = (zoomed + step + gallery.length) % gallery.length;
     const [file, title] = gallery[zoomed];
-    full.src = "../assets/" + file + ".png";
+    full.src = shots + file + ".png";
     full.alt = title;
     find("#slide-title").textContent =
       title + " · " + (zoomed + 1) + " / " + gallery.length;
@@ -261,7 +268,7 @@ if (document.documentElement.dataset.design === "orbit") {
     }
   });
   // Amounts and the plotted running totals are integer kopecks, local to this tab.
-  const plan = 1697100;
+  const plan = product ? 1827700 : 1697100;
   const opening = 56750000;
   const initial = 930000;
   const purchases = [];
@@ -474,7 +481,8 @@ if (document.documentElement.dataset.design === "orbit") {
     b.onclick = () => {
       unit = b.textContent;
       find(".exchange .token").src =
-        unit === "USD" ? "dollar.webp" : "euro.webp";
+        (product ? "lab/" : "") +
+        (unit === "USD" ? "dollar.webp" : "euro.webp");
       for (const el of fxButtons) el.setAttribute("aria-pressed", b === el);
       find("#rate").value = rates[unit];
       find("#rate").dispatchEvent(new Event("input"));
