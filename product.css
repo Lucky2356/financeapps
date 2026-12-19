@@ -289,3 +289,464 @@
     display: flex;
   }
 }
+
+/* The screenshot detail is decorative. Its numbers are already in the image. */
+.readout {
+  position: absolute;
+  top: 28%;
+  left: 2%;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 1px 12px;
+  pointer-events: none;
+  padding: 13px 18px 14px 14px;
+  border: 1px solid #e1d7ff57;
+  background: linear-gradient(115deg, #41346af5, #211c3af0);
+  box-shadow:
+    inset 0 1px 1px #fff2,
+    0 12px 38px #12072d47;
+  border-radius: 21px;
+  color: #e4defb;
+  text-align: left;
+  font-size: clamp(12px, 1vw, 15px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+[data-theme="light"] .readout {
+  color: #483675;
+  background: linear-gradient(110deg, #fff, #eee8ffed);
+  border-color: #fff;
+  box-shadow: 0 12px 38px #47218829;
+}
+.readout .line {
+  grid-row: span 2;
+  font-size: 22px;
+  width: 1.85em;
+  height: 1.85em;
+  padding: 0.42em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-radius: 50%;
+}
+.readout strong {
+  color: var(--ink);
+  font-size: clamp(21px, 1.8vw, 30px);
+  letter-spacing: -0.03em;
+}
+.space .second {
+  left: 3%;
+  top: 17%;
+  width: 5%;
+  height: 5%;
+}
+.slide-label {
+  position: relative;
+}
+.timer {
+  position: absolute;
+  inset: auto 8% -7px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  transform-origin: left;
+  display: none;
+}
+.landscape {
+  background: none;
+}
+.landscape svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#last {
+  text-wrap: balance;
+}
+#whole[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 1100px) {
+  .readout {
+    padding: 10px 12px;
+    gap: 0 8px;
+    border-radius: 16px;
+    left: 1%;
+  }
+  .readout .line {
+    font-size: 17px;
+  }
+}
+@media (max-width: 950px) {
+  .readout {
+    left: 4%;
+    top: 29%;
+    font-size: 11px;
+    grid-template-columns: 1fr;
+  }
+  .readout strong {
+    font-size: 18px;
+  }
+  .readout .line {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .readout {
+    left: 1%;
+    top: 27%;
+    padding: 8px 11px;
+  }
+  .readout strong {
+    font-size: 17px;
+  }
+}
+@media (max-width: 359px) {
+  .readout {
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+  .readout strong {
+    font-size: 15px;
+  }
+}
+@media (min-width: 500px) and (max-width: 990px) and (max-height: 440px) {
+  [data-design="orbit"] header #sections {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+    padding-block: 8px;
+    overscroll-behavior: contain;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .touring .timer {
+    display: block;
+    animation: fill-slide 7s linear infinite;
+  }
+  .touring:not(.in-view) .timer,
+  body:has(dialog[open]) .timer {
+    animation-play-state: paused;
+  }
+  @media (hover: hover) {
+    .intro:has(.phone:hover) .timer,
+    .slide-controls:hover .timer {
+      animation-play-state: paused;
+    }
+  }
+  .space .orb {
+    --depth: 1;
+    animation: float-coin 5s ease-in-out infinite alternate;
+    transform: translate(
+      calc(var(--dx, 0px) * var(--depth)),
+      calc(var(--dy, 0px) * var(--depth))
+    );
+    transition: transform 0.65s ease-out;
+  }
+  .space .usd {
+    --depth: -0.7;
+    animation-delay: -3.8s;
+  }
+  .space .eur {
+    --depth: 1.35;
+    animation-delay: -1.6s;
+    animation-duration: 4.3s;
+  }
+  .space .ball {
+    --depth: -1.1;
+    animation-delay: -2.7s;
+  }
+  .space .mini {
+    --depth: 1.7;
+    animation-delay: -1.2s;
+  }
+  .star {
+    animation: glint 4.8s ease-in-out infinite alternate;
+  }
+  .second {
+    animation-delay: -3.5s;
+  }
+  .third {
+    animation-delay: -1.8s;
+  }
+  .meteor {
+    position: absolute;
+    width: 24%;
+    height: 2px;
+    border-radius: 100%;
+    background: linear-gradient(90deg, white, #ccaaff88, transparent);
+    rotate: -32deg;
+    left: 10%;
+    top: 14%;
+    opacity: 0;
+    animation: shoot 10s 1s ease-in infinite;
+    pointer-events: none;
+  }
+  .landscape .boat {
+    transform-origin: 801px 615px;
+    animation: sail 5s ease-in-out infinite alternate;
+  }
+  .landscape .ripples {
+    animation: reflect 3s ease-in-out infinite alternate;
+  }
+  .landscape .planet-rings {
+    animation: shine 4s ease-in-out infinite alternate;
+  }
+  .landscape use[href="#lake-star"] {
+    animation: shine 2.8s ease-in-out infinite alternate;
+  }
+  .landscape use:nth-child(even) {
+    animation-delay: -1.4s;
+  }
+  .visited #line {
+    animation: trace 1.15s ease-out;
+    stroke-dasharray: 1;
+  }
+  .visited :is(#area, #point) {
+    animation: bloom 0.55s 0.65s ease-out backwards;
+  }
+  .visited .progress-track i,
+  .bars i {
+    animation: unfold 0.55s ease-out backwards;
+  }
+  .visited .progress-track i {
+    transform-origin: left;
+    animation-name: fill-slide;
+  }
+  .bars button:nth-child(3n + 2) i {
+    animation-delay: 0.06s;
+  }
+  .bars button:nth-child(3n) i {
+    animation-delay: 0.12s;
+  }
+  .visited .rings {
+    animation: dial 0.8s ease-out;
+  }
+  .visited .lock svg {
+    animation: latch 0.7s ease-out;
+  }
+  .visited .desktop {
+    animation: approach-screen 0.75s ease-out;
+  }
+  details[open] p,
+  header.open #sections {
+    animation: unveil 0.24s ease-out;
+  }
+  :root:not(.still) :is(.cta, button:enabled, .get-link):active {
+    scale: 0.96;
+  }
+  :root:not(.still) .examples button[aria-pressed="true"] svg {
+    animation: tap-icon 0.4s ease-out;
+  }
+  :root:not(.still) .cta:hover svg {
+    animation: tap-icon 0.4s ease-out;
+  }
+  :root:not(.still) .hero .version i::after {
+    content: "";
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 100%;
+    box-shadow: 0 0 0 1px var(--green);
+    animation: beacon 3s ease-out infinite;
+  }
+  .still :is(.orb, .star, .meteor, .landscape *),
+  .background *,
+  .background *::after,
+  :is(.space, .landscape, .seal, .devices):not(.in-view)
+    :is(.orb, .star, .meteor, .boat, .ripples, .planet-rings, use),
+  .space:not(.in-view) .satellite::after,
+  .hero:has(.space:not(.in-view)) .version i::after {
+    animation-play-state: paused !important;
+  }
+  .still
+    :is(
+      .visited #line,
+      .visited #area,
+      .visited #point,
+      .visited .progress-track i,
+      .bars i,
+      .visited .rings,
+      .visited .lock svg,
+      .visited .desktop,
+      details p,
+      header #sections
+    ) {
+    animation: none !important;
+  }
+}
+@keyframes fill-slide {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes float-coin {
+  from {
+    translate: 0 3px;
+    rotate: -3deg;
+  }
+  to {
+    translate: 0 -6%;
+    rotate: 6deg;
+  }
+}
+@keyframes glint {
+  0%,
+  35% {
+    opacity: 0.45;
+    scale: 0.7;
+    rotate: -12deg;
+  }
+  85%,
+  100% {
+    opacity: 1;
+    scale: 1.08;
+    rotate: 18deg;
+  }
+}
+@keyframes shoot {
+  0% {
+    transform: translateX(120%);
+  }
+  4% {
+    opacity: 1;
+  }
+  11%,
+  100% {
+    opacity: 0;
+    transform: translateX(-140%);
+  }
+}
+@keyframes sail {
+  from {
+    transform: translate(-12px, 1px) rotate(-3deg);
+  }
+  to {
+    transform: translate(19px, -3px) rotate(4deg);
+  }
+}
+@keyframes shine {
+  from {
+    opacity: 0.47;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes reflect {
+  from {
+    transform: translateX(-6px);
+    opacity: 0.37;
+  }
+  to {
+    transform: translateX(9px);
+    opacity: 0.9;
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes bloom {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes unveil {
+  from {
+    opacity: 0.3;
+    translate: 0 -5px;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes dial {
+  from {
+    opacity: 0.35;
+    rotate: -22deg;
+  }
+}
+@keyframes latch {
+  from {
+    translate: 0 -8px;
+  }
+  60% {
+    translate: 0 4px;
+  }
+  85% {
+    translate: 0 -1px;
+  }
+}
+@keyframes approach-screen {
+  from {
+    translate: -6% 0;
+  }
+}
+@keyframes tap-icon {
+  50% {
+    translate: 0 -3px;
+    rotate: -8deg;
+  }
+}
+@keyframes beacon {
+  0% {
+    scale: 1;
+    opacity: 1;
+  }
+  65%,
+  100% {
+    scale: 3;
+    opacity: 0;
+  }
+}
+
+/* Side-by-side budget demo on landscape phones. */
+@media (min-width: 801px) and (max-height: 500px) {
+  [data-product] #demo {
+    padding-block: 26px;
+  }
+  #demo .copy {
+    padding-top: 0;
+    align-self: start;
+  }
+  #demo .label,
+  #demo h2 {
+    margin-bottom: 10px;
+  }
+  #demo h2 {
+    font-size: clamp(28px, 3.55vw, 38px);
+  }
+  #demo .copy p:not(.label) {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  #demo form {
+    margin-top: 12px;
+  }
+  #demo .ledger {
+    padding-block: 16px;
+    align-self: start;
+  }
+  #demo .token {
+    top: -8%;
+    width: 14%;
+  }
+  #demo .chart {
+    height: 68px;
+  }
+  #demo .plot-info,
+  #demo .last,
+  #demo .to-goal {
+    margin-top: 6px;
+  }
+  #demo .ledger dl div {
+    padding-block: 9px;
+  }
+}

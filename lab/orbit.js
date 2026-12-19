@@ -26,12 +26,17 @@ if (document.documentElement.dataset.design === "orbit") {
     themeLabel();
   };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let paused = false,
+  let paused = root.classList.contains("still"),
     active;
   function motionLabel() {
     active = !reduced.matches && !paused;
     root.classList.toggle("still", !active);
     const next = active ? "Отключить анимацию" : "Включить анимацию";
+    if (product && !active) {
+      for (const effect of document.getAnimations()) {
+        if (effect.id === "feedback") effect.cancel();
+      }
+    }
     motion.title = next;
     motion.setAttribute("aria-label", next);
     motion
@@ -40,10 +45,21 @@ if (document.documentElement.dataset.design === "orbit") {
   }
   motion.onclick = () => {
     paused = !paused;
+    if (product) {
+      try {
+        localStorage.setItem("orbit-motion", paused ? "off" : "on");
+      } catch {}
+    }
     motionLabel();
   };
   reduced.addEventListener("change", motionLabel);
   motionLabel();
+  function feedback(el, frames, duration = 360) {
+    if (!active || !el?.animate) return;
+    for (const effect of el.getAnimations())
+      if (effect.id === "feedback") effect.cancel();
+    el.animate(frames, { id: "feedback", duration, easing: "ease-out" });
+  }
   const menu = find("#menu"),
     header = find("header");
   if (!product) {
@@ -93,6 +109,9 @@ if (document.documentElement.dataset.design === "orbit") {
       .setAttribute("d", open ? "M5 5l14 14M5 19 19 5" : "M2 8h20M2 16h20");
     menu.setAttribute("aria-label", open ? "Закрыть меню" : "Меню");
   }
+  matchMedia("(max-width: 990px)").addEventListener("change", () =>
+    toggle(false),
+  );
   menu.onclick = () => {
     const open = menu.getAttribute("aria-expanded") !== "true";
     toggle(open);
@@ -132,8 +151,23 @@ if (document.documentElement.dataset.design === "orbit") {
     ["reports", "Отчёты"],
     ["investments", "Инвестиции"],
   ];
+  const scene = find(".space");
+  const controls = find(".slide-controls");
+  const caption = find("#caption");
+  // These annotations describe the fixed v2.9.0 sample screenshots.
+  const highlights = [
+    ["На сегодня", "8 977 ₽", find(".readout path")?.getAttribute("d")],
+    ["Расходы за месяц", "103 800 ₽", "M4 5h16v14H4ZM8 10h8M8 14h5"],
+    [
+      "Отложено за год",
+      "228 300 ₽",
+      "M4 20v-6h3v6ZM11 20V9h3v11ZM18 20V4h3v16Z",
+    ],
+    ["Портфель", "61 090 ₽", "M3 18l7-7 4 4 7-10M14 5h7v7"],
+  ];
   let index = 0;
-  function cycle(step) {
+  function cycle(step, auto = false) {
+    if (!auto) stopTour();
     index = (index + step + items.length) % items.length;
     const [file, name] = items[index],
       img = phone.querySelector("img");
@@ -144,9 +178,86 @@ if (document.documentElement.dataset.design === "orbit") {
         ? " · Версия 2.9.0 с демоданными"
         : " · Версия 2.16 с демоданными");
     phone.setAttribute("aria-label", "Увеличить снимок «" + name + "»");
-    find("#caption").textContent = name;
-    if (active)
-      img.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 280 });
+    caption.textContent = name;
+    if (product) {
+      const [label, value, icon] = highlights[index];
+      find(".readout span").textContent = label;
+      find(".readout strong").textContent = value;
+      find(".readout path").setAttribute("d", icon);
+      feedback(find(".readout"), [
+        { opacity: 0.3, translate: "0 9px" },
+        { opacity: 1, translate: "0 0" },
+      ]);
+    }
+    feedback(img, [{ opacity: 0.35 }, { opacity: 1 }], 300);
+  }
+
+  // The progress line is the clock. Pausing it also stops slide changes.
+  function stopTour() {
+    controls.classList.remove("touring");
+    caption.setAttribute("aria-live", "polite");
+  }
+  if (product) {
+    const timer = find(".timer");
+    const startTour = () => {
+      if (!active || navigator.connection?.saveData) return;
+      caption.setAttribute("aria-live", "off");
+      controls.classList.add("touring");
+    };
+    timer.onanimationiteration = () => {
+      if (active && controls.classList.contains("touring")) cycle(1, true);
+    };
+    for (const target of [phone, find(".prev"), find(".next")]) {
+      target.addEventListener("focus", stopTour);
+      target.addEventListener("pointerdown", stopTour);
+    }
+    motion.addEventListener("click", () => (active ? startTour() : stopTour()));
+    reduced.addEventListener("change", () =>
+      active ? startTour() : stopTour(),
+    );
+    startTour();
+
+    const visible = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const node = entry.target;
+        const seen = entry.isIntersecting;
+        node.classList.toggle("in-view", seen);
+        if (node === scene) controls.classList.toggle("in-view", seen);
+        if (seen) node.classList.add("visited");
+      }
+    });
+    for (const node of document.querySelectorAll(
+      ".space, .ledger, .landscape, .gauge, .seal, .devices, .plan",
+    ))
+      visible.observe(node);
+    const visibility = () =>
+      root.classList.toggle("background", document.hidden);
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
+
+    const hero = find(".hero");
+    let pointerFrame;
+    function depth(x, y) {
+      cancelAnimationFrame(pointerFrame);
+      pointerFrame = requestAnimationFrame(() => {
+        scene.style.setProperty("--dx", x + "px");
+        scene.style.setProperty("--dy", y + "px");
+      });
+    }
+    hero.addEventListener("pointermove", (event) => {
+      if (!active || event.pointerType !== "mouse") return;
+      depth(
+        24 * (event.clientX / innerWidth - 0.5),
+        18 * (event.clientY / innerHeight - 0.5),
+      );
+    });
+    hero.addEventListener("pointerleave", () => depth(0, 0));
+    for (const item of document.querySelectorAll("[data-view]")) {
+      item.addEventListener("click", () => {
+        if (item.getAttribute("aria-pressed") !== "true")
+          feedback(find("#selected img"), [{ opacity: 0.45 }, { opacity: 1 }]);
+      });
+    }
   }
   find(".prev").onclick = () => cycle(-1);
   find(".next").onclick = () => cycle(1);
@@ -232,6 +343,7 @@ if (document.documentElement.dataset.design === "orbit") {
     imageWindow.classList.toggle("enlarged", on);
     magnify.setAttribute("aria-pressed", on);
     magnify.title = on ? "По размеру экрана" : "Увеличить снимок";
+    magnify.setAttribute("aria-label", magnify.title);
     imageWindow.tabIndex = on ? 0 : -1;
     imageWindow.scrollTo(0, 0);
   }
@@ -244,6 +356,7 @@ if (document.documentElement.dataset.design === "orbit") {
     const [file, title] = gallery[zoomed];
     full.src = shots + file + ".png";
     full.alt = title;
+    feedback(full, [{ opacity: 0.45 }, { opacity: 1 }], 220);
     find("#slide-title").textContent =
       title + " · " + (zoomed + 1) + " / " + gallery.length;
   }
@@ -275,14 +388,18 @@ if (document.documentElement.dataset.design === "orbit") {
   const amount = find("#sum");
   const message = find("#error");
   const currency = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
-  const money = (k) => currency.format(k / 100) + " ₽";
+  const money = (k) => currency.format(k / 100) + " ₽";
   const spent = () => purchases.reduce((a, b) => a + b, 0);
   function parse(text) {
-    const match = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(
-      text.trim().replace(/[ \u00a0\u202f]/g, ""),
+    // Permit grouped thousands, never turn a typo such as "1 2" into 12.
+    const normalized = text.trim().replace(/[\u00a0\u202f]/g, " ");
+    const match = /^(\d+|\d{1,3}(?: \d{3})+)(?:[,.](\d{1,2}))?$/.exec(
+      normalized,
     );
     if (!match) return 0;
-    const k = Number(match[1]) * 100 + Number((match[2] || "").padEnd(2, "0"));
+    const k =
+      Number(match[1].replaceAll(" ", "")) * 100 +
+      Number((match[2] || "").padEnd(2, "0"));
     return Number.isSafeInteger(k) ? k : 0;
   }
   function plot(total) {
@@ -339,6 +456,26 @@ if (document.documentElement.dataset.design === "orbit") {
       rest = plan - total;
     drawBudget(rest);
     plot(total);
+    if (product && find(".ledger").classList.contains("visited")) {
+      feedback(
+        find("#point"),
+        [
+          { strokeWidth: 14, strokeOpacity: 0.3 },
+          { strokeWidth: 3, strokeOpacity: 1 },
+        ],
+        550,
+      );
+      feedback(
+        find(".ledger .token"),
+        [
+          { transform: "none" },
+          { transform: "translateY(-9px) rotate(14deg)" },
+          { transform: "none" },
+        ],
+        480,
+      );
+      feedback(find("#last"), [{ opacity: 0.3 }, { opacity: 1 }]);
+    }
     const pct = (total / plan) * 100;
     find("#fraction").textContent =
       rest < 0 && pct < 100.01
@@ -378,9 +515,11 @@ if (document.documentElement.dataset.design === "orbit") {
     render();
     amount.blur();
     requestAnimationFrame(() => {
-      if (find("#budget").getBoundingClientRect().bottom > innerHeight - 16) {
-        find("#budget").scrollIntoView({ block: "center" });
-      }
+      const budget = find("#budget");
+      const bounds = budget.getBoundingClientRect();
+      const top = Math.max(0, header.getBoundingClientRect().bottom);
+      if (bounds.top < top + 24 || bounds.bottom > innerHeight - 16)
+        budget.scrollIntoView({ block: "center" });
     });
   };
   function selectExample() {
@@ -479,7 +618,12 @@ if (document.documentElement.dataset.design === "orbit") {
   const rates = { USD: 90, EUR: 100 };
   for (const b of fxButtons)
     b.onclick = () => {
+      if (unit === b.textContent) return;
       unit = b.textContent;
+      feedback(find(".exchange .token"), [
+        { transform: "rotateY(85deg)" },
+        { transform: "rotateY(0deg)" },
+      ]);
       find(".exchange .token").src =
         (product ? "lab/" : "") +
         (unit === "USD" ? "dollar.webp" : "euro.webp");
@@ -529,6 +673,7 @@ if (document.documentElement.dataset.design === "orbit") {
       index === -1
         ? flows.reduce(([x, y], [i, o]) => [x + i, y + o], [0, 0])
         : flows[index];
+    find("#whole").setAttribute("aria-pressed", index === -1);
     find("#period").textContent = months[index] || "За год";
     find("#plus").textContent = money(a * 100000);
     find("#minus").textContent = money(b * 100000);

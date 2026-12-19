@@ -82,6 +82,8 @@
     <script>
       {
         try {
+          if (localStorage.getItem("orbit-motion") === "off")
+            document.documentElement.classList.add("still");
           if (localStorage.getItem("orbit-theme") === "light")
             document.documentElement.dataset.theme = "light";
         } catch {}
@@ -89,8 +91,8 @@
     </script>
     <link rel="stylesheet" href="lab/lab.css" />
     <link rel="stylesheet" href="lab/orbit.css?v=2" />
-    <link rel="stylesheet" href="product.css" />
-    <script defer src="lab/orbit.js?v=3"></script>
+    <link rel="stylesheet" href="product.css?v=2" />
+    <script defer src="lab/orbit.js?v=4"></script>
     <script defer src="lab/lab.js?v=3"></script>
   </head>
   <body>
@@ -234,6 +236,7 @@
             </div>
           </div>
           <div class="space orbit">
+            <i class="meteor" aria-hidden="true"></i>
             <i class="satellite" aria-hidden="true"></i
             ><i class="satellite far" aria-hidden="true"></i>
             <div class="disc disc1"></div>
@@ -266,6 +269,14 @@
             ><svg class="star third" aria-hidden="true">
               <use href="#diamond" />
             </svg>
+            <div class="readout" aria-hidden="true">
+              <svg class="line" viewBox="0 0 24 24">
+                <path
+                  d="M4 8h16v12H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13v4M21 12h-5a2 2 0 0 0 0 4h5Z"
+                />
+              </svg>
+              <span>На сегодня</span><strong>8 977 ₽</strong>
+            </div>
           </div>
 
           <div
@@ -278,7 +289,8 @@
             </button>
             <div class="slide-label">
               <span id="caption" aria-live="polite">Главная</span
-              ><span>Пример · 2.9.0</span>
+              ><span>Пример · 2.9.0</span
+              ><i class="timer" aria-hidden="true"></i>
             </div>
             <button class="round-control next" aria-label="Следующий снимок">
               <svg aria-hidden="true" class="line"><use href="#down" /></svg>
@@ -389,6 +401,7 @@
             <path id="area" fill="url(#violet)" />
             <path
               id="line"
+              pathLength="1"
               stroke="#c3a9ff"
               stroke-width="2.5"
               fill="none"
@@ -420,7 +433,159 @@
         </div>
       </section>
       <section id="dream">
-        <div class="landscape" aria-hidden="true"></div>
+        <div class="landscape" aria-hidden="true">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            preserveAspectRatio="xMidYMid slice"
+            focusable="false"
+            viewBox="0 0 1600 800"
+          >
+            <defs>
+              <radialGradient id="lake-sky" cx="52%" cy="70%" r="65%">
+                <stop stop-color="#f8cfff" />
+                <stop offset=".18" stop-color="#ad8ef9" />
+                <stop offset=".44" stop-color="#5236a1" />
+                <stop offset=".72" stop-color="#261950" />
+                <stop offset="1" stop-color="#0b0a15" />
+              </radialGradient>
+              <radialGradient id="lake-planet" cx=".23" cy=".87" r=".92">
+                <stop stop-color="#f0c2ff" />
+                <stop offset=".27" stop-color="#b39aff" />
+                <stop offset=".68" stop-color="#7459de" />
+                <stop offset="1" stop-color="#372470" />
+              </radialGradient>
+              <radialGradient id="lake-shade" cx=".83" cy=".25" r=".9">
+                <stop stop-color="#1b1249" />
+                <stop offset=".78" stop-color="#2f1e65" stop-opacity=".85" />
+                <stop offset="1" stop-color="#321c5f" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="lake-edge" x2="0" y2="1">
+                <stop stop-color="#9987dd" />
+                <stop offset="1" stop-color="#5946a0" />
+              </linearGradient>
+              <radialGradient id="lake-lake" cx=".52" cy="0" r=".68">
+                <stop stop-color="#ffdcff" />
+                <stop offset=".18" stop-color="#b39afd" />
+                <stop offset=".58" stop-color="#49368b" />
+                <stop offset="1" stop-color="#151034" />
+              </radialGradient>
+              <linearGradient id="lake-haze" x2="0" y2="1">
+                <stop stop-color="#161037" stop-opacity="0" />
+                <stop offset="1" stop-color="#100c28" />
+              </linearGradient>
+              <path
+                id="lake-pine"
+                d="M0 0-5 18-3 17-8 26-4 24-11 38-7 36-14 50-7 48-18 65H18L7 48 14 50 7 36 11 38 4 24 8 26 3 17 5 18Z"
+              />
+              <path
+                id="lake-star"
+                d="M0 -12Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -12"
+                fill="#fff"
+              />
+            </defs>
+            <path fill="url(#lake-sky)" d="M0 0H1600V800H0Z" />
+            <g transform="translate(831 275) rotate(-23)">
+              <circle
+                r="141"
+                fill="url(#lake-planet)"
+                stroke="#d3bcff"
+                stroke-width="2"
+              />
+              <circle r="141" fill="url(#lake-shade)" />
+              <g class="planet-rings" fill="none" stroke="#efe2ff">
+                <path
+                  d="M-131 -35C-307 -26 -313 41 0 45S303 -25 131 -35"
+                  stroke-width="5"
+                  opacity=".8"
+                />
+                <path
+                  d="M-132 -37C-339 -27 -342 52 0 53S338 -31 132 -37"
+                  opacity=".6"
+                />
+                <path
+                  d="M-134 -32C-270 -22 -274 34 0 35S267 -20 134 -32"
+                  stroke-width="1.7"
+                  opacity=".55"
+                />
+              </g>
+            </g>
+            <use href="#lake-star" x="669" y="215" />
+            <use href="#lake-star" x="963" y="377" />
+            <use href="#lake-star" x="1092" y="127" />
+            <path
+              fill="url(#lake-edge)"
+              d="M0 247 377 436 530 370 563 385 625 355 671 418 712 429 745 471 798 493 834 485 859 492 890 457 923 442 971 379 1032 437 1110 368 1394 410 1600 261V612H0Z"
+            />
+            <path
+              fill="#f3cfff"
+              opacity=".52"
+              d="M625 355 671 418 650 409 653 420 631 394 636 412 614 393 600 403ZM971 379 995 406 965 390 956 407 947 411 947 420 923 442Z"
+            />
+            <path
+              fill="#453483"
+              d="M0 300 425 315 559 436 619 460 665 488 715 493 784 530 829 527 897 503 953 467 1015 449 1071 382 1145 421 1600 226V570H0Z"
+            />
+            <path
+              fill="#261b59"
+              d="M0 375 405 352 510 429 603 478 687 526 767 548 874 552 939 531 1050 468 1250 298 1600 350V577H0Z"
+            />
+            <path fill="url(#lake-lake)" d="M0 552H1600V800H0Z" />
+            <path
+              fill="#23184b"
+              d="M0 426 448 447 636 536 757 556 553 569 676 595 295 634 0 656ZM1600 428 1150 445 986 537 888 555 1010 561 964 575 1500 610 1600 680Z"
+            />
+            <g class="ripples" fill="#fdf1ff" opacity=".63">
+              <path
+                d="M792 561h96l-48 2ZM817 568h34l-22 2ZM784 576h70l-35 2ZM804 586h86l-24 2ZM752 590h60l-20 1ZM813 595h42l-12 2ZM757 602h85l-22 2ZM736 609h35l-14 1ZM836 617h35l-14 2ZM766 622h65l-22 2ZM744 629h36l-18 2ZM832 636h26l-15 2ZM870 651h71l-22 3ZM786 661h25l-9 2ZM702 671h60l-23 2ZM850 693h45l-27 2Z"
+              />
+            </g>
+            <g class="boat">
+              <path fill="#1e1645" d="M772 611h59l-12 7h-35Z" />
+              <path
+                fill="#fff4e8"
+                d="M802 604v-51l-26 51ZM806 604v-38l19 38Z"
+              />
+            </g>
+            <g fill="#120d2b">
+              <path
+                d="M0 470 390 496 586 650 700 719 806 800H0ZM1600 417 1320 499 1120 600 926 740 852 800H1600Z"
+              />
+              <use href="#lake-pine" transform="translate(547 466) scale(3)" />
+              <use
+                href="#lake-pine"
+                transform="translate(608 580) scale(1.7)"
+              />
+              <use href="#lake-pine" transform="translate(578 555) scale(2)" />
+              <use
+                href="#lake-pine"
+                transform="translate(645 603) scale(1.6)"
+              />
+              <use
+                href="#lake-pine"
+                transform="translate(673 642) scale(1.25)"
+              />
+              <use href="#lake-pine" transform="translate(703 673) scale(.8)" />
+              <use
+                href="#lake-pine"
+                transform="translate(978 646) scale(1.6)"
+              />
+              <use href="#lake-pine" transform="translate(955 669) scale(1)" />
+              <use
+                href="#lake-pine"
+                transform="translate(1018 575) scale(1.9)"
+              />
+              <use
+                href="#lake-pine"
+                transform="translate(1051 501) scale(2.7)"
+              />
+              <use
+                href="#lake-pine"
+                transform="translate(1115 397) scale(3.9)"
+              />
+            </g>
+            <path d="M0 670H1600V800H0Z" fill="url(#lake-haze)" />
+          </svg>
+        </div>
         <div class="wrap trip">
           <div>
             <p class="label">Накопления</p>
