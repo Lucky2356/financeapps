@@ -42,14 +42,62 @@ if (document.documentElement.dataset.design === "orbit") {
   };
   reduced.addEventListener("change", motionLabel);
   motionLabel();
-  const menu = find("#menu");
+  const menu = find("#menu"),
+    header = find("header");
+  find("footer").prepend(find(".git"));
+  find('footer a[href="#start"]').textContent = "↑ Наверх";
+  find(".help>h2").remove();
+  find(".meta").textContent = "Бесплатно · Загрузка с GitHub";
+
+  const nav = [...header.querySelectorAll("nav a"), find(".get-link")];
+  const sections = nav.map((a) => find(a.hash));
+  let queued = false,
+    current = -1;
+  function highlight() {
+    queued = false;
+    const marker = Math.min(220, innerHeight * 0.32);
+    let selected = -1;
+    sections.forEach((section, i) => {
+      if (section.getBoundingClientRect().top <= marker) selected = i;
+    });
+    if (innerHeight + scrollY >= root.scrollHeight - 2)
+      selected = sections.length - 1;
+    header.classList.toggle("pinned", scrollY > 18);
+    if (current === selected) return;
+    nav[current]?.removeAttribute("aria-current");
+    nav[selected]?.setAttribute("aria-current", "location");
+    current = selected;
+  }
+  function schedule() {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(highlight);
+    }
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  new ResizeObserver(schedule).observe(document.body);
+  highlight();
+  header.addEventListener("focusout", (e) => {
+    if (e.relatedTarget && !header.contains(e.relatedTarget)) toggle(false);
+  });
+
   function toggle(open) {
     menu.setAttribute("aria-expanded", String(open));
-    find("header").classList.toggle("open", open);
+    header.classList.toggle("open", open);
+    menu
+      .querySelector("path")
+      .setAttribute("d", open ? "M5 5l14 14M5 19 19 5" : "M2 8h20M2 16h20");
+    menu.setAttribute("aria-label", open ? "Закрыть меню" : "Меню");
   }
-  menu.onclick = () => toggle(menu.getAttribute("aria-expanded") !== "true");
+  menu.onclick = () => {
+    const open = menu.getAttribute("aria-expanded") !== "true";
+    toggle(open);
+    if (open) find("#sections a").focus({ preventScroll: true });
+  };
   document.addEventListener("click", (e) => {
-    if (!menu.contains(e.target)) toggle(false);
+    if (header.classList.contains("open") && !menu.contains(e.target))
+      toggle(false);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
@@ -64,9 +112,15 @@ if (document.documentElement.dataset.design === "orbit") {
       android ? '[data-platform="android"]' : '[data-platform="windows"]',
     );
     link.parentElement.prepend(link);
+    if (android) find(".pitch .actions").prepend(find("#android"));
     find("#platform").textContent = android
       ? "Для Android подойдёт универсальный APK."
       : "Для Windows 10 и 11 подойдёт установщик EXE для x64.";
+  }
+  for (const a of document.querySelectorAll(".cta")) {
+    const apk = (a.dataset.platform || a.id) === "android";
+    a.querySelector("small").textContent = apk ? "Скачать APK" : "Скачать EXE";
+    a.title = apk ? "Android · универсальный APK" : "Windows 10 и 11 · x64";
   }
   const phone = find(".space .phone");
   const items = [
@@ -95,27 +149,117 @@ if (document.documentElement.dataset.design === "orbit") {
       cycle(e.key === "ArrowLeft" ? -1 : 1);
     }
   };
-  let start;
-  phone.onpointerdown = (e) => {
-    if (e.pointerType === "touch") start = e.clientX;
-  };
-  phone.onpointercancel = () => {
-    start = undefined;
-  };
-  phone.onpointerup = (e) => {
-    if (start === undefined) return;
-    const dx = e.clientX - start;
-    start = undefined;
-    if (Math.abs(dx) > 40) {
-      cycle(dx < 0 ? 1 : -1);
-      const skip = (e) => {
+  // Keep the zoomed view independent of the two carousels.
+  function swipe(target, advance) {
+    let start,
+      originY,
+      dragged = false;
+    target.addEventListener(
+      "click",
+      (e) => {
+        if (!dragged || !e.detail) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-      };
-      phone.addEventListener("click", skip, { capture: true, once: true });
-      setTimeout(() => phone.removeEventListener("click", skip, true), 350);
+        dragged = false;
+      },
+      true,
+    );
+    target.addEventListener("pointerdown", (e) => {
+      dragged = false;
+      start = undefined;
+      if (
+        e.isPrimary &&
+        e.pointerType === "touch" &&
+        !target.closest(".enlarged")
+      ) {
+        start = e.clientX;
+        originY = e.clientY;
+      }
+    });
+    // Keep a horizontal swipe from triggering browser inertia that swallows the next tap.
+    target.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length !== 1) {
+          start = undefined;
+          return;
+        }
+        if (start === undefined || !e.cancelable) return;
+        const touch = e.touches[0];
+        if (
+          Math.abs(touch.clientX - start) >
+          Math.max(12, Math.abs(touch.clientY - originY))
+        )
+          e.preventDefault();
+      },
+      { passive: false },
+    );
+    target.addEventListener("pointercancel", () => {
+      start = undefined;
+    });
+    target.addEventListener("pointerup", (e) => {
+      if (start === undefined) return;
+      const dx = e.clientX - start;
+      start = undefined;
+      if (Math.abs(dx) < 40) return;
+      dragged = true;
+      advance(dx < 0 ? 1 : -1);
+    });
+  }
+  swipe(phone, cycle);
+  swipe(find("#selected"), (step) =>
+    find(
+      step > 0 ? ".pager button:last-child" : ".pager button:first-child",
+    ).click(),
+  );
+  const gallery = [...items, ["desktop", "Версия для ПК"]];
+  const viewer = find("dialog"),
+    full = find("#full");
+  const imageWindow = find(".image-window"),
+    magnify = find(".magnify");
+  imageWindow.append(full);
+  imageWindow.addEventListener("click", (e) => {
+    if (e.target === imageWindow) viewer.close();
+  });
+  function magnification(on) {
+    imageWindow.classList.toggle("enlarged", on);
+    magnify.setAttribute("aria-pressed", on);
+    magnify.title = on ? "По размеру экрана" : "Увеличить снимок";
+    imageWindow.tabIndex = on ? 0 : -1;
+    imageWindow.scrollTo(0, 0);
+  }
+  magnify.onclick = () =>
+    magnification(!imageWindow.classList.contains("enlarged"));
+  let zoomed = 0;
+  function showSlide(step) {
+    magnification(false);
+    zoomed = (zoomed + step + gallery.length) % gallery.length;
+    const [file, title] = gallery[zoomed];
+    full.src = "../assets/" + file + ".png";
+    full.alt = title;
+    find("#slide-title").textContent =
+      title + " · " + (zoomed + 1) + " / " + gallery.length;
+  }
+  for (const a of document.querySelectorAll(".zoom")) {
+    a.addEventListener("click", (e) => {
+      if (e.shiftKey || e.ctrlKey || e.metaKey) return;
+      zoomed = gallery.findIndex(([file]) =>
+        a.href.endsWith("/" + file + ".png"),
+      );
+      showSlide(0);
+    });
+  }
+  swipe(full, showSlide);
+  find(".back").onclick = () => showSlide(-1);
+  find(".forward").onclick = () => showSlide(1);
+  viewer.addEventListener("keydown", (e) => {
+    if (e.target === imageWindow && imageWindow.classList.contains("enlarged"))
+      return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      showSlide(e.key === "ArrowRight" ? 1 : -1);
     }
-  };
+  });
   // Amounts and the plotted running totals are integer kopecks, local to this tab.
   const plan = 1697100;
   const opening = 56750000;
@@ -188,6 +332,14 @@ if (document.documentElement.dataset.design === "orbit") {
       rest = plan - total;
     drawBudget(rest);
     plot(total);
+    const pct = (total / plan) * 100;
+    find("#fraction").textContent =
+      rest < 0 && pct < 100.01
+        ? "> 100 % бюджета"
+        : rest > 0 && pct > 99.99
+          ? "< 100 % бюджета"
+          : currency.format(pct) + " % бюджета";
+    find("#fraction").classList.toggle("over", rest < 0);
     find("#balance").textContent = money(opening - extra);
     find("#total").textContent = money(total);
     find("#last").textContent = purchases.length
@@ -218,14 +370,24 @@ if (document.documentElement.dataset.design === "orbit") {
     purchases.push(k);
     render();
     amount.blur();
+    requestAnimationFrame(() => {
+      if (find("#budget").getBoundingClientRect().bottom > innerHeight - 16) {
+        find("#budget").scrollIntoView({ block: "center" });
+      }
+    });
   };
-  amount.oninput = clearError;
+  function selectExample() {
+    clearError();
+    for (const el of document.querySelectorAll(".examples button")) {
+      el.setAttribute("aria-pressed", parse(amount.value) === parse(el.value));
+    }
+  }
+  selectExample();
+  amount.oninput = selectExample;
   for (const item of document.querySelectorAll(".examples button")) {
     item.onclick = () => {
       amount.value = item.value;
-      clearError();
-      amount.focus();
-      amount.select();
+      selectExample();
     };
   }
   find("#undo").onclick = () => {
@@ -235,6 +397,7 @@ if (document.documentElement.dataset.design === "orbit") {
   find("#reset").onclick = () => {
     purchases.length = 0;
     amount.value = "350";
+    selectExample();
     render();
   };
 
@@ -250,9 +413,25 @@ if (document.documentElement.dataset.design === "orbit") {
     const month = Number(find("#save").value) * 100;
     const needed = 7200000 - (opt.checked ? extra : 0);
     const left = Math.ceil(needed / month);
+    const saved = 12000000 - needed;
+    find("#collected").textContent = money(saved);
+    find(".progress-track i").style.width = saved / 120000 + "%";
+    find("#deposit-last").textContent =
+      "Последний взнос — " + money(needed - month * (left - 1)) + ".";
+    find("#save").setAttribute("aria-valuetext", money(month) + " в месяц");
     find("#part").value = money(month);
     find("#months").value = left + " мес.";
     find("#shortfall").textContent = "Осталось накопить " + money(needed) + ".";
+  }
+  for (const range of document.querySelectorAll('input[type="range"]')) {
+    function paint() {
+      range.style.setProperty(
+        "--fill",
+        (100 * (range.value - range.min)) / (range.max - range.min) + "%",
+      );
+    }
+    range.addEventListener("input", paint);
+    paint();
   }
   find("#save").oninput = updateGoal;
   find("#use-rest").onchange = updateGoal;
@@ -268,7 +447,10 @@ if (document.documentElement.dataset.design === "orbit") {
     };
   function connect(selector, fn) {
     const input = find(selector);
-    input.oninput = () => fn(Number(input.value));
+    input.oninput = () => {
+      fn(Number(input.value));
+      input.setAttribute("aria-valuetext", money(Number(input.value) * 100));
+    };
     input.oninput();
   }
   connect("#pay", (n) => {
@@ -287,22 +469,25 @@ if (document.documentElement.dataset.design === "orbit") {
   });
   const fxButtons = document.querySelectorAll(".units button");
   let unit = "USD";
+  const rates = { USD: 90, EUR: 100 };
   for (const b of fxButtons)
     b.onclick = () => {
       unit = b.textContent;
       find(".exchange .token").src =
         unit === "USD" ? "dollar.webp" : "euro.webp";
       for (const el of fxButtons) el.setAttribute("aria-pressed", b === el);
-      find("#rate").value = unit === "USD" ? 90 : 100;
-      find("#rate").oninput();
+      find("#rate").value = rates[unit];
+      find("#rate").dispatchEvent(new Event("input"));
     };
   connect("#rate", (n) => {
+    rates[unit] = n;
     find("#quote").value = "1 " + unit + " = " + money(n * 100);
     find("#converted").value =
       "+" + currency.format(Math.round(4500000 / n) / 100) + " " + unit;
   });
   connect("#price", (n) => {
     find("#unit").value = money(n * 100);
+    find("#gain").className = n === 1000 ? "" : n > 1000 ? "profit" : "loss";
     find("#value").value = money(n * 5000);
     find("#gain").textContent =
       (n > 1000 ? "+" : "") +
@@ -348,6 +533,7 @@ if (document.documentElement.dataset.design === "orbit") {
     const button = document.createElement("button"),
       bar = document.createElement("i");
     bar.style.height = (a - b) * 1.6 + "%";
+    bar.dataset.amount = a - b;
     button.append(bar, String(k + 1).padStart(2, "0"));
     button.title = months[k] + " · " + money((a - b) * 100000);
     button.setAttribute("aria-label", button.title);

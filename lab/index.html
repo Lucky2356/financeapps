@@ -19,8 +19,8 @@
       }
     </script>
     <link rel="stylesheet" href="lab.css" />
-    <link rel="stylesheet" href="orbit.css" />
-    <script defer src="orbit.js"></script>
+    <link rel="stylesheet" href="orbit.css?v=2" />
+    <script defer src="orbit.js?v=2"></script>
     <script defer src="lab.js?v=orbit"></script>
   </head>
   <body>
@@ -68,11 +68,13 @@
         <a href="#about">Обзор</a
         ><template data-orbit><a href="#trust">Приватность</a></template>
         <a href="#install">Установка</a>
-        <template data-orbit
-          ><a class="get-link" href="#download">Скачать</a></template
-        >
       </nav>
-      <template data-orbit>
+      <template data-orbit
+        ><a class="get-link" href="#download"
+          ><svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+          >Скачать</a
+        >
         <button
           class="round-control"
           id="theme"
@@ -121,8 +123,8 @@
             </h1>
             <p class="lead">
               <span class="orbit"
-                >Сколько можно потратить сегодня? Помощник учтёт ваши расходы и
-                ближайшие платежи до зарплаты.</span
+                >Сколько можно потратить сегодня? Помощник учтёт ваши расходы
+                и платежи до зарплаты.</span
               >
               <span class="check"
                 >От утреннего кофе до платежа по кредиту. Записывайте траты и
@@ -169,6 +171,8 @@
             </template>
           </div>
           <div class="space orbit">
+            <i class="satellite" aria-hidden="true"></i
+            ><i class="satellite far" aria-hidden="true"></i>
             <div class="disc disc1"></div>
             <div class="disc disc2"></div>
             <div class="disc disc3"></div>
@@ -179,6 +183,9 @@
               ><img
                 src="../assets/home.png"
                 alt="Главный экран версии 2.16 с демоданными"
+                fetchpriority="high"
+                width="390"
+                height="844"
             /></a>
             <img alt="" class="orb rub" src="ruble.webp" /><img
               alt=""
@@ -206,7 +213,10 @@
               <button class="round-control prev" aria-label="Предыдущий снимок">
                 <svg aria-hidden="true" class="line"><use href="#down" /></svg>
               </button>
-              <span id="caption" aria-live="polite">Главная</span>
+              <div class="slide-label">
+                <span id="caption" aria-live="polite">Главная</span
+                ><span>Тестовая версия 2.16</span>
+              </div>
               <button class="round-control next" aria-label="Следующий снимок">
                 <svg aria-hidden="true" class="line"><use href="#down" /></svg>
               </button>
@@ -295,22 +305,24 @@
       <template data-orbit
         ><section id="demo" class="wrap">
           <div class="copy">
-            <p class="label">Дневной бюджет</p>
+            <p class="label">Интерактивное демо</p>
             <h2>Сколько осталось <br /><em>на сегодня?</em></h2>
             <p>
-              Бюджет на день — 16&nbsp;971&nbsp;₽. Запишите расход или выберите
-              пример покупки.
+              Бюджет на день — 16 971 ₽. Введите сумму или выберите пример
+              покупки, затем нажмите «Добавить».
             </p>
             <form novalidate>
               <label for="sum">Сумма покупки, ₽</label>
               <div class="entry">
                 <input
                   id="sum"
+                  type="text"
                   inputmode="decimal"
                   autocomplete="off"
                   maxlength="14"
                   value="350"
                   aria-describedby="error"
+                  enterkeyhint="done"
                 /><button class="primary btn">
                   Добавить
                   <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
@@ -320,16 +332,32 @@
               </div>
               <p id="error" role="alert"></p>
               <div class="examples">
-                <button type="button" value="350">Кофе · 350 ₽</button
-                ><button type="button" value="1200">Такси · 1 200 ₽</button
-                ><button type="button" value="3000">Продукты · 3 000 ₽</button>
+                <button type="button" value="350">
+                  <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM17 10h1a3 3 0 0 1 0 6h-1M7 3v2m4-2v2"
+                    /></svg
+                  ><span>Кофе<small>350 ₽</small></span></button
+                ><button type="button" value="1200">
+                  <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M4 10l2-5h12l2 5m-16 0h16l2 3v5H2v-5l2-3Zm1 8v2m14-2v2M5 14h2m10 0h2M10 3h4"
+                    /></svg
+                  ><span>Такси<small>1 200 ₽</small></span></button
+                ><button type="button" value="3000">
+                  <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M2 9h20l-3 11H5L2 9Zm4 0 4-6m8 6-4-6m-5 10 1 3m5-3-1 3"
+                    /></svg
+                  ><span>Продукты<small>3 000 ₽</small></span>
+                </button>
               </div>
             </form>
-            <a class="to-goal" href="#dream"
-              >Сколько отложить на поездку?
-              <svg class="line" aria-hidden="true"><use href="#down" /></svg
-            ></a>
           </div>
+          <a class="to-goal" href="#dream"
+            >Сколько отложить на поездку?
+            <svg class="line" aria-hidden="true"><use href="#down" /></svg
+          ></a>
           <div class="ledger">
             <img src="ruble.webp" loading="lazy" class="token" alt="" />
             <div class="row">
@@ -341,6 +369,9 @@
               </button>
             </div>
             <strong id="budget">7 671 ₽</strong>
+            <div class="row plot-info">
+              <span>Расходы за день</span><strong id="fraction"></strong>
+            </div>
             <svg
               class="chart"
               viewBox="0 0 440 142"
@@ -356,7 +387,7 @@
               </defs>
               <path
                 d="M0 22H440M0 76H440M0 130H440"
-                stroke="#ffffff26"
+                class="gridlines"
                 stroke-dasharray="3 5"
               />
               <path id="area" fill="url(#violet)" />
@@ -399,11 +430,15 @@
               <p class="label">Накопления</p>
               <h2>Путешествие <br /><em>к озеру</em></h2>
               <p>
-                На поездку нужно 120 000 ₽. Уже есть 48 000 ₽. Выберите, сколько
-                готовы откладывать каждый месяц.
+                Цель — 120 000 ₽. Уже есть 48 000 ₽. Выберите, сколько готовы
+                откладывать каждый месяц.
               </p>
             </div>
             <div class="plan">
+              <div class="row saved">
+                Накоплено <strong id="collected"></strong>
+              </div>
+              <div class="progress-track" aria-hidden="true"><i></i></div>
               <div class="row">
                 <label for="save">В месяц</label
                 ><output id="part" for="save"></output>
@@ -422,22 +457,37 @@
                 ></label
               >
               <div class="row result">
-                До поездки <output id="months" for="save use-rest"></output>
+                До цели <output id="months" for="save use-rest"></output>
               </div>
               <p id="shortfall"></p>
+              <p id="deposit-last"></p>
             </div>
           </div>
         </section>
         <section id="features" class="wrap">
           <p class="label">Возможности</p>
-          <h2>Ваши деньги <em>в деталях</em></h2>
+          <h2>Ваши деньги <em>в деталях</em></h2>
           <div class="options" role="group" aria-label="Финансовые примеры">
-            <button aria-pressed="true" aria-controls="credit">Кредиты</button>
-            <button aria-pressed="false" aria-controls="fx">Валюты</button>
+            <button aria-pressed="true" aria-controls="credit">
+              <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 5h18v14H3ZM3 10h18M7 15h3" /></svg
+              >Кредиты
+            </button>
+            <button aria-pressed="false" aria-controls="fx">
+              <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 8h17l-5-5M21 16H4l5 5" /></svg
+              >Валюты
+            </button>
             <button aria-pressed="false" aria-controls="stocks">
+              <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 18l7-7 4 4 7-10M14 5h7v7" />
+              </svg>
               Инвестиции
             </button>
             <button aria-pressed="false" aria-controls="annual">
+              <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M4 20v-6m5 6V5m6 15V9m5 11V3" />
+              </svg>
               Итоги года
             </button>
           </div>
@@ -445,9 +495,8 @@
             <div class="copy">
               <h3>Как быстро погасить долг?</h3>
               <p>
-                Осталось вернуть 120 000 ₽. Меняйте ежемесячный платёж и
-                смотрите, сколько платежей осталось. В примере нет процентов и
-                комиссий.
+                Долг — 120 000 ₽. Измените ежемесячный платёж, чтобы узнать срок
+                погашения без процентов и комиссий.
               </p>
               <div class="row">
                 <label for="pay">Платёж</label
@@ -474,8 +523,8 @@
             <div class="copy">
               <h3>Перевод между счетами</h3>
               <p>
-                Переведите 45 000 ₽ на валютный счёт по своему курсу. Для
-                примера взяты условные курсы без комиссии.
+                Выберите доллары или евро и задайте курс. Посмотрите, сколько
+                поступит на счёт при обмене 45 000 ₽ без комиссии.
               </p>
               <div class="row">
                 <label for="rate">Курс в рублях</label
@@ -504,9 +553,8 @@
             <div class="copy">
               <h3>Что с портфелем?</h3>
               <p>
-                В портфеле 50 акций по 1 000 ₽. Посмотрите, как меняется
-                стоимость при движении цены. Налоги и комиссии в примере не
-                учитываются.
+                Вы купили 50 акций по 1 000 ₽. Измените цену одной акции
+                и сравните результат с суммой покупки без налогов и комиссий.
               </p>
               <div class="row">
                 <label for="price">Цена акции</label
@@ -523,7 +571,10 @@
             </div>
             <div class="holding">
               Стоимость портфеля <output id="value" for="price"></output>
-              <div class="comparison"><i></i><i></i></div>
+              <div class="comparison">
+                <div class="row">Вложено <strong>50 000 ₽</strong></div>
+                <i></i><i></i>
+              </div>
               <p id="gain"></p>
               <a
                 class="source"
@@ -561,7 +612,11 @@
               </dl>
             </div>
             <div class="year">
+              <div class="row annual-key">
+                Накоплено за месяц <strong>тыс. ₽</strong>
+              </div>
               <div
+                role="group"
                 class="bars"
                 aria-label="Разница доходов и расходов по месяцам"
               ></div>
@@ -582,6 +637,7 @@
       </template>
       <section class="wrap gallery" id="about">
         <div class="tour">
+          <template data-orbit><p class="label">Обзор приложения</p></template>
           <h2>Загляните внутрь</h2>
           <div class="pager">
             <button aria-label="Предыдущий экран">
@@ -703,6 +759,12 @@
         </section>
       </template>
       <section class="wrap help" id="install">
+        <template data-orbit
+          ><div class="faq-title">
+            <p class="label">Частые вопросы</p>
+            <h2>Установка <br /><em>и данные</em></h2>
+          </div></template
+        >
         <h2>Установка<br />и данные</h2>
         <div>
           <details>
@@ -862,7 +924,7 @@
                   width="152"
                   height="152"
                   alt="QR-код страницы загрузки"
-                />Откройте на телефоне
+                />Наведите камеру телефона
               </div>
             </div>
           </div>
@@ -885,7 +947,32 @@
       <form method="dialog">
         <button aria-label="Закрыть" autofocus>×</button>
       </form>
-      <img id="full" alt="" />
+      <img id="full" alt="" /><template data-orbit>
+        <div class="image-window"></div>
+        <div class="lightbox-controls">
+          <button class="round-control back" aria-label="Предыдущий снимок">
+            <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20 12H4l7-7M4 12l7 7" />
+            </svg>
+          </button>
+          <span id="slide-title" aria-live="polite"></span>
+          <button
+            class="round-control magnify"
+            aria-label="Увеличить снимок"
+            aria-pressed="false"
+          >
+            <svg aria-hidden="true" class="line" viewBox="0 0 24 24">
+              <circle cx="10" cy="10" r="7" />
+              <path d="M15 15l6 6M7 10h6" />
+              <path class="vertical" d="M10 7v6" />
+            </svg>
+          </button>
+          <button class="round-control forward" aria-label="Следующий снимок">
+            <svg class="line" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 12h16l-7-7M20 12l-7 7" />
+            </svg>
+          </button></div
+      ></template>
     </dialog>
   </body>
 </html>
