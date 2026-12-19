@@ -12,6 +12,7 @@ import { ToastListener } from "@/components/toast-listener";
 import { MobileBottomNav, MobileTopBar } from "@/components/mobile-navigation";
 import { PageTransition } from "@/components/page-transition";
 import { QuickAddFab } from "@/components/quick-add-fab";
+import { NavigationRecovery } from "@/components/navigation-recovery";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { getImportPageData } from "@/lib/data";
 
@@ -63,6 +64,7 @@ export async function LayoutShell({ children }: { children: ReactNode }) {
       <MobileBottomNav />
       <QuickAddFab accounts={importData.accounts} categories={importData.categories} />
       <KeyboardShortcuts />
+      <NavigationRecovery />
       <NewDeviceWatch />
       <IncomingLinkWatch />
       <BankWatch />

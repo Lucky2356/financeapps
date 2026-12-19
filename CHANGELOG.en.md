@@ -6,6 +6,15 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.3] — 2026-12-19
+
+Fixed navigation on desktop and mobile.
+
+### Fixed
+- **Navigation.** Screen transitions use bundled route data without waiting for separate WebView responses.
+- **Tabs.** The active tab stays visible when rotating the device or resizing the window.
+- **Search.** Changing the search query immediately hides unrelated results. Keyboard shortcuts no longer navigate behind an open form.
+
 ## [2.16.2] — 2026-12-18
 
 Improved debt and trade reconciliation across devices.

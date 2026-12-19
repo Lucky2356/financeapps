@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.16.3",
+    "date": "2026-12-19",
+    "summary": "Fixed navigation on desktop and mobile.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Navigation.",
+            "text": "Screen transitions use bundled route data without waiting for separate WebView responses."
+          },
+          {
+            "lead": "Tabs.",
+            "text": "The active tab stays visible when rotating the device or resizing the window."
+          },
+          {
+            "lead": "Search.",
+            "text": "Changing the search query immediately hides unrelated results. Keyboard shortcuts no longer navigate behind an open form."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.2",
     "date": "2026-12-18",
     "summary": "Improved debt and trade reconciliation across devices.",
@@ -282,35 +307,6 @@
           {
             "lead": "Reports.",
             "text": "Comparisons use equal periods regardless of which side holds the current month. Comparing a month to itself shows zero change."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.8.7",
-    "date": "2026-12-16",
-    "summary": "Bulk actions now save the book once. Account history keeps the original amounts of new foreign-currency goal deposits.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Ledger.",
-            "text": "Category changes, rules and AI suggestions preserve other edits. The delete dialog counts both sides of transfers and all parts of a split purchase. Restoring one part brings the purchase back together."
-          },
-          {
-            "lead": "Large books.",
-            "text": "Startup checks skip redundant writes. Matching transfers in an imported statement updates the ledger in one pass."
-          },
-          {
-            "lead": "Currencies.",
-            "text": "A new goal deposit keeps the amount in the account currency across rate updates, merging and sync. Debt payments no longer fall back to another account when the selected account is unavailable."
-          },
-          {
-            "lead": "Investments.",
-            "text": "Net worth, portfolio totals and sale costs use the display currency. Market prices are shown in roubles. A fee cannot silently consume an entire payout to an account."
           }
         ]
       }

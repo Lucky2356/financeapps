@@ -118,6 +118,7 @@ export function AppSidebar() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? "page" : undefined}
               title={collapsed ? label : undefined}
               className={cn(
                 "relative flex items-center gap-3 rounded-xl py-2.5 text-sm transition-colors duration-150",

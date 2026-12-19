@@ -116,7 +116,10 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [dynamic, setDynamic] = useState<Command[]>([]);
-  const [txResults, setTxResults] = useState<Command[]>([]);
+  const [txResults, setTxResults] = useState<{ query: string; rows: Command[] }>({
+    query: "",
+    rows: []
+  });
 
   // Global Ctrl/Cmd+K toggle. event.code is layout-independent (works on the
   // Russian keyboard layout too, where KeyK prints "л").
@@ -124,6 +127,14 @@ export function CommandPalette() {
     const handler = (event: globalThis.KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.code === "KeyK") {
         event.preventDefault();
+        if (event.repeat || event.isComposing) return;
+        if (
+          !open &&
+          document.querySelector(
+            '[role="dialog"][data-state="open"],[role="listbox"][data-state="open"]'
+          )
+        )
+          return;
         setOpen((value) => !value);
       }
     };
@@ -134,7 +145,7 @@ export function CommandPalette() {
       window.removeEventListener("keydown", handler);
       window.removeEventListener("command-palette-open", openHandler);
     };
-  }, []);
+  }, [open]);
 
   // Load accounts and categories as searchable jump targets when opened.
   useEffect(() => {
@@ -178,8 +189,7 @@ export function CommandPalette() {
   // types (debounced). Server-side `q` filter, so results are pre-matched.
   useEffect(() => {
     const q = query.trim();
-    // Stale results are gated out of `filtered` by query length, so there is no
-    // need to clear state synchronously here (avoids set-state-in-effect).
+    // Pair each result with its exact query while the next search is pending.
     if (!open || q.length < 2) return;
     let cancelled = false;
     const timer = setTimeout(() => {
@@ -187,16 +197,17 @@ export function CommandPalette() {
         try {
           const data = await apiClient.get(`/transactions?q=${encodeURIComponent(q)}&limit=6`);
           if (cancelled) return;
-          setTxResults(
-            data.transactions.map((tx) => ({
+          setTxResults({
+            query: q,
+            rows: data.transactions.map((tx) => ({
               id: `tx-${tx.id}`,
               label: tx.description || tx.category.label,
-              hint: `${tx.type === "INCOME" ? "+" : "−"}${formatCurrency(tx.amount, data.accounts.find(a => a.id === tx.account.id)?.currency ?? data.currency)} · ${tx.category.label}`,
+              hint: `${tx.type === "INCOME" ? "+" : "−"}${formatCurrency(tx.amount, data.accounts.find((a) => a.id === tx.account.id)?.currency ?? data.currency)} · ${tx.category.label}`,
               href: `/transactions?q=${encodeURIComponent(q)}`,
               group: "transactions",
               icon: ReceiptText
             }))
-          );
+          });
         } catch {
           /* offline / unavailable — other results still work */
         }
@@ -232,7 +243,9 @@ export function CommandPalette() {
     // label-filtered navigation/account/category commands.
     const matchedBase = base.filter((command) => labelOf(command).toLowerCase().includes(q));
     // Transaction results only apply once the search is long enough to fetch them.
-    return q.length >= 2 ? [...matchedBase, ...txResults] : matchedBase;
+    return q.length >= 2 && txResults.query === query.trim()
+      ? [...matchedBase, ...txResults.rows]
+      : matchedBase;
   }, [actionCommands, dynamic, hidden, query, txResults, labelOf]);
 
   function run(command: Command) {

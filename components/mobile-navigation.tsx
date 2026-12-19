@@ -22,6 +22,7 @@ const FALLBACK_ITEM = MAIN_NAV.find((item) => item.href === "/settings")!;
 /** The label of the screen the user is on — the header's only title. */
 function useScreenTitle(pathname: string): string {
   const { t } = useI18n();
+  if (pathname === "/reports/month") return t("mr.title");
   const tab = findHub(pathname)?.tabs.find((item) => item.href === pathname);
   if (tab) return t(tab.labelKey);
   const main = MAIN_NAV.find((item) => item.href === pathname);

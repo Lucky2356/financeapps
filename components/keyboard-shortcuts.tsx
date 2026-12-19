@@ -37,18 +37,28 @@ export function KeyboardShortcuts() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      // Don't fire when typing in inputs
+      // Never navigate behind an open editor, picker or confirmation.
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        document.querySelector(
+          '[role="dialog"][data-state="open"],[role="listbox"][data-state="open"]'
+        )
+      )
+        return;
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement
+        event.target instanceof HTMLSelectElement ||
+        (event.target instanceof HTMLElement && event.target.isContentEditable)
       ) {
         return;
       }
 
       // Use event.code (physical key) so shortcuts work on any keyboard layout,
       // including Russian — event.key would be "т"/"е" etc. on a Cyrillic layout.
-      if (event.altKey && event.code === "KeyN") {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyN") {
         event.preventDefault();
         window.dispatchEvent(new CustomEvent("quick-add-open"));
       } else if (event.altKey && !event.ctrlKey && !event.metaKey && GO[event.code]) {

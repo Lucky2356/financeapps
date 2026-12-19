@@ -144,7 +144,8 @@ async function press(label) {
       // это как «кнопки нет». Первая строка — это ровно то, что человек читает
       // как название кнопки.
       "return Array.from(document.querySelectorAll('button, a')).find((node) => {" +
-        " const text = node.innerText.trim();" +
+        " if (!node.getClientRects().length) return false;" +
+      " const text = node.innerText.trim();" +
         " return text === arguments[0] || text.split('\\n')[0].trim() === arguments[0];" +
         "}) ?? null",
       [label]
@@ -216,6 +217,24 @@ async function firstRun() {
 
   await waitText("Загрузить пример");
   return "первый запуск пройден целиком: пароль, код восстановления, проверка слов";
+}
+
+// Do not use page loads here. A working quick-add dialog does not imply
+// that clicks which actually switch routes work inside WebView2.
+async function driveNavigation() {
+  await closeDialogs();
+  const go = async (container, path) => {
+    const selector = container + ' a[href="' + path + '"]';
+    await click(await waitFor(selector));
+    await until(path, () => run("return location.pathname === arguments[0]", [path]));
+    await waitFor(selector + '[aria-current="page"]');
+    console.log("Переход", path);
+  };
+  await go("aside nav", "/transactions");
+  await go('[data-surface="desktop"]', "/debts");
+  await go("aside nav", "/accounts");
+  await go("aside nav", "/");
+  return "учёт, вкладка долгов, счета, главная";
 }
 
 /**
@@ -325,6 +344,7 @@ async function updates() {
 
 const SEAMS = [
   ["Ш-1 приложение живёт под настоящей политикой безопасности", firstRun],
+  ["Переходы по разделам и вкладкам", driveNavigation],
   ["Ш-2 запрос к чужому адресу уходит наружу", strangerAddress],
   ["Ш-3 обновлялка читает настоящий манифест", updates]
 ];

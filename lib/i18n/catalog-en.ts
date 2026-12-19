@@ -19,6 +19,8 @@ export const en: Messages = {
   "section.planning": "Planning",
   "section.other": "Other",
   // Navigation items
+  "nav.stalled": "This screen is taking a while to open. Reopening may require your password.",
+  "nav.reopen": "Reopen",
   "nav.home": "Home",
   "nav.transactions": "Transactions",
   "nav.accounts": "Accounts",

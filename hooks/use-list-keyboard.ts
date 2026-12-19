@@ -29,15 +29,17 @@ export function useListKeyboard<T>(items: T[], onPick: (item: T) => void, resetK
 
   // Список мог укоротиться под уже выбранным номером — тогда подсветка стоит на
   // пустом месте, и Enter не сделал бы ничего.
-  const safeIndex = Math.min(activeIndex, Math.max(0, items.length - 1));
+  const last = Math.max(0, items.length - 1);
+  const safeIndex = Math.min(activeIndex, last);
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || !items.length) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActiveIndex((index) => Math.min(index + 1, items.length - 1));
+      setActiveIndex(Math.min(safeIndex + 1, last));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      setActiveIndex((index) => Math.max(index - 1, 0));
+      setActiveIndex(Math.max(safeIndex - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
       const item = items[safeIndex];

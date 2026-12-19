@@ -156,7 +156,7 @@ export function DashboardClient({
         </section>
       ),
       charts: !ready ? (
-        <section className="space-y-4">
+        <section id="expense-categories" className="scroll-mt-24 space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <WidgetSkeleton className="h-80" />
             <WidgetSkeleton className="h-80" />

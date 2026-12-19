@@ -21,6 +21,7 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
  */
 export function documentTitleFor(pathname: string, t: Translate): string {
   const app = t("shell.appName");
+  if (pathname === "/reports/month") return `${t("mr.title")} | ${app}`;
   const segment = pathname.split("/").find(Boolean);
   if (!segment) return app;
   const key = `page.${segment.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}.title`;

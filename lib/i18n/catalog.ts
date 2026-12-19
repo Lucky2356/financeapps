@@ -38,6 +38,8 @@ const ru: Messages = {
   "section.planning": "Планирование",
   "section.other": "Прочее",
   // Navigation items
+  "nav.stalled": "Раздел долго открывается. При повторном открытии может понадобиться пароль.",
+  "nav.reopen": "Открыть заново",
   "nav.home": "Главная",
   "nav.transactions": "Операции",
   "nav.accounts": "Счета",

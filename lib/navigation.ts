@@ -206,7 +206,8 @@ export function findHub(pathname: string, surface: NavSurface = "mobile"): HubGr
 // Which sidebar button should be highlighted for a given path: the owning hub's
 // landing route, or the path itself for standalone destinations.
 export function activeNavHref(pathname: string, surface: NavSurface = "mobile"): string {
-  return findHub(pathname, surface)?.landing ?? pathname;
+  const parent = pathname === "/reports/month" ? "/reports" : pathname;
+  return findHub(parent, surface)?.landing ?? parent;
 }
 
 // The phone bar carries FOUR destinations plus the round add button in the
