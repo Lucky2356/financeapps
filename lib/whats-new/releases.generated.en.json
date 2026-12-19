@@ -1,5 +1,22 @@
 [
   {
+    "version": "2.16.4",
+    "date": "2026-12-19",
+    "summary": "Fixed navigation getting stuck on the home screen in Windows.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Screen navigation.",
+            "text": "Windows and Android now use a pinned release of Next.js from the 16.4 series. The Windows test checks the content displayed after each click."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.3",
     "date": "2026-12-19",
     "summary": "Fixed navigation on desktop and mobile.",
@@ -278,35 +295,6 @@
           {
             "lead": "Overview.",
             "text": "The default home layout brings the daily budget closer to the top. Portfolio setup explains how to record your first purchase."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.9.0",
-    "date": "2026-12-16",
-    "summary": "This stable update includes the fixes from 2.8.5–2.8.7 and improves backups, forecasts and monthly reports.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Storage.",
-            "text": "Unchanged edits skip encryption. Sync skips redundant reads of known books and receipt photos."
-          },
-          {
-            "lead": "Recovery.",
-            "text": "A failed profile check stops restoration before any book is replaced. Copies created in the same millisecond keep distinct IDs."
-          },
-          {
-            "lead": "Forecast.",
-            "text": "The chart counts each payment once and includes the last day. Rounding no longer triggers false overdraft alerts. Filters and long names fit narrow screens."
-          },
-          {
-            "lead": "Reports.",
-            "text": "Comparisons use equal periods regardless of which side holds the current month. Comparing a month to itself shows zero change."
           }
         ]
       }

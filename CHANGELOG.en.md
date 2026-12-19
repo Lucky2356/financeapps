@@ -6,6 +6,13 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.4] — 2026-12-19
+
+Fixed navigation getting stuck on the home screen in Windows.
+
+### Fixed
+- **Screen navigation.** Windows and Android now use a pinned release of Next.js from the 16.4 series. The Windows test checks the content displayed after each click.
+
 ## [2.16.3] — 2026-12-19
 
 Fixed navigation on desktop and mobile.

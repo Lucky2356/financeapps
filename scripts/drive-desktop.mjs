@@ -223,17 +223,30 @@ async function firstRun() {
 // that clicks which actually switch routes work inside WebView2.
 async function driveNavigation() {
   await closeDialogs();
-  const go = async (container, path) => {
+  const go = async (container, path, title) => {
+    const started = Date.now();
     const selector = container + ' a[href="' + path + '"]';
     await click(await waitFor(selector));
-    await until(path, () => run("return location.pathname === arguments[0]", [path]));
+    await until(
+      path,
+      () => run("return location.pathname === arguments[0]", [path]),
+      15_000
+    );
     await waitFor(selector + '[aria-current="page"]');
-    console.log("Переход", path);
+    await until(
+      title,
+      () => run(
+        "return Array.from(document.querySelectorAll('main h1')).some(h => h.textContent.trim() === arguments[0])",
+        [title]
+      ),
+      15_000
+    );
+    console.log("Переход", path, title, Date.now() - started, "мс");
   };
-  await go("aside nav", "/transactions");
-  await go('[data-surface="desktop"]', "/debts");
-  await go("aside nav", "/accounts");
-  await go("aside nav", "/");
+  await go("aside nav", "/transactions", "Операции");
+  await go('[data-surface="desktop"]', "/debts", "Долги");
+  await go("aside nav", "/accounts", "Счета");
+  await go("aside nav", "/", "Главная");
   return "учёт, вкладка долгов, счета, главная";
 }
 
@@ -468,11 +481,22 @@ async function main() {
 
     console.log(`  ${await snapshot()}`);
 
+    // Only collect technical errors on this temporary test profile.
+    await run(`
+      window.testErrors = [];
+      const record = value => {
+        if (window.testErrors.length < 10) window.testErrors.push(String(value).slice(0, 180));
+      };
+      addEventListener("securitypolicyviolation", e => record(e.violatedDirective + " " + e.blockedURI));
+      addEventListener("unhandledrejection", e => record(e.reason?.message));
+      addEventListener("error", e => record(e.message || e.target?.src), true);
+    `);
     for (const [name, seam] of SEAMS) {
       try {
         console.log(`✓ ${name}\n  ${await seam()}`);
       } catch (cause) {
         failed += 1;
+        console.log("WebView", await run("return window.testErrors").catch(() => []));
         console.log(`✗ ${name}\n  ${cause.message}\n  ${await snapshot()}`);
         // Дальше идём: швы независимы, и знать про все разом полезнее, чем
         // чинить их по одному прогону за двадцать минут.
