@@ -7,6 +7,7 @@
 // на заголовок сортирует, на строку — раскрывает под ней подробности: те же,
 // что в карточке на телефоне.
 
+import { holdingCost } from "@/lib/investments/lots";
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 
@@ -41,7 +42,7 @@ export function HoldingsTable({
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "value", desc: true });
 
   const returnPct = (row: Row) => {
-    const cost = row.quantity * row.averageBuyPrice;
+    const cost = holdingCost(row);
     return cost > 0 ? (row.pnl / cost) * 100 : 0;
   };
 

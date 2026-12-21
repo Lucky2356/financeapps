@@ -1,5 +1,6 @@
 "use client";
 
+import { holdingCost } from "@/lib/investments/lots";
 import { ChevronDown, Edit2, Trash2 } from "lucide-react";
 
 import { InlineStockChart } from "@/components/investments/inline-stock-chart";
@@ -31,7 +32,7 @@ export function HoldingCard({
   onRemove: () => void;
 }) {
   const { t } = useI18n();
-  const cost = position.quantity * position.averageBuyPrice;
+  const cost = holdingCost(position);
   const returnPct = cost > 0 ? (position.pnl / cost) * 100 : 0;
   const pnlPositive = position.pnl >= 0;
   const dayKnown = dayChange !== undefined;

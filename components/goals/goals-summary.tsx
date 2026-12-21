@@ -8,6 +8,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { useApiPageData } from "@/hooks/use-api-page-data";
 import type { GoalsPageData } from "@/lib/data";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { goalTotals } from "@/lib/goal-pace";
 import { useI18n } from "@/lib/i18n/context";
 
 // Head of the goals screen: everything saved so far against everything aimed
@@ -19,10 +20,7 @@ export function GoalsSummary({ data }: { data: GoalsPageData }) {
   const loading = !ready;
   const currency = pageData.currency;
 
-  const saved = pageData.goals.reduce((sum, goal) => sum + goal.currentAmount, 0);
-  const target = pageData.goals.reduce((sum, goal) => sum + goal.targetAmount, 0);
-  const left = Math.max(0, target - saved);
-  const share = target > 0 ? saved / target : 0;
+  const { saved, target, left, funded, share } = goalTotals(pageData.goals);
   const monthly = pageData.goals.reduce((sum, goal) => sum + goal.monthlyContribution, 0);
   const nearest = [...pageData.goals]
     .filter((goal) => goal.currentAmount < goal.targetAmount)
@@ -33,7 +31,10 @@ export function GoalsSummary({ data }: { data: GoalsPageData }) {
       <HeroCard
         label={t("goal.hero.label")}
         value={formatCurrency(saved, currency)}
-        caption={t("goal.hero.caption", { target: formatCurrency(target, currency) })}
+        caption={t(saved > funded ? "goal.hero.allocated" : "goal.hero.caption", {
+          funded: formatCurrency(funded, currency),
+          target: formatCurrency(target, currency)
+        })}
         changeLabel={target > 0 ? `${Math.round(share * 100)}%` : undefined}
         progress={target > 0 ? share : null}
         loading={loading}

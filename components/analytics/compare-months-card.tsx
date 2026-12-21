@@ -51,7 +51,15 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
   const picker = (value: string, onChange: (next: string) => void, label: string) => (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className="min-w-0 flex-1 capitalize sm:w-44 sm:flex-none" aria-label={label}>
-        <SelectValue />
+        <SelectValue>
+          <span className="sm:hidden">
+            {new Date(`${value}-01T12:00:00`).toLocaleDateString(
+              locale === "en" ? "en-GB" : "ru-RU",
+              { month: "short", year: "2-digit" }
+            )}
+          </span>
+          <span className="hidden sm:inline">{name(value)}</span>
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {months.map((month) => (
@@ -93,7 +101,7 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
             {lines.slice(0, 12).map((line) => (
               <li
                 key={line.categoryId}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
+                className="grid grid-cols-[0.625rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 sm:flex sm:flex-wrap"
                 data-testid="compare-line"
               >
                 <span
@@ -101,13 +109,15 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: line.color ?? "#64748b" }}
                 />
-                <span className="min-w-0 flex-1 truncate">{line.category}</span>
-                <span className="tabular-nums text-muted-foreground">
+                <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+                  {line.category}
+                </span>
+                <span className="col-span-2 col-start-2 row-start-2 tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
                   {money(line.b)} → <b className="text-foreground">{money(line.a)}</b>
                 </span>
                 <span
                   className={cn(
-                    "flex w-28 items-center justify-end gap-1 font-medium tabular-nums",
+                    "flex items-center sm:w-28 justify-end gap-1 font-medium tabular-nums",
                     line.change > 0 ? "text-destructive" : line.change < 0 ? "text-success" : ""
                   )}
                 >

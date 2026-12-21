@@ -7,6 +7,7 @@
 // данным одной кнопкой: иначе легко забыть, что смотришь не на своё, и начать
 // записывать настоящие траты в выдуманный учёт.
 
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -44,8 +45,9 @@ export function SampleBanner() {
     >
       <p className="text-sm sm:min-w-48 sm:flex-1">
         <span className="hidden font-medium sm:inline">{t("sample.title")}</span>
-        <button type="button" className="min-h-10 font-medium text-primary sm:hidden" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {t("sample.title")} {expanded ? "−" : "+"}
+        <button type="button" className="inline-flex min-h-10 items-center gap-1 font-medium text-primary sm:hidden" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {t("sample.title")}
+          <ChevronDown aria-hidden className={expanded ? "size-4 rotate-180" : "size-4"} />
         </button>{" "}
         <span className={expanded ? "block text-muted-foreground sm:inline" : "hidden text-muted-foreground sm:inline"}>{t("sample.desc")}</span>
       </p>

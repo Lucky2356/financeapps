@@ -1,3 +1,5 @@
+import { roundMoney } from "@/lib/utils";
+
 // Purchase lots of a single security ("докупки") and the average buy price they
 // add up to.
 //
@@ -57,7 +59,7 @@ export function summarizeLots(lots: readonly Partial<PurchaseLot>[]): LotSummary
   return {
     quantity: Number(quantity.toFixed(6)),
     averageBuyPrice: Number((cost / quantity).toFixed(4)),
-    totalCost: Math.round((cost + Number.EPSILON) * 100) / 100
+    totalCost: roundMoney(cost)
   };
 }
 
@@ -110,4 +112,24 @@ export function fifoCost(lots: readonly PurchaseLot[], quantity: number): number
     if (remaining <= 1e-9) return Number((cost / quantity).toFixed(4));
   }
   return null;
+}
+
+// The four-decimal quote is for display. Multiplying it back by thousands
+// of shares can change both cost and profit. Prefer a complete lot ledger.
+type Holding = { quantity: number; averageBuyPrice: number; lots?: readonly PurchaseLot[] };
+export function holdingCost(position: Holding): number {
+  if (position.lots?.length) {
+    const summary = summarizeLots(position.lots);
+    if (summary.quantity === position.quantity) return summary.totalCost;
+  }
+  return roundMoney(position.quantity * position.averageBuyPrice);
+}
+
+export function holdingProfit(position: Holding, price: number, accrued = 0): number {
+  return roundMoney(roundMoney((price - accrued) * position.quantity) - holdingCost(position));
+}
+
+export function lotUnitCost(lots: readonly PurchaseLot[]): number {
+  const { totalCost, quantity } = summarizeLots(lots);
+  return quantity > 0 ? totalCost / quantity : 0;
 }

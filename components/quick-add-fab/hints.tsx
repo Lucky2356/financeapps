@@ -54,7 +54,7 @@ export function CashbackHint({
   card,
   onSwitch
 }: {
-  card: { id: string; name: string; percent: number };
+  card: { id: string; name: string; amount: number; currency: string };
   onSwitch: (accountId: string) => void;
 }) {
   const { t } = useI18n();
@@ -65,7 +65,7 @@ export function CashbackHint({
     >
       {t("cashback.better", {
         card: card.name,
-        percent: card.percent
+        amount: formatCurrency(card.amount, card.currency)
       })}
       <button type="button" className="font-medium underline" onClick={() => onSwitch(card.id)}>
         {t("cashback.switch")}

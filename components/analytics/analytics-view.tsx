@@ -395,7 +395,7 @@ function StructureCard({
                         className="inline-block size-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: cat.color }}
                       />
-                      <span className="truncate">{cat.category}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{cat.category}</span>
                       <span className="num ml-auto shrink-0 text-muted-foreground">
                         {formatDecimal(cat.share, 0)}%
                       </span>

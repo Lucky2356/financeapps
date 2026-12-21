@@ -3,7 +3,7 @@
 
 import { addMonths, subMonths } from "date-fns";
 import { id, routeOf, toFormObject } from "@/lib/api/local/helpers";
-import { isUsableLot, parsePurchaseLots, sortLots, summarizeLots } from "@/lib/investments/lots";
+import { holdingCost, holdingProfit, isUsableLot, parsePurchaseLots, sortLots, summarizeLots } from "@/lib/investments/lots";
 import type { MarketAlert } from "@/lib/market/alerts";
 import { buildAssetKindStructure, buildSectorStructure } from "@/lib/data/derive";
 import { convert, isSupportedCurrency, rateFor } from "@/lib/currency";
@@ -286,7 +286,7 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
     ...(fromLots ? { lots: sortLots(lots) } : {}),
     currentPrice: security.price,
     currentValue: roundMoney(security.price * quantity),
-    pnl: roundMoney((security.price - averageBuyPrice) * quantity),
+    pnl: holdingProfit({ quantity, averageBuyPrice, lots: fromLots ? lots : undefined }, security.price, security.accruedInterest),
     share: 0,
     risk: security.risk
   };
@@ -475,7 +475,7 @@ export function investmentTotals(state: LocalState, portfolio: InvestmentData["p
   const events = state.realizedInvestmentEvents ?? [];
   const unrealized = toBase(portfolio.reduce((sum, row) => sum + row.pnl, 0), "RUB");
   const invested = toBase(
-    portfolio.reduce((sum, row) => sum + row.quantity * row.averageBuyPrice, 0),
+    portfolio.reduce((sum, row) => sum + holdingCost(row), 0),
     "RUB"
   );
   const realized = events
@@ -527,7 +527,7 @@ export function buildInvestmentsPage(state: LocalState, market: InvestmentMarket
       averageBuyPrice: position.averageBuyPrice,
       currentPrice: price,
       currentValue,
-      pnl: roundMoney((price - accrued - position.averageBuyPrice) * position.quantity),
+      pnl: holdingProfit(position, price, accrued),
       share: 0,
       risk: security?.risk ?? position.risk,
       ...(accrued > 0 ? { accruedInterest: accrued } : {}),

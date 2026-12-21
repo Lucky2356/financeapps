@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.5] — 2026-12-21
+
+Improved financial calculations and readability on mobile and desktop.
+
+### Fixed
+- **Investments.** Position cost and gains use actual purchase lots so rounding the average price does not distort large positions.
+- **Family.** Monthly shared expenses add up to the cent. Settling the suggested debts clears the balance.
+- **Cashback.** Suggestions account for the amount, transaction month and remaining limits. Estimated missed cashback no longer reuses the same allowance.
+- **Goals.** Overfunding one goal no longer reduces the shortfall on another. Monthly contributions round correctly.
+- **Layout.** Transaction labels, monthly comparisons, deduction categories and large purchases are easier to read on narrow screens.
+
 ## [2.16.4] — 2026-12-19
 
 Fixed navigation getting stuck on the home screen in Windows.

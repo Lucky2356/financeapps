@@ -3,6 +3,7 @@
 // очереди записей, страница считается и сохраняется уже в ней.
 // Вынесено из LocalApiClient; зовётся через StoreContext.
 
+import { holdingCost } from "@/lib/investments/lots";
 import { buildInvestmentsPage, investmentMarketFor } from "@/lib/api/local/investments";
 import type { LocalState } from "@/lib/api/local/state";
 import type { StoreContext } from "@/lib/api/local/store-context";
@@ -49,7 +50,7 @@ export async function refreshInvestments(ctx: StoreContext, state: LocalState) {
         fresh.portfolioSnapshots ?? [],
         isoDay(new Date()),
         invData.portfolio.reduce((sum, row) => sum + row.currentValue, 0),
-        invData.portfolio.reduce((sum, row) => sum + row.quantity * row.averageBuyPrice, 0)
+        invData.portfolio.reduce((sum, row) => sum + holdingCost(row), 0)
       );
       invData.history = fresh.portfolioSnapshots;
     }

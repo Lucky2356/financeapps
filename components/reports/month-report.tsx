@@ -84,10 +84,13 @@ export function MonthReport() {
     facts.set(id, roundMoney((facts.get(id) ?? 0) + inBase(item)));
   }
   const lines = (plan?.columns ?? [])
-    .map(column => ({ column, cell: {
-      plan: row?.cells[column.categoryId]?.plan ?? 0,
-      fact: facts.get(column.categoryId) ?? 0
-    } }))
+    .map((column) => ({
+      column,
+      cell: {
+        plan: row?.cells[column.categoryId]?.plan ?? 0,
+        fact: facts.get(column.categoryId) ?? 0
+      }
+    }))
     .filter(({ cell }) => cell.plan > 0 || cell.fact > 0);
   const biggest = actual
     .filter((item) => item.type === "EXPENSE")
@@ -140,7 +143,9 @@ export function MonthReport() {
               <dd className="text-lg font-semibold tabular-nums">{money(recap.expense)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">{t(recap.saved < 0 ? "annual.deficit" : "yr.saved")}</dt>
+              <dt className="text-muted-foreground">
+                {t(recap.saved < 0 ? "annual.deficit" : "yr.saved")}
+              </dt>
               <dd className="text-lg font-semibold tabular-nums" data-testid="month-report-saved">
                 {money(recap.saved)}
               </dd>
@@ -224,15 +229,20 @@ export function MonthReport() {
           ) : (
             <ul className="divide-y text-sm">
               {biggest.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 py-1.5">
-                  <span className="w-20 shrink-0 tabular-nums text-muted-foreground">
+                <li
+                  key={item.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[6rem_1fr_1fr_auto]"
+                >
+                  <span className="row-start-2 tabular-nums text-xs text-muted-foreground sm:row-start-auto sm:text-sm">
                     {formatDate(item.date)}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="col-start-1 row-start-1 min-w-0 [overflow-wrap:anywhere] sm:col-start-auto sm:row-start-auto">
                     {item.description || item.category.label}
                   </span>
-                  <span className="text-muted-foreground">{item.category.label}</span>
-                  <span className="w-28 text-right font-medium tabular-nums">
+                  <span className="col-start-2 row-start-2 min-w-0 text-right text-xs text-muted-foreground [overflow-wrap:anywhere] sm:col-start-auto sm:row-start-auto sm:text-left sm:text-sm">
+                    {item.description ? item.category.label : ""}
+                  </span>
+                  <span className="col-start-2 row-start-1 max-w-36 text-right font-medium tabular-nums [overflow-wrap:anywhere] sm:col-start-auto sm:row-start-auto sm:min-w-28">
                     {money(inBase(item))}
                   </span>
                 </li>

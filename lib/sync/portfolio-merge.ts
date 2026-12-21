@@ -68,7 +68,7 @@ export function combinePurchases(
     ...(Number.isFinite(price)
       ? {
           currentValue: roundMoney(quantity * price),
-          pnl: roundMoney(quantity * price - totalCost)
+          pnl: roundMoney(roundMoney(quantity * (price - Number(right.accruedInterest ?? 0))) - totalCost)
         }
       : {})
   };

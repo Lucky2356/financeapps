@@ -154,7 +154,7 @@ function TransactionCard({
         className="min-w-0 flex-1 py-0.5 text-left"
       >
         <span className="sr-only" id={swipeHint}>{t("rev.swipe")}</span>
-        <p className="truncate text-sm font-semibold">{transaction.category.label}</p>
+        <p className="line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]">{transaction.category.label}</p>
         {/* Обрезается название счёта, а не дата: одной строкой на телефоне
             пропадало и то и другое сразу — «05 сент. 2026 · Дебетовая ка…».
             Дата короткая и всегда одной длины, ей место есть. */}
@@ -165,9 +165,9 @@ function TransactionCard({
               <span aria-hidden>·</span>
             </>
           ) : null}
-          <span className="truncate">{transaction.account.label}</span>
+          <span className="line-clamp-2 [overflow-wrap:anywhere]">{transaction.account.label}</span>
         </p>
-        <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+        <p className="mt-0.5 line-clamp-2 text-[13px] [overflow-wrap:anywhere] text-muted-foreground">
           {transaction.liabilityId ? <span className="text-primary">{transaction.liabilityName ?? t("ux.payment")}{transaction.description ? " · " : ""}</span> : null}
           {transaction.investmentSale && <span className="text-primary">{t("rev.sale")} · </span>}
           {transaction.original && <span className="num font-medium">{transaction.original.amount} {transaction.original.currency} · </span>}

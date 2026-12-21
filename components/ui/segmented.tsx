@@ -82,7 +82,7 @@ export function Segmented<T extends string>({
             {option.icon ? (
               <span className="hidden shrink-0 sm:inline-flex">{option.icon}</span>
             ) : null}
-            <span className="truncate">{option.label}</span>
+            <span className="min-w-0 text-center leading-tight [overflow-wrap:anywhere]">{option.label}</span>
           </label>
         );
       })}

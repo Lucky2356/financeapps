@@ -1,5 +1,5 @@
 import { id, toFormObject } from "@/lib/api/local/helpers";
-import { sortLots, summarizeLots } from "@/lib/investments/lots";
+import { holdingProfit, lotUnitCost, sortLots, summarizeLots } from "@/lib/investments/lots";
 import { sellOldest, roundQuantity } from "@/lib/investments/fifo-sale";
 import { convert, isSupportedCurrency, type CurrencyRates } from "@/lib/currency";
 import { roundMoney } from "@/lib/utils";
@@ -114,8 +114,9 @@ function takeFromPortfolio(
                   averageBuyPrice: average,
                   currentValue: roundMoney(item.currentPrice * left),
                   // Прибыль — по чистой цене, без НКД, как в buildInvestmentsPage.
-                  pnl: roundMoney(
-                    (item.currentPrice - (item.accruedInterest ?? 0) - average) * left
+                  pnl: holdingProfit(
+                    { quantity: left, averageBuyPrice: average, lots: kept },
+                    item.currentPrice, item.accruedInterest
                   ),
                   ...(kept.length ? { lots: kept } : {})
                 }
@@ -131,7 +132,7 @@ function takeFromPortfolio(
   // цены, а портфель списывался по другой.
   const automaticCost = !(event.buyPrice > 0);
   if (automaticCost) {
-    const rubles = taken.length ? summarizeLots(taken).averageBuyPrice : position.averageBuyPrice;
+    const rubles = taken.length ? lotUnitCost(taken) : position.averageBuyPrice;
     event.buyPrice = convert(rubles, "RUB", event.currency, ratesOf(state));
   }
   event.soldFrom = {
@@ -210,8 +211,9 @@ export function undoSale(state: LocalState, event: RealizedInvestmentEvent) {
         lots: sold.lots,
         averageBuyPrice: average,
         currentValue: roundMoney(reference.currentPrice * quantity),
-        pnl: roundMoney(
-          (reference.currentPrice - (reference.accruedInterest ?? 0) - average) * quantity
+        pnl: holdingProfit(
+          { quantity, averageBuyPrice: average, lots: sold.lots },
+          reference.currentPrice, reference.accruedInterest
         )
       };
       state.investments = {
@@ -249,7 +251,7 @@ export function undoSale(state: LocalState, event: RealizedInvestmentEvent) {
             averageBuyPrice: average,
             currentValue: roundMoney(item.currentPrice * quantity),
             // Прибыль — по чистой цене, без НКД, как в buildInvestmentsPage.
-            pnl: roundMoney((item.currentPrice - (item.accruedInterest ?? 0) - average) * quantity),
+            pnl: holdingProfit({ quantity, averageBuyPrice: average, lots }, item.currentPrice, item.accruedInterest),
             ...(lots?.length ? { lots } : {})
           }
         : item

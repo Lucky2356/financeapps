@@ -14,6 +14,7 @@
 //
 // Чистые функции: экран «Семья» и проверки зовут одно и то же.
 
+import { roundMoney } from "@/lib/utils";
 import { isTransfer } from "@/lib/transactions/transfers";
 
 export type Member = {
@@ -57,7 +58,7 @@ export type FamilyPicture = {
   debts: Array<{ from: string; to: string; amount: number }>;
 };
 
-const round = (value: number) => Math.round(value * 100) / 100;
+const round = roundMoney;
 
 // Перевод между своими счетами — не трата. Узнаём его, как и везде, по
 // transferId или по пометке [transfer:…] в описании (переводы до 1.10.0).
@@ -82,21 +83,46 @@ export function familyPicture(
   const ids = new Set(members.map((member) => member.id));
   const inMonth = transactions.filter((row) => isSpending(row) && row.date.startsWith(month));
 
+  // Split once per month and group of eligible members. Integer cents
+  // preserve the total even for 100 / 3. Stable IDs make both devices give
+  // the remainder to the same people regardless of the order of the list.
+  const groups = new Map<string, { period: string; participants: string[]; cents: number }>();
+  const paid = new Map<string, number>();
+  const shares = new Map<string, number>();
+  const balance = new Map(members.map((member) => [member.id, 0]));
+  const cents = (value: number) => Math.round(roundMoney(value) * 100);
+  const add = (map: Map<string, number>, key: string, value: number) => {
+    map.set(key, (map.get(key) ?? 0) + value);
+  };
+  for (const row of transactions) {
+    if (!isSpending(row) || !row.shared || !row.memberId || !ids.has(row.memberId)) continue;
+    const period = row.date.slice(0, 7);
+    const participants = sharersOf(members, row)
+      .map((m) => m.id)
+      .sort();
+    const key = JSON.stringify([period, participants]);
+    const group = groups.get(key) ?? { period, participants, cents: 0 };
+    const amount = cents(row.amount);
+    group.cents += amount;
+    groups.set(key, group);
+    add(balance, row.memberId, amount);
+    if (period === month) add(paid, row.memberId, amount);
+  }
+  for (const group of groups.values()) {
+    const each = Math.floor(group.cents / group.participants.length);
+    const remainder = group.cents - each * group.participants.length;
+    group.participants.forEach((id, index) => {
+      const part = each + (index < remainder ? 1 : 0);
+      if (group.period === month) add(shares, id, part);
+      add(balance, id, -part);
+    });
+  }
   const perMember = members.map((member) => {
     const personal = inMonth
       .filter((row) => row.memberId === member.id && !row.shared)
       .reduce((sum, row) => sum + row.amount, 0);
-    const sharedPaid = inMonth
-      .filter((row) => row.memberId === member.id && row.shared)
-      .reduce((sum, row) => sum + row.amount, 0);
-    const sharedShare = inMonth
-      .filter((row) => row.shared && row.memberId && ids.has(row.memberId))
-      .reduce((sum, row) => {
-        const sharers = sharersOf(members, row);
-        return sharers.some((item) => item.id === member.id)
-          ? sum + row.amount / sharers.length
-          : sum;
-      }, 0);
+    const sharedPaid = (paid.get(member.id) ?? 0) / 100;
+    const sharedShare = (shares.get(member.id) ?? 0) / 100;
     return {
       id: member.id,
       name: member.name,
@@ -113,34 +139,15 @@ export function familyPicture(
       .filter((row) => !row.memberId || !ids.has(row.memberId))
       .reduce((sum, row) => sum + row.amount, 0)
   );
-  const sharedTotal = round(
-    inMonth
-      .filter((row) => row.shared && row.memberId && ids.has(row.memberId))
-      .reduce((sum, row) => sum + row.amount, 0)
-  );
-
-  // Балансы за всё время: заплатил общее — тебе должны все остальные их долю.
-  const balance = new Map(members.map((member) => [member.id, 0]));
-  if (members.length > 1) {
-    for (const row of transactions) {
-      if (!isSpending(row) || !row.shared || !row.memberId || !ids.has(row.memberId)) continue;
-      const sharers = sharersOf(members, row);
-      const share = row.amount / sharers.length;
-      for (const member of sharers) {
-        const delta = member.id === row.memberId ? row.amount - share : -share;
-        balance.set(member.id, (balance.get(member.id) ?? 0) + delta);
-      }
-    }
-    for (const settlement of settlements) {
-      if (!ids.has(settlement.from) || !ids.has(settlement.to)) continue;
-      // Отдал деньги — его долг меньше (баланс растёт), получил — наоборот.
-      balance.set(settlement.from, (balance.get(settlement.from) ?? 0) + settlement.amount);
-      balance.set(settlement.to, (balance.get(settlement.to) ?? 0) - settlement.amount);
-    }
+  const sharedTotal = [...paid.values()].reduce((sum, value) => sum + value, 0) / 100;
+  for (const settlement of settlements) {
+    if (!ids.has(settlement.from) || !ids.has(settlement.to)) continue;
+    add(balance, settlement.from, cents(settlement.amount));
+    add(balance, settlement.to, -cents(settlement.amount));
   }
   const balances = members.map((member) => ({
     id: member.id,
-    balance: round(balance.get(member.id) ?? 0)
+    balance: (balance.get(member.id) ?? 0) / 100
   }));
 
   return { month, perMember, unassigned, sharedTotal, balances, debts: settleUp(balances) };

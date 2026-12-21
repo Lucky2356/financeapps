@@ -174,7 +174,7 @@ export function CashbackScreen() {
                 {money(data.summary.missed)}
               </p>
               {data.summary.missedTop.slice(0, 2).map((miss) => (
-                <p key={miss.categoryId} className="mt-1 text-xs text-muted-foreground">
+                <p key={JSON.stringify([miss.categoryId, miss.bestAccountId])} className="mt-1 text-xs text-muted-foreground">
                   {format(words.cbMissedHint, {
                     category: miss.category,
                     card: accountName(miss.bestAccountId),

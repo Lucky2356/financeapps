@@ -1,7 +1,7 @@
 import { convert, DEFAULT_CURRENCY_RATES, type CurrencyRates } from "@/lib/currency";
 import { apiText } from "@/lib/i18n/api-text";
 import { roundQuantity, sellOldest } from "@/lib/investments/fifo-sale";
-import { sortLots, summarizeLots } from "@/lib/investments/lots";
+import { holdingProfit, lotUnitCost, sortLots, summarizeLots } from "@/lib/investments/lots";
 import { MergeBlockedError } from "@/lib/sync/merge-blocked";
 import { roundMoney } from "@/lib/utils";
 import type { PortfolioRow, PurchaseLot, RealizedInvestmentEvent } from "@/types/finance";
@@ -26,14 +26,14 @@ export function stopMerge(ticker: string): never {
 }
 
 export function priced(row: PortfolioRow, lots: PurchaseLot[]): PortfolioRow {
-  const { quantity, averageBuyPrice, totalCost } = summarizeLots(lots);
+  const { quantity, averageBuyPrice } = summarizeLots(lots);
   return {
     ...row,
     lots,
     quantity,
     averageBuyPrice,
     currentValue: roundMoney(row.currentPrice * quantity),
-    pnl: roundMoney((row.currentPrice - (row.accruedInterest ?? 0)) * quantity - totalCost)
+    pnl: holdingProfit({ quantity, averageBuyPrice, lots }, row.currentPrice, row.accruedInterest)
   };
 }
 
@@ -125,18 +125,18 @@ export function reconcileSales(base: Book, mine: Book, theirs: Book, merged: Boo
             (source.lots?.length
               ? summarizeLots(source.lots).averageBuyPrice
               : source.averageBuyPrice));
-      const cost = taken.length ? summarizeLots(taken).averageBuyPrice : holding.averageBuyPrice;
-      const previousCost = source.lots?.length
-        ? summarizeLots(source.lots).averageBuyPrice
-        : source.averageBuyPrice;
+      const cost = taken.length ? lotUnitCost(taken) : holding.averageBuyPrice;
+      const previousCost = source.lots?.length ? lotUnitCost(source.lots) : source.averageBuyPrice;
       const buyPrice =
-        automatic && cost !== previousCost
-          ? previousCost > 0
-            ? (event.buyPrice * cost) / previousCost
-            : convert(cost, "RUB", event.currency, {
-                ...DEFAULT_CURRENCY_RATES,
-                ...merged.currencyRates
-              })
+        automatic && (event.currency === "RUB" || cost !== previousCost)
+          ? event.currency === "RUB"
+            ? cost
+            : previousCost > 0
+              ? (event.buyPrice * cost) / previousCost
+              : convert(cost, "RUB", event.currency, {
+                  ...DEFAULT_CURRENCY_RATES,
+                  ...merged.currencyRates
+                })
           : event.buyPrice;
       updated.set(event.id, {
         ...event,

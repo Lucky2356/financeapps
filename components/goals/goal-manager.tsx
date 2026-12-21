@@ -150,14 +150,14 @@ export function GoalManager({ data }: { data: GoalsPageData }) {
             return (
               <Card key={goal.id}>
                 <CardHeader>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-auto [overflow-wrap:anywhere]">
                       <CardTitle>{goal.title}</CardTitle>
                       <p className="mt-1 text-sm text-muted-foreground">
                         {t("goal.deadline", { date: formatDate(goal.deadline) })}
                       </p>
                     </div>
-                    <div className="flex gap-1">
+                    <div className="ml-auto flex flex-wrap gap-1">
                       <AiGoalPlanButton goal={goal} currency={pageData.currency} />
                       <DepositDialog
                         goal={goal}

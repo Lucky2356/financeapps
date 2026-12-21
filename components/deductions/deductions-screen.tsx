@@ -212,7 +212,7 @@ export function DeductionsScreen() {
           <p className="text-xs text-muted-foreground">{words.dCategoriesHint}</p>
         </CardHeader>
         <CardContent>
-          <ul className="grid gap-x-6 sm:grid-cols-2">
+          <ul className="grid gap-x-6 xl:grid-cols-2">
             {categories.map((category) => (
               <li
                 key={category.id}

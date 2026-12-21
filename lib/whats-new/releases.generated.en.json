@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.16.5",
+    "date": "2026-12-21",
+    "summary": "Improved financial calculations and readability on mobile and desktop.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Investments.",
+            "text": "Position cost and gains use actual purchase lots so rounding the average price does not distort large positions."
+          },
+          {
+            "lead": "Family.",
+            "text": "Monthly shared expenses add up to the cent. Settling the suggested debts clears the balance."
+          },
+          {
+            "lead": "Cashback.",
+            "text": "Suggestions account for the amount, transaction month and remaining limits. Estimated missed cashback no longer reuses the same allowance."
+          },
+          {
+            "lead": "Goals.",
+            "text": "Overfunding one goal no longer reduces the shortfall on another. Monthly contributions round correctly."
+          },
+          {
+            "lead": "Layout.",
+            "text": "Transaction labels, monthly comparisons, deduction categories and large purchases are easier to read on narrow screens."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.4",
     "date": "2026-12-19",
     "summary": "Fixed navigation getting stuck on the home screen in Windows.",
@@ -270,31 +303,6 @@
           {
             "lead": "Mobile.",
             "text": "Transactions appear higher on the screen. Holding cards show the full average cost."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.10.0",
-    "date": "2026-12-17",
-    "summary": "A more compact ledger and linked payments for loans and instalments.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Debts.",
-            "text": "Choose a payment category even with automatic posting off. A matching expense suggests the debt. You can opt out or choose among several debts."
-          },
-          {
-            "lead": "Ledger.",
-            "text": "Data opens inside the ledger. Monthly details and additional filters collapse. Category charts lead to the matching transactions."
-          },
-          {
-            "lead": "Overview.",
-            "text": "The default home layout brings the daily budget closer to the top. Portfolio setup explains how to record your first purchase."
           }
         ]
       }

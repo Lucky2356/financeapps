@@ -37,7 +37,6 @@ export function useQuickAddOpen({
     setRefs,
     setOpen,
     setLedger,
-    setCashback,
     setTrip,
     setSkipTrip,
     setType,
@@ -67,10 +66,6 @@ export function useQuickAddOpen({
     // и они должны стоять в полях, когда диалог появится.
     const recent = await apiClient.get("/transactions?limit=100").catch(() => null);
     setLedger(recent);
-    void apiClient
-      .get("/cashback")
-      .then((result) => setCashback(result?.rules ?? []))
-      .catch(() => setCashback([]));
     void apiClient
       .get("/trips")
       .then((result) => setTrip(result?.active ?? null))

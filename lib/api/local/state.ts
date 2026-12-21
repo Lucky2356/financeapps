@@ -2,6 +2,7 @@
 // разделов константы. Вынесено из LocalApiClient — сюда смотрят все модули
 // lib/api/local, а сам клиент только хранит документ и разводит запросы.
 
+import { goalDeadline } from "@/lib/goal-pace";
 import { differenceInCalendarMonths } from "date-fns";
 import { z } from "zod";
 import type {
@@ -254,11 +255,11 @@ export function standardCategoriesFrom(existing: unknown): CategoryOption[] {
 export function recomputeGoal(
   goal: Omit<GoalsPageData["goals"][number], "progress" | "monthlyContribution">
 ): GoalsPageData["goals"][number] {
-  const remaining = Math.max(goal.targetAmount - goal.currentAmount, 0);
+  const remaining = Math.max(roundMoney(goal.targetAmount - goal.currentAmount), 0);
   // Counted in whole calendar months, the same way the card beside this figure
   // says how long is left. Thirty-day months and rounding up disagreed with it:
   // «осталось 2 месяца, по 30 000 ₽» for the 90 000 ₽ still missing.
-  const months = Math.max(1, differenceInCalendarMonths(new Date(goal.deadline), new Date()));
+  const months = Math.max(1, differenceInCalendarMonths(goalDeadline(goal.deadline), new Date()));
 
   return {
     ...goal,

@@ -17,7 +17,9 @@ permissions:
 jobs:
   build-windows:
     name: Build Windows installer
-    runs-on: windows-latest
+    # Same WebView2 / driver pairing as desktop-seams.yml. Test the actual
+    # executable that went into NSIS before exposing any files on GitHub.
+    runs-on: windows-2022
 
     # The Android job publishes into the release this job creates, so it takes
     # the tag from here rather than resolving it a second time and risking a
@@ -117,6 +119,9 @@ jobs:
             echo "No signing key — building a plain installer (no auto-update artifacts)"
             npm run tauri:build
           fi
+
+      - name: Require working Windows navigation before publication
+        uses: ./.github/actions/test-webview
 
       # GATE: prove the just-built signature verifies against the public key baked
       # into the app (and into every already-installed client). If it doesn't,

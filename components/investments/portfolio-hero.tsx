@@ -1,5 +1,6 @@
 "use client";
 
+import { holdingCost } from "@/lib/investments/lots";
 import { Coins, HandCoins, TrendingUp, Wallet } from "lucide-react";
 
 import { AnimatedValue } from "@/components/ui/animated-value";
@@ -32,7 +33,7 @@ export function PortfolioHero({
 }) {
   const { t } = useI18n();
 
-  const cost = portfolio.reduce((sum, p) => sum + p.quantity * p.averageBuyPrice, 0);
+  const cost = portfolio.reduce((sum, p) => sum + holdingCost(p), 0);
   const value = portfolio.reduce((sum, p) => sum + p.currentValue, 0);
   // Прибыль — сумма прибылей строк, а не «стоимость − вложено»: стоимость
   // облигации включает НКД, а прибыль считается по чистой цене. Разность
