@@ -2,7 +2,9 @@
 
 # Финансовый помощник
 
-**Учёт личных финансов, планирование и анализ портфеля. Windows и Android, один бандл; данные на устройстве, связка устройств — по желанию.**
+Бесплатное приложение для Android и Windows. Ведите учёт расходов, планируйте платежи до зарплаты и отслеживайте инвестиции. Данные хранятся на устройстве. Синхронизацию можно включить по желанию.
+
+**[Скачать приложение](https://lucky2356.github.io/financeapps/#download)** · [Попробовать демо](https://lucky2356.github.io/financeapps/#demo) · [Установка и проверка файла](https://lucky2356.github.io/financeapps/install/)
 
 [![CI](https://github.com/Lucky2356/financeapps/actions/workflows/ci.yml/badge.svg)](https://github.com/Lucky2356/financeapps/actions/workflows/ci.yml)
 [![Release](https://github.com/Lucky2356/financeapps/actions/workflows/desktop-release.yml/badge.svg)](https://github.com/Lucky2356/financeapps/actions/workflows/desktop-release.yml)
