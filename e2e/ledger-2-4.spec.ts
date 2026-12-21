@@ -12,7 +12,7 @@ function amountOf(text: string | null): number {
 }
 
 async function firstAmounts(page: Page, count: number): Promise<number[]> {
-  const cells = page.locator("tbody tr td:nth-child(6)");
+  const cells = page.getByTestId("tx-row-amount");
   const values: number[] = [];
   for (let index = 0; index < count; index += 1) {
     values.push(amountOf(await cells.nth(index).textContent()));
@@ -28,9 +28,19 @@ test.describe("ПК", () => {
     await seedExampleData(page);
     await openSettled(page, "/transactions?period=all");
 
+    const table = page.locator("table.ledger-rows");
+    const dateColumn = table.getByRole("columnheader", { name: "Дата" });
+    await expect(table.getByTestId("day-total").first()).toBeVisible();
+    await expect(dateColumn).toHaveCount(0);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(page.getByTestId("day-header").first()).toBeInViewport();
+    await expect(page.getByTestId("tx-card").first().getByRole("button", { name: "Действия с операцией" })).toBeInViewport();
+    await page.setViewportSize({ width: 1280, height: 860 });
     await page.getByTestId("tx-sort").click();
     await page.getByRole("option", { name: "Крупные сверху" }).click();
     await expect(page).toHaveURL(/sort=amount-desc/);
+    await expect(dateColumn).toBeVisible();
+    await expect(table.getByTestId("day-total")).toHaveCount(0);
     await expect
       .poll(async () => {
         const [first, second, third] = await firstAmounts(page, 3);

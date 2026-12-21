@@ -729,4 +729,8 @@
 @media screen and (min-width: 768px) {
   .page-grid { row-gap: .75rem; }
   .page-grid td { padding-block: min(var(--density-row-y), .4rem); }
+  .page-grid .ledger-rows :is(th, td):not(.day-cell) { padding-inline: clamp(.25rem, 2vw - 1.25rem, .75rem); }
+  .page-grid .ledger-rows td { padding-block: min(var(--density-row-y), .25rem); }
+  .page-grid .ledger-rows .day-cell { padding-block: .25rem 0; }
+  .page-grid .ledger-rows th { height: 2rem; }
 }

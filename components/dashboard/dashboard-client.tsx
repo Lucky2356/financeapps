@@ -108,21 +108,49 @@ export function DashboardClient({
 
   const inlineAllowance = layout.order[0] === "overview" && layout.order[1] === "allowance" &&
     !isHidden(layout, "overview") && !isHidden(layout, "allowance");
+  const reportLinks = useMemo(() => (
+    <div data-testid="report-links" className="flex flex-wrap items-center justify-between gap-1 sm:justify-end sm:gap-4">
+        {!isHidden(layout, "charts") && (
+          <button type="button" className="inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline"
+            onClick={() => document.getElementById("expense-categories")?.scrollIntoView({ block: "start" })}>
+            <ChartPie aria-hidden className="size-4" />{t("rev.categories")}
+          </button>
+        )}
+        <MonthRecapButton currency={data.currency} />
+        <Link href="/reports" aria-label={t("annual.open")} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline">
+          <CalendarRange aria-hidden className="size-4" />
+          <span className="sm:hidden">{t("annual.year")}</span>
+          <span className="hidden sm:inline">{t("annual.open")}</span>
+        </Link>
+      </div>
+  ), [layout, data.currency, t]);
+  const recaps = useMemo(() => (
+    <>
+      <MonthRecapCard currency={data.currency} />
+      <WeekRecapCard currency={data.currency} />
+    </>
+  ), [data.currency]);
+  const spending = useMemo(() => (
+    <div className="grid items-start gap-2 lg:grid-cols-2 lg:gap-3 [&>*:only-child]:col-span-full">
+      <DailyAllowanceCard currency={data.currency} />
+      <PaydayCard currency={data.currency} />
+    </div>
+  ), [data.currency]);
   // Each widget's rendered content; null when its own precondition isn't met.
   const widgets = useMemo<Record<DashboardWidget, ReactNode>>(
     () => ({
-      allowance: inlineAllowance ? null : (
-        <>
-          <DailyAllowanceCard currency={data.currency} />
-          <PaydayCard currency={data.currency} />
-        </>
-      ),
+      allowance: inlineAllowance ? null : spending,
       watchdog: <WatchdogCard currency={data.currency} />,
-      overview: <DashboardOverview includeTransfers={includeTransfers} data={data} loading={!ready} afterCapital={inlineAllowance ?
-        <div className="grid gap-2 lg:grid-cols-2">
-          <DailyAllowanceCard currency={data.currency} />
-          <PaydayCard currency={data.currency} />
-        </div> : null} />,
+      overview: (
+        <DashboardOverview
+          includeTransfers={includeTransfers}
+          data={data}
+          loading={!ready}
+          afterCapital={inlineAllowance ? spending : null}
+          reportLinks={reportLinks}
+          recaps={recaps}
+        />
+      ),
       forecast: forecastReady ? (
         <DashboardForecastStrip forecast={forecast} />
       ) : (
@@ -197,35 +225,13 @@ export function DashboardClient({
         </section>
       )
     }),
-    [data, forecast, ready, forecastReady, t, inlineAllowance, includeTransfers]
+    [data, forecast, ready, forecastReady, t, inlineAllowance, includeTransfers, spending, reportLinks, recaps]
   );
 
   return (
     <>
-      {/* Единственное, что стоит выше денег: сообщение о том, что этих денег
-          можно лишиться. Появляется, только если есть что терять и копии давно
-          не было, и уходит само, как только копия сделана. */}
-
-      {/* Итоги прошлого месяца — в его первые дни, один раз. В любой день —
-          кнопкой «Итоги месяца». */}
       <BankSuggestionsCard currency={data.currency} />
-      <MonthRecapCard currency={data.currency} />
-      <WeekRecapCard currency={data.currency} />
-      <div className="flex flex-wrap items-center justify-between gap-1 sm:justify-end sm:gap-3">
-        {!isHidden(layout, "charts") && (
-          <button type="button" className="inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline"
-            onClick={() => document.getElementById("expense-categories")?.scrollIntoView({ block: "start" })}>
-            <ChartPie aria-hidden className="size-4" />{t("rev.categories")}
-          </button>
-        )}
-        <MonthRecapButton currency={data.currency} />
-        <Link href="/reports" aria-label={t("annual.open")} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline">
-          <CalendarRange aria-hidden className="size-4" />
-          <span className="sm:hidden">{t("annual.year")}</span>
-          <span className="hidden sm:inline">{t("annual.open")}</span>
-        </Link>
-      </div>
-
+      {isHidden(layout, "overview") && reportLinks}
       {layout.order.map((widget) => {
         if (isHidden(layout, widget)) return null;
         const content = widgets[widget];
@@ -233,6 +239,7 @@ export function DashboardClient({
         return <div key={widget}>{content}</div>;
       })}
 
+      {isHidden(layout, "overview") && recaps}
       {ready && showDistribute && freeCash && !isHidden(layout, "overview") ? (
         <DistributeCashflow freeCashflowLabel={freeCash.value} />
       ) : null}

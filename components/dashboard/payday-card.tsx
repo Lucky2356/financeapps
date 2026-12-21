@@ -54,6 +54,7 @@ export function PaydayCard({ currency }: { currency: string }) {
   if (!forecast) return null;
   const money = (value: number) => formatCurrency(value, currency);
 
+  const showAverage = forecast.daysLeft > 1 && forecast.status !== "short";
   function choose(next: PaydaySchedule | null) {
     const value = serializePaydaySchedule(next);
     writeMine(PAYDAY_KEY, value);
@@ -68,43 +69,57 @@ export function PaydayCard({ currency }: { currency: string }) {
         forecast.status === "tight" && "border-warning/50"
       )}
     >
-      <CardContent className="space-y-2 p-4">
+      <CardContent className="p-0">
         <button
           type="button"
-          className="flex w-full items-start gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-[4.5rem] w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-muted/40 sm:gap-3 sm:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          <CalendarClock className="mt-0.5 size-5 shrink-0 text-primary" />
+          <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary sm:flex">
+            <CalendarClock className="size-4" aria-hidden />
+          </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm text-muted-foreground" data-testid="payday-when">
+            <span className="block text-sm font-medium [overflow-wrap:anywhere]" data-testid="payday-when">
               {paydayHeadline(
                 forecast,
                 locale,
                 paydayDate(forecast.nextDate, locale, forecast.schedule.kind === "weekly")
               )}
             </span>
-            <span
-              className={cn(
-                "block font-semibold",
-                forecast.status === "short" && "text-destructive"
-              )}
-              data-testid={forecast.status === "short" ? "payday-short" : "payday-free"}
-            >
-              {paydayMoneyLine(forecast, locale, money)}
-            </span>
+            {showAverage ? (
+              <span className="block text-xs text-muted-foreground">{t("pay.perDay")}</span>
+            ) : (
+              <span
+                className={cn("block font-semibold", forecast.status === "short" && "text-destructive")}
+                data-testid={forecast.status === "short" ? "payday-short" : "payday-free"}
+              >
+                {paydayMoneyLine(forecast, locale, money)}
+              </span>
+            )}
             {forecast.status === "tight" ? (
               <span className="block text-xs text-muted-foreground">
                 {t("pay.tight", { usual: money(forecast.usualPerDay) })}
               </span>
             ) : null}
           </span>
+          {showAverage && (
+            <span data-testid="payday-free" className="min-w-0 max-w-[48%] text-right text-lg font-semibold tabular-nums [overflow-wrap:anywhere]">
+              {money(forecast.perDay)}
+            </span>
+          )}
           <ChevronDown
-            className={cn("mt-1 size-4 shrink-0 transition-transform", open && "rotate-180")}
+            className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
           />
         </button>
         <Expand open={open}>
-          <div className="space-y-2 border-t pt-2 text-sm">
+          <div className="space-y-2 border-t p-4 text-sm">
+            {showAverage && (
+              <p className="flex flex-wrap justify-between gap-2 font-semibold">
+                <span>{t("pay.available")}</span>
+                <span className="tabular-nums">{money(forecast.free)}</span>
+              </p>
+            )}
             <p className="flex justify-between gap-2">
               <span className="text-muted-foreground">{t("pay.liquid")}</span>
               <span className="tabular-nums">{money(forecast.liquid)}</span>

@@ -25,7 +25,11 @@ test("главная показывает, сколько можно трати�
   // Дневной бюджет виден раньше общей сводки.
   const cardTop = (await card.boundingBox())!.y;
   const overviewTop = (await page.getByRole("heading", { name: "Обзор" }).first().boundingBox())!.y;
-  expect(cardTop).toBeLessThan(overviewTop);
+  const payday = page.getByTestId("payday");
+  await expect(payday).toBeInViewport({ ratio: 1 });
+  const paydayBox = (await payday.boundingBox())!;
+  expect(cardTop).toBeLessThan(paydayBox.y);
+  expect(paydayBox.y + paydayBox.height).toBeLessThanOrEqual(overviewTop);
   // Узкая: одна строка, а не карточка на полэкрана.
   expect((await card.boundingBox())!.height).toBeLessThan(90);
 

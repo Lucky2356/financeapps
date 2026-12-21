@@ -4,7 +4,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTr
 import { useId, useRef, useState } from "react";
 import { Ellipsis, Paperclip, Pencil, Trash2 } from "lucide-react";
 
-import { formatDate } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import type { DayGroup } from "@/lib/transactions/day-groups";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ type CardProps = {
   onRemove: (transaction: TransactionRow) => Promise<void>;
 };
 
-/** Список операций карточками — на телефоне, с заголовками дней. */
+/** Список операций карточками — на телефоне и в узком окне ПК. */
 export function TransactionCards({
   transactions,
   dayStarts,
@@ -39,7 +39,7 @@ export function TransactionCards({
   // листаешь именно этот день, и уходит вместе с его последней карточкой.
   if (dayStarts.size === 0) {
     return (
-      <div className="space-y-2 lg:hidden">
+      <div className="min-[1200px]:hidden">
         {transactions.map((transaction) => (
           <TransactionCard key={transaction.id} transaction={transaction} showDate {...card} />
         ))}
@@ -56,9 +56,9 @@ export function TransactionCards({
   }
 
   return (
-    <div className="space-y-3 lg:hidden">
+    <div className="space-y-3 min-[1200px]:hidden">
       {days.map(({ group, rows }) => (
-        <section key={rows[0].id} data-testid="day-group" className="space-y-2 first:mt-0 mt-4">
+        <section key={rows[0].id} data-testid="day-group" className="mt-3 first:mt-0">
           {group ? <DayHeader group={group} /> : null}
           {rows.map((transaction) => (
             // Дата уже в заголовке дня — в карточке её не повторяем.
@@ -167,14 +167,16 @@ function TransactionCard({
           ) : null}
           <span className="line-clamp-2 [overflow-wrap:anywhere]">{transaction.account.label}</span>
         </p>
+        {(transaction.description || transaction.liabilityId || transaction.investmentSale || transaction.original) && (
         <p className="mt-0.5 line-clamp-2 text-[13px] [overflow-wrap:anywhere] text-muted-foreground">
           {transaction.liabilityId ? <span className="text-primary">{transaction.liabilityName ?? t("ux.payment")}{transaction.description ? " · " : ""}</span> : null}
-          {transaction.investmentSale && <span className="text-primary">{t("rev.sale")} · </span>}
-          {transaction.original && <span className="num font-medium">{transaction.original.amount} {transaction.original.currency} · </span>}
-          {transaction.description ?? (transaction.liabilityId ? null : t("tx.noDescription"))}
+          {transaction.investmentSale && <span className="text-primary">{t("rev.sale")}{transaction.description ? " · " : ""}</span>}
+          {transaction.original && <span className="num font-medium">{formatCurrency(transaction.original.amount, transaction.original.currency)}{transaction.description ? " · " : ""}</span>}
+          {transaction.description}
         </p>
+        )}
         {(transaction.tags?.length || transaction.splitGroupId) && (
-          <span className="mt-1 flex flex-wrap gap-1">
+          <span className="mt-1 flex flex-wrap gap-1 [overflow-wrap:anywhere]">
             {transaction.splitGroupId ? (
               <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
                 {t("tx.split.badge")}

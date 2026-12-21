@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.16.7",
+    "date": "2026-12-21",
+    "summary": "Improved calculations, sync and the interface on Windows and Android.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Home.",
+            "text": "Net worth, today’s remaining allowance and the daily average until payday come first. Tap a forecast for the calculation. Recaps now appear below the overview."
+          },
+          {
+            "lead": "Transactions.",
+            "text": "Desktop entries share a date header unless sorted by amount. The phone list now shows the filtered net amount even when totals are collapsed."
+          },
+          {
+            "lead": "Sync and backups.",
+            "text": "Fixed balances after a shared scheduled payment and an offsetting deposit. Conflicting sales of the same holding pause merging for review."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Backdated purchases recalculate the cost basis of later sales. Future purchases cannot debit an account. Sale proceeds are excluded from transfer suggestions."
+          },
+          {
+            "lead": "Privacy.",
+            "text": "Hiding amounts also masks the original currency amount and immediately updates the Android widget. Improved accessibility of workbook controls and purchase fields."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.6",
     "date": "2026-12-21",
     "summary": "Improved scheduled payments, financial calculations and layouts on mobile and desktop.",
@@ -290,31 +323,6 @@
           {
             "lead": "Appearance.",
             "text": "The purple palette, icons and animations return. Settings are easier to scan."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.12.0",
-    "date": "2026-12-17",
-    "summary": "A new look across the app, simpler navigation and a portfolio focused on holdings.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Interface.",
-            "text": "Updated both themes, menus, forms, lists and tables. Scroll the tab row in Ledger and Plans to reach other sections."
-          },
-          {
-            "lead": "Portfolio.",
-            "text": "Value, gains and positions appear first. See the Analysis tab for more detail."
-          },
-          {
-            "lead": "Ledger.",
-            "text": "Switch between the list, calendar and monthly summary."
           }
         ]
       }

@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.7] — 2026-12-21
+
+Improved calculations, sync and the interface on Windows and Android.
+
+### Fixed
+- **Home.** Net worth, today’s remaining allowance and the daily average until payday come first. Tap a forecast for the calculation. Recaps now appear below the overview.
+- **Transactions.** Desktop entries share a date header unless sorted by amount. The phone list now shows the filtered net amount even when totals are collapsed.
+- **Sync and backups.** Fixed balances after a shared scheduled payment and an offsetting deposit. Conflicting sales of the same holding pause merging for review.
+- **Investments.** Backdated purchases recalculate the cost basis of later sales. Future purchases cannot debit an account. Sale proceeds are excluded from transfer suggestions.
+- **Privacy.** Hiding amounts also masks the original currency amount and immediately updates the Android widget. Improved accessibility of workbook controls and purchase fields.
+
 ## [2.16.6] — 2026-12-21
 
 Improved scheduled payments, financial calculations and layouts on mobile and desktop.

@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow
 } from "@/components/ui/table";
-import { formatDate } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ import {
   type TransactionRow
 } from "@/components/transactions/transaction-manager/helpers";
 
-/** Список операций таблицей — на широком экране (lg и шире). */
+/** Список операций таблицей — в окне шириной от 1200 px. */
 export function TransactionTable({
   dayStarts,
   transactions,
@@ -51,10 +51,11 @@ export function TransactionTable({
   onRemove: (transaction: TransactionRow) => Promise<void>;
 }) {
   const { t } = useI18n();
+  const grouped = dayStarts.size > 0;
 
   return (
-    <div className="hidden lg:block">
-      <Table>
+    <div className="hidden min-[1200px]:block">
+      <Table className="ledger-rows">
         <TableHeader className={dayStarts.size ? "[&_tr]:border-0" : undefined}>
           <TableRow>
             <TableHead className="w-8">
@@ -66,7 +67,7 @@ export function TransactionTable({
                 aria-label={t("tx.bulk.selectAll")}
               />
             </TableHead>
-            <TableHead>{t("common.date")}</TableHead>
+            {!grouped && <TableHead>{t("common.date")}</TableHead>}
             <TableHead>{t("common.category")}</TableHead>
             <TableHead>{t("tx.account")}</TableHead>
             <TableHead>{t("tx.col.description")}</TableHead>
@@ -78,7 +79,7 @@ export function TransactionTable({
           {transactions.map((transaction, index) => (
             <Fragment key={transaction.id}>
             {dayStarts.has(transaction.id) && (
-              <TableRow className="border-0 hover:bg-transparent"><TableCell colSpan={7} className="px-0 py-1">
+              <TableRow className="border-0 hover:bg-transparent"><TableCell colSpan={6} className="day-cell px-0">
                 <DayHeader desktop group={dayStarts.get(transaction.id)!} />
               </TableCell></TableRow>
             )}
@@ -90,15 +91,15 @@ export function TransactionTable({
                   disabled={transaction.investmentSale}
                   checked={selectedIds.has(transaction.id)}
                   onChange={() => onToggleSelect(transaction.id)}
-                  aria-label={t("tx.bulk.selectRow")}
+                  aria-label={t("tx.bulk.selectRow") + " · " + formatDate(transaction.date)}
                 />
               </TableCell>
-              <TableCell>{formatDate(transaction.date)}</TableCell>
+              {!grouped && <TableCell>{formatDate(transaction.date)}</TableCell>}
               {/* Long names are cut rather than allowed to push the
                   actions column out of the card: between a phone and
                   a wide window the table had more columns than room. */}
               <TableCell>
-                <span className="flex max-w-[11rem] items-center gap-2">
+                <span title={transaction.category.label} className="flex max-w-[11rem] items-center gap-2 xl:max-w-[14rem]">
                   <span
                     className="flex size-5 shrink-0 items-center justify-center rounded-md text-white"
                     style={{ backgroundColor: transaction.category.color }}
@@ -109,16 +110,16 @@ export function TransactionTable({
                 </span>
               </TableCell>
               <TableCell>
-                <span className="block max-w-[9rem] truncate">{transaction.account.label}</span>
+                <span title={transaction.account.label} className="block max-w-[9rem] truncate xl:max-w-[12rem]">{transaction.account.label}</span>
               </TableCell>
               <TableCell className="text-muted-foreground">
-                <span className="block max-w-[12rem] truncate">
+                <span title={transaction.description ?? undefined} className="block max-w-[12rem] truncate xl:max-w-[16rem]">
                   {transaction.investmentSale && <span className="block text-xs text-primary">{t("rev.sale")}</span>}
                   {transaction.description ?? "—"}
-                  {transaction.original && <div className="num text-xs text-muted-foreground">{transaction.original.amount} {transaction.original.currency}</div>}
+                  {transaction.original && <span className="num block text-xs text-muted-foreground">{formatCurrency(transaction.original.amount, transaction.original.currency)}</span>}
                 </span>
                 {(transaction.tags?.length || transaction.splitGroupId) && (
-                  <span className="mt-1 flex flex-wrap gap-1">
+                  <span className="mt-1 flex max-w-[12rem] flex-wrap gap-1 [overflow-wrap:anywhere] xl:max-w-[16rem]">
                     {transaction.splitGroupId ? (
                       <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
                         {t("tx.split.badge")}
@@ -136,6 +137,7 @@ export function TransactionTable({
                 )}
               </TableCell>
               <TableCell
+                data-testid="tx-row-amount"
                 className={
                   transaction.type === "INCOME"
                     ? "text-right font-semibold text-success"

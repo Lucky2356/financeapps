@@ -127,6 +127,8 @@ export const en: Messages = {
   "pay.until": "{days} to payday ({date})",
   "pay.tomorrow": "Payday tomorrow, {date}",
   "pay.dailyHead": "Paid every day",
+  "pay.perDay": "Daily average",
+  "pay.available": "Available until payday",
   "pay.free": "Available {amount} · average {perDay} per day",
   "pay.freeTomorrow": "Free until tomorrow: {amount}",
   "pay.short": "Short of {amount} before payday",

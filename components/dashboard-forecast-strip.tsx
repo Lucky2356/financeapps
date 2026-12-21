@@ -46,10 +46,10 @@ export function DashboardForecastStrip({ forecast }: { forecast: ForecastData })
         <p className="mt-3 text-sm text-muted-foreground">{t("dfs.noUpcoming")}</p>
       )}
 
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-4">
+      <div className="mt-4 grid gap-3 rounded-xl bg-muted/50 p-3 min-[410px]:grid-cols-2">
         <div>
           <p className="text-xs text-muted-foreground">{t("dfs.forecast30")}</p>
-          <p className="num mt-1 truncate text-base font-semibold">
+          <p className="num mt-1 [overflow-wrap:anywhere] text-base font-semibold">
             {formatCurrency(forecast.forecast30dBalance, forecast.currency)}
           </p>
         </div>
@@ -57,7 +57,7 @@ export function DashboardForecastStrip({ forecast }: { forecast: ForecastData })
           <p className="text-xs text-muted-foreground">{t("dfs.plannedFlow")}</p>
           <p
             className={cn(
-              "num mt-1 truncate text-base font-semibold",
+              "num mt-1 [overflow-wrap:anywhere] text-base font-semibold",
               net30 >= 0 ? "text-success" : "text-destructive"
             )}
           >

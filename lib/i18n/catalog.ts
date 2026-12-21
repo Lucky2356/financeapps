@@ -144,6 +144,8 @@ const ru: Messages = {
   "pay.until": "До зарплаты {days} ({date})",
   "pay.tomorrow": "Зарплата завтра, {date}",
   "pay.dailyHead": "Зарплата каждый день",
+  "pay.perDay": "В среднем в день",
+  "pay.available": "Свободно до зарплаты",
   "pay.free": "Свободно {amount} · в среднем {perDay} в день",
   "pay.freeTomorrow": "До завтра свободно {amount}",
   "pay.short": "До зарплаты не хватает {amount}",

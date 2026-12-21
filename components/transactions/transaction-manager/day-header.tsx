@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import type { groupByDay } from "@/lib/transactions/day-groups";
@@ -25,7 +26,10 @@ export function DayHeader({ group, desktop = false }: { desktop?: boolean; group
     <div className={desktop ? "bg-card" : "sticky-under-topbar z-10 bg-card"}>
     <div
       data-testid={desktop ? "day-total" : "day-header"}
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary px-2 py-1.5 min-[380px]:px-3 min-[380px]:py-2 text-sm font-semibold text-foreground"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary px-2 py-1.5 text-sm font-semibold text-foreground min-[380px]:px-3",
+        desktop ? "py-1" : "min-[380px]:py-2"
+      )}
     >
       <span className="min-w-0 truncate">
         {label}

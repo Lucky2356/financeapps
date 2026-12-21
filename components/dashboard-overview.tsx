@@ -50,12 +50,16 @@ export function metricHref(key: string, today: Date = new Date()): string | unde
 export function DashboardOverview({
   data,
   afterCapital,
+  reportLinks,
+  recaps,
   includeTransfers = false,
   loading = false
 }: {
   data: DashboardData;
   loading?: boolean;
   afterCapital?: React.ReactNode;
+  reportLinks?: React.ReactNode;
+  recaps?: React.ReactNode;
   includeTransfers?: boolean;
 }) {
   const { t } = useI18n();
@@ -119,7 +123,7 @@ export function DashboardOverview({
       />
 
       {afterCapital}
-      <StatGrid title={t("dash.widget.overview")}>
+      <StatGrid title={t("dash.widget.overview")} actions={reportLinks}>
         {tiles.map((tile) => (
           <StatTile
             key={tile.key ?? tile.title}
@@ -134,6 +138,7 @@ export function DashboardOverview({
           />
         ))}
       </StatGrid>
+      {recaps}
 
       {/* Health keeps its dial: the score is a judgement, not a figure, and the
           sentence under it is what makes it actionable. Tapping it opens the

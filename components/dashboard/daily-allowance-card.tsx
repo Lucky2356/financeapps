@@ -63,7 +63,7 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
     <Card data-testid="daily-allowance">
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-[4.5rem] w-full items-center gap-2 rounded-2xl px-3 py-2.5 sm:gap-3 sm:px-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
       >
@@ -87,7 +87,7 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
                 : t("allow.perDayShort")}
           </span>
         </span>
-        <span className={cn("shrink-0 text-base font-semibold tabular-nums", TONE[data.status])}>
+        <span className={cn("min-w-0 max-w-[48%] text-right text-lg font-semibold tabular-nums [overflow-wrap:anywhere]", TONE[data.status])}>
           <AnimatedMoney value={Math.max(data.leftToday, 0)} currency={currency} />
         </span>
         <ChevronDown

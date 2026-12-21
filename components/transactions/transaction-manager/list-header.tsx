@@ -62,7 +62,7 @@ export function TransactionListHeader({
     </Select>
   );
   return (
-    <CardHeader className="ledger-head gap-1.5 space-y-0 max-sm:p-2 sm:gap-2 sm:py-3">
+    <CardHeader className="ledger-head gap-0.5 space-y-0 max-sm:p-2 max-sm:pb-0 sm:gap-2 sm:py-3">
       {/* Every way of adding something — an operation, a transfer, a split
           receipt — is the round "+" button. What stands here instead are
           the filters that decide which rows are below. */}
@@ -89,6 +89,11 @@ export function TransactionListHeader({
           className="flex min-h-11 min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium text-primary sm:hidden"
         >
           {t("ux.totals")} ({visibleCount}){" "}
+          {!expanded && (
+            <span className={`num ml-auto min-w-0 text-right [overflow-wrap:anywhere] ${net >= 0 ? "text-success" : "text-destructive"}`}>
+              {net > 0 ? "+" : ""}{formatCurrency(net, pageData.currency)}
+            </span>
+          )}
           <ChevronDown aria-hidden className={expanded ? "size-4 rotate-180" : "size-4"} />
         </button>
         <p
