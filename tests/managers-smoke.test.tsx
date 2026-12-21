@@ -20,6 +20,7 @@ vi.mock("sonner", () => ({
 import { BudgetManager } from "@/components/budgets/budget-manager";
 import { RecurringManager } from "@/components/recurring/recurring-manager";
 import { InvestmentsView } from "@/components/investments/investments-view";
+import { clearPageData } from "@/lib/api/page-data-cache";
 import { renderWithConfirm } from "./ui-helpers";
 
 const budgetData: BudgetsPageData = {
@@ -62,6 +63,7 @@ const investmentData: InvestmentData = {
 };
 
 beforeEach(() => {
+  clearPageData();
   vi.clearAllMocks();
   apiClientMock.get.mockImplementation((path: string) => {
     if (path.startsWith("/budgets")) return Promise.resolve(budgetData);
@@ -88,7 +90,18 @@ describe("manager smoke tests", () => {
     render(<InvestmentsView data={investmentData} />);
     // Redesigned screen is tabbed; the securities picker now lives under the
     // Market tab (alongside the watchlist) instead of at the top of a long scroll.
-    fireEvent.click(screen.getByRole("button", { name: "Рынок" }));
+    expect(screen.getByRole("status", { name: /Загрузка инвестиций/ })).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(await screen.findByRole("button", { name: "Рынок" }));
     expect(await screen.findByText("Подбор бумаг для портфеля")).toBeInTheDocument();
+  });
+
+  it("InvestmentsView offers retry after a failed first read and restores navigation", async () => {
+    apiClientMock.get.mockRejectedValueOnce(new Error("Cannot read portfolio"));
+    render(<InvestmentsView data={investmentData} />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Рынок" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+    expect(await screen.findByRole("button", { name: "Рынок" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
