@@ -2,7 +2,7 @@
 // и напоминание за неделю до конца — чтобы деньги не легли под «пролонгацию
 // на новых условиях» (обычно — под меньший процент).
 
-import { earnsInterest, interestSchedule, type InterestAccount } from "@/lib/accounts/interest";
+import { earnsInterest, interestSchedule, yearDays, type InterestAccount } from "@/lib/accounts/interest";
 import { roundMoney } from "@/lib/utils";
 
 const DAY_MS = 86_400_000;
@@ -32,18 +32,11 @@ export function depositOutlook(
   const endsOn = account.depositEndsOn ?? null;
   const daysLeft = endsOn ? Math.round(dayOfIso(endsOn) - dayOf(today)) : null;
   if (daysLeft !== null && daysLeft < 0) return null;
-  const horizon = daysLeft ?? 365;
+  const horizon = daysLeft ?? yearDays(today);
   const schedule = interestSchedule(account, today, horizon);
-  let untilEnd = schedule.reduce((sum, accrual) => sum + accrual.amount, 0);
+  const untilEnd = schedule.reduce((sum, accrual) => sum + accrual.amount, 0);
   // Хвост после последней капитализации до конца вклада — простые проценты.
-  if (endsOn && daysLeft !== null) {
-    const lastDay = schedule.length ? dayOfIso(schedule[schedule.length - 1].date) : dayOf(today);
-    const tail = dayOfIso(endsOn) - lastDay;
-    if (tail > 0) {
-      untilEnd += ((account.balance + untilEnd) * (account.interestRate ?? 0) * tail) / 100 / 365;
-    }
-  }
-  const months = Math.max(horizon / 30.4375, 1);
+  const months = daysLeft === null ? 12 : Math.max(horizon / 30.4375, 1);
   return {
     monthly: roundMoney(untilEnd / months),
     endsOn,

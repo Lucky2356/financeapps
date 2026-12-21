@@ -50,9 +50,9 @@
        stay dark enough for it — a rule the plain --primary cannot express. */
     --hero-from: 249 48% 38%;
     --hero-to: 252 52% 56%;
-    --success: 168 52% 32%;
+    --success: 169 54% 27%;
     --success-foreground: 0 0% 100%;
-    --warning: 36 78% 42%;
+    --warning: 34 83% 28%;
     --warning-foreground: 0 0% 100%;
     --info: 249 45% 45%;
     --info-foreground: 0 0% 100%;
@@ -508,11 +508,6 @@
     .ledger-search #tx-search::placeholder { color: transparent; }
     .ledger-search .ledger-placeholder { display: block; }
     .ledger-query:focus-within .ledger-placeholder { display: none; }
-    .ledger-tools[data-open="false"] .ledger-options,
-    .ledger-tools[data-open="false"] [data-testid="filter-chips"],
-    .ledger-head:has(.ledger-tools[data-open="false"]) [data-testid="tx-sort"] {
-      display: none;
-    }
   }
   .sticky-under-topbar {
     position: sticky;

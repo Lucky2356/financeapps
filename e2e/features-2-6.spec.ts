@@ -30,6 +30,7 @@ test("сверка с банком: разница записывается, и 
   await seedExampleData(page);
   await openSettled(page, "/accounts");
 
+  await page.getByTestId("account-actions").first().click();
   await page.getByTestId("reconcile-open").first().click();
   const dialog = page.getByTestId("reconcile-dialog");
   await expect(dialog).toBeVisible();
@@ -39,6 +40,7 @@ test("сверка с банком: разница записывается, и 
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 
   // Тот же счёт ещё раз: теперь сходится.
+  await page.getByTestId("account-actions").first().click();
   await page.getByTestId("reconcile-open").first().click();
   await expect(dialog).toBeVisible();
   await dialog.getByTestId("reconcile-bank").fill("1");

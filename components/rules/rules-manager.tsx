@@ -111,7 +111,7 @@ export function RulesManager() {
           <div className="space-y-2">
             <Label>{t("common.category")}</Label>
             <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("common.category")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

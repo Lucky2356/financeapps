@@ -63,7 +63,7 @@ function PayForm({
   onDone: () => Promise<void>;
 }) {
   const { t } = useI18n();
-  const scheduled = Math.min(debt.minPayment, debt.balance) || debt.balance;
+  const scheduled = Math.min(debt.remainingDue ?? debt.minPayment, debt.balance) || debt.balance;
   const [amount, setAmount] = useState(scheduled > 0 ? String(scheduled) : "");
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
   const [accountId, setAccountId] = useState(debt.paymentAccountId ?? "");
@@ -124,7 +124,7 @@ function PayForm({
         <DialogDescription>
           {t("debt.pay.lead", {
             balance: formatCurrency(debt.balance, debt.currency),
-            payment: formatCurrency(debt.minPayment, debt.currency)
+            payment: formatCurrency(scheduled, debt.currency)
           })}
         </DialogDescription>
       </DialogHeader>
@@ -145,7 +145,7 @@ function PayForm({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setAmount(String(Math.min(debt.minPayment, debt.balance)))}
+              onClick={() => setAmount(String(scheduled))}
             >
               {t("debt.pay.scheduled")}
             </Button>

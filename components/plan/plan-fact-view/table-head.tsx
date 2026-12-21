@@ -40,7 +40,7 @@ export function TotalHead() {
         <Head key={key} className={cn("text-right font-semibold", index === 0 && "border-l")}>
           <span className="flex flex-col items-end leading-tight">
             <span>{t("plan.total")}</span>
-            <span className="text-[10px] font-normal text-muted-foreground/80">{t(key)}</span>
+            <span className="text-xs font-normal text-muted-foreground">{t(key)}</span>
           </span>
         </Head>
       ))}

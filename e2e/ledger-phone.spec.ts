@@ -106,7 +106,43 @@ for (const width of [360, 390, 430, 1265]) {
     if (width < 768) {
       await expect(page.getByTestId("tx-sort")).toBeHidden();
       await filters.locator(".ledger-toggle").click();
-      await expect(page.getByTestId("tx-sort")).toBeVisible();
+      const panel = page.getByTestId("mobile-filters");
+      await expect(panel).toBeVisible();
+      await expect(panel.getByTestId("tx-sort")).toBeVisible();
+      // Compare coordinates after the dialog finishes scaling in.
+      await panel.evaluate(async el => {
+        await Promise.all(el.getAnimations().map(animation => animation.finished));
+      });
+      const bounds = await panel.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      const dates = await panel
+        .locator("input[type=date]")
+        .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
+      expect(dates).toHaveLength(2);
+      expect(Math.abs(dates[0].width - dates[1].width)).toBeLessThanOrEqual(1);
+      expect(dates[0].y).toBe(dates[1].y);
+      const right = dates[1].right;
+      const category = panel.getByRole("button", { name: "Категория" });
+      for (const field of [
+        category,
+        panel.getByTestId("tx-sort"),
+        panel.getByRole("combobox").nth(1)
+      ]) {
+        const box = await field.boundingBox();
+        expect(Math.abs(box!.x + box!.width - right)).toBeLessThanOrEqual(1);
+      }
+      await category.click();
+      await expect(panel.getByTestId("category-filter-menu")).toBeVisible();
+      await category.click();
+      await panel.getByRole("button", { name: /^Период/ }).click();
+      await expect(panel.getByTestId("more-filters-panel")).toBeVisible();
+      await panel.getByRole("button", { name: "Всё время", exact: true }).click();
+      await panel.getByRole("button", { name: "Готово" }).click();
+      await expect(panel).toBeHidden();
+      await expect(filters.locator(".ledger-toggle")).toContainText("Всё время");
+      await expect(page.getByTestId("day-header").first()).toBeInViewport();
+      return;
     } else await filters.getByTestId("tx-period-toggle").click();
     let edges = await rightEdges(page);
     await expect(async () => {
@@ -122,7 +158,9 @@ for (const width of [360, 390, 430, 1265]) {
 
       // Кнопка фильтров — между заголовком и категориями, в одном ряду с ними.
       const title = (await filters.getByTestId("tx-period-toggle").boundingBox())!;
-      const gear = (await filters.getByRole("button", { name: "Фильтры", exact: true }).boundingBox())!;
+      const gear = (await filters
+        .getByRole("button", { name: "Фильтры", exact: true })
+        .boundingBox())!;
       const category = (await filters.getByRole("button", { name: "Категория" }).boundingBox())!;
       expect(gear.x).toBeGreaterThanOrEqual(title.x + title.width);
       expect(gear.x + gear.width).toBeLessThanOrEqual(category.x);
@@ -173,30 +211,5 @@ for (const width of [360, 390, 430, 1265]) {
     }).toPass({ timeout: 15_000 });
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
-
-    // Телефон: долистали так, что кнопка у самого низа, над нижней панелью
-    // навигации. Вниз места нет — панель раскрывается вверх, а не под панель.
-    if (width < 768) {
-      await expect(async () => {
-        await gearButton.evaluate((el) => {
-          const nav = document.querySelector("nav[aria-label]:last-of-type");
-          const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight;
-          const box = el.getBoundingClientRect();
-          window.scrollBy({ top: box.bottom - (navTop - 8), behavior: "instant" });
-        });
-        if (!(await panel.isVisible())) await gearButton.click();
-        await expect(panel).toBeVisible({ timeout: 2_000 });
-        const hidden = await panel.evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return [
-            [r.left + 4, r.top + 4],
-            [r.left + 4, r.bottom - 4]
-          ].filter(([x, y]) => !el.contains(document.elementFromPoint(x, y))).length;
-        });
-        if (hidden) await page.keyboard.press("Escape");
-        expect(hidden).toBe(0);
-      }).toPass({ timeout: 15_000 });
-      await page.keyboard.press("Escape");
-    }
   });
 }

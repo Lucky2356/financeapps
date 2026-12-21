@@ -90,6 +90,54 @@ describe("две машины через сервер", () => {
     await desktop.sync.flush();
   });
 
+  for (const consecutive of [true, false]) {
+    it(
+      consecutive
+        ? "плановая операция после синхронизации"
+        : "одно списание после автономного проведения на двух устройствах",
+      async () => {
+        const account = (await phone.app.get("/accounts")).accounts[0];
+        const d = new Date();
+        const day = [
+          d.getFullYear(),
+          String(d.getMonth() + 1).padStart(2, "0"),
+          String(d.getDate()).padStart(2, "0")
+        ].join("-");
+        await phone.app.post("/recurring", {
+          amount: "5000",
+          type: "EXPENSE",
+          accountId: account.id,
+          categoryId: "cat-food",
+          frequency: "MONTHLY",
+          nextDate: day,
+          isActive: "true"
+        });
+        await phone.sync.flush();
+        await desktop.sync.flush();
+        const action = (device: Device) => device.app.post("/recurring/materialize-all", {});
+        if (consecutive) {
+          await action(phone);
+          await phone.sync.flush();
+          await desktop.sync.flush();
+          await action(desktop);
+        } else {
+          await Promise.all([action(phone), action(desktop)]);
+        }
+        for (let i = 0; i < 2; i++) {
+          await phone.sync.flush();
+          await desktop.sync.flush();
+        }
+        for (const device of [phone, desktop]) {
+          const snapshot = await device.app.get("/accounts");
+          const tx = await device.app.get("/transactions?period=all");
+          expect
+            .soft([snapshot.accounts[0].balance, tx.transactions.length, device.conflicts.length])
+            .toEqual([45000, 1, 0]);
+        }
+      }
+    );
+  }
+
   it("на сервер уезжает нечитаемое", async () => {
     await addExpense(phone, "обед", 700);
     await phone.sync.flush();

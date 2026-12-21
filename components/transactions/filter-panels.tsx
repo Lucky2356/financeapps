@@ -70,6 +70,9 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
   useEffect(() => {
     if (!open) return;
     function onPointer(event: PointerEvent) {
+      // An inline section in the phone dialog must not move the pressed
+      // control between pointerdown and click.
+      if (ref.current?.closest('[data-testid="mobile-filters"]')) return;
       if (!ref.current?.contains(event.target as Node)) close();
     }
     function onKey(event: KeyboardEvent) {
@@ -101,7 +104,7 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
 function usePlacement(anchor: RefObject<HTMLElement | null>, align: "start" | "end" = "end") {
   return useCallback(
     (node: HTMLDivElement | null) => {
-      if (!node) return;
+      if (!node || node.closest('[data-testid="mobile-filters"]')) return;
       const place = () => {
         const box = anchor.current?.getBoundingClientRect();
         if (!box) return;
@@ -152,12 +155,14 @@ const TRIGGER =
 // applies on the spot too; the panel closes by clicking away from it.
 export function MoreFilters({
   defaultLimit,
+  draft = false,
   paramsString,
   count,
   onGo,
   onSetParam
 }: {
   defaultLimit: number;
+  draft?: boolean;
   paramsString: string;
   count: number;
   onGo: (next: URLSearchParams | string) => void;
@@ -197,17 +202,19 @@ export function MoreFilters({
     .sort((a, b) => Number(a) - Number(b));
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative max-md:order-last" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label={t("tx.filters")}
-        className={cn(TRIGGER, "min-w-11 md:min-w-9 justify-center px-2.5")}
+        aria-label={
+          draft ? [t("tx.period"), t("common.amount"), t("tx.tag")].join(" · ") : t("tx.filters")
+        }
+        className={cn(TRIGGER, "min-w-11 md:min-w-9 justify-center px-2.5 max-md:w-full")}
       >
         <SlidersHorizontal className="hidden size-4 md:block" />
         <span className="md:hidden" aria-hidden>
-          •••
+          {t("tx.period")} · {t("common.amount")} · {t("tx.tag")}
         </span>
         {count > 0 ? (
           <span className="num inline-flex min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 text-xs font-semibold text-primary">
@@ -219,7 +226,7 @@ export function MoreFilters({
         <div
           ref={panel}
           data-testid="more-filters-panel"
-          className="absolute right-0 z-50 mt-1 w-[19rem] max-w-[calc(100vw-1rem)] space-y-3 rounded-md border bg-popover p-3 text-popover-foreground shadow-lg"
+          className="max-md:static max-md:w-full max-md:shadow-none absolute right-0 z-50 mt-1 w-[19rem] max-w-[calc(100vw-1rem)] space-y-3 rounded-md border bg-popover p-3 text-popover-foreground shadow-lg"
         >
           {/* The dates themselves are on the bar; these only fill them in. */}
           <div className="space-y-1.5">
@@ -254,8 +261,12 @@ export function MoreFilters({
                 inputMode="decimal"
                 placeholder="0"
                 className="h-9"
-                value={minAmount}
-                onChange={(event) => setMinAmount(event.target.value)}
+                value={draft ? (params.get("minAmount") ?? "") : minAmount}
+                onChange={(event) =>
+                  draft
+                    ? onSetParam("minAmount", event.target.value)
+                    : setMinAmount(event.target.value)
+                }
               />
             </div>
             <div className="space-y-1.5">
@@ -270,8 +281,12 @@ export function MoreFilters({
                 inputMode="decimal"
                 placeholder="∞"
                 className="h-9"
-                value={maxAmount}
-                onChange={(event) => setMaxAmount(event.target.value)}
+                value={draft ? (params.get("maxAmount") ?? "") : maxAmount}
+                onChange={(event) =>
+                  draft
+                    ? onSetParam("maxAmount", event.target.value)
+                    : setMaxAmount(event.target.value)
+                }
               />
             </div>
             <div className="space-y-1.5">
@@ -281,8 +296,10 @@ export function MoreFilters({
               <Input
                 id="flt-tag"
                 className="h-9"
-                value={tag}
-                onChange={(event) => setTag(event.target.value)}
+                value={draft ? (params.get("tag") ?? "") : tag}
+                onChange={(event) =>
+                  draft ? onSetParam("tag", event.target.value) : setTag(event.target.value)
+                }
                 placeholder={t("tx.tagPlaceholder")}
               />
             </div>
@@ -399,7 +416,7 @@ export function CategoryFilter({
         <div
           ref={panel}
           data-testid="category-filter-menu"
-          className="absolute left-0 z-50 mt-1 max-h-72 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg"
+          className="max-md:static max-md:w-full max-md:shadow-none absolute left-0 z-50 mt-1 max-h-72 w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg"
         >
           {categories.length === 0 ? (
             <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("tx.allCategories")}</p>
@@ -439,7 +456,7 @@ export function CategoryFilter({
                           role="option"
                           aria-selected={active}
                           onClick={() => toggle(category.id)}
-                          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+                          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-primary/10"
                         >
                           <span
                             className={cn(
@@ -477,7 +494,7 @@ function BulkButton({ onClick, children }: { onClick: () => void; children: Reac
     <button
       type="button"
       onClick={onClick}
-      className="rounded-sm px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-accent"
+      className="rounded-sm px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
     >
       {children}
     </button>

@@ -183,14 +183,23 @@ export function upsertTransaction(
     const tripTag = tripTagFor(state, storedTransactionDate(input.date).slice(0, 10));
     if (tripTag && !tags.includes(tripTag)) tags.push(tripTag);
   }
+  const date = storedTransactionDate(input.date);
+  // One occurrence has the same identity on every device. A retry must not
+  // replace a user edit or debit the account a second time.
+  const occurrence = recurringId ? "tx-plan-" + recurringId + "-" + date.slice(0, 10) : undefined;
+  if (occurrence) {
+    const posted = state.transactions.find(row => row.id === occurrence ||
+      (row.recurringId === recurringId && row.date === date && !row.id.startsWith("tx-plan-")));
+    if (posted) return posted;
+  }
   const transaction: TransactionRow & { recurringId?: string } = {
-    id: method === "PUT" && input.id ? input.id : id("tx"),
+    id: method === "PUT" && input.id ? input.id : occurrence ?? id("tx"),
     amount,
     ...(original ? { original } : {}),
     ...(previous?.transferRate ? { transferRate: previous.transferRate } : {}),
     type,
     // The calendar day, always stored the same way — see storedTransactionDate.
-    date: storedTransactionDate(input.date),
+    date,
     description: input.description?.trim() || null,
     account: { id: account.id, label: account.name },
     category: {
@@ -234,7 +243,7 @@ export function upsertTransaction(
     ...(previous?.createdAt
       ? { createdAt: previous.createdAt }
       : method === "POST"
-        ? { createdAt: new Date().toISOString() }
+        ? { createdAt: occurrence ? date : new Date().toISOString() }
         : {})
   };
 

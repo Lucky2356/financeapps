@@ -197,7 +197,7 @@ export function GoalManager({ data }: { data: GoalsPageData }) {
                 </CardHeader>
                 <CardContent>
                   <Progress
-                    value={goal.progress}
+                    aria-label={goal.title} value={goal.progress}
                     indicatorClassName={goal.progress >= 100 ? "bg-success" : undefined}
                   />
                   {goal.progress >= 100 ? (

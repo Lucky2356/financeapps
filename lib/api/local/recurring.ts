@@ -20,6 +20,27 @@ import { upsertTransaction, accountsPage } from "@/lib/api/local/ledger";
 import { budgetRows } from "@/lib/api/local/budgets";
 import { apiText, moneyRangeText } from "@/lib/i18n/api-text";
 
+// Wall-clock midnight intentionally has no offset. A schedule follows the
+// selected calendar day even after a move to a different time zone.
+function scheduledDay(date: Date) {
+  return todayDay(date) + "T00:00:00";
+}
+
+// Legacy templates stored an instant. If their saved month anchor proves
+// that midnight moved across the date line, recover the original calendar day.
+// A weekly template has no such evidence, so leave its legacy instant alone.
+function scheduledDate(item: { nextDate: string; dayOfMonth?: number }) {
+  const local = localCalendarDate(item.nextDate);
+  const anchor = item.dayOfMonth;
+  if (!anchor || !item.nextDate.endsWith("Z")) return local;
+  for (const delta of [0, -1, 1]) {
+    const candidate = new Date(local.getFullYear(), local.getMonth(), local.getDate() + delta);
+    const last = new Date(candidate.getFullYear(), candidate.getMonth() + 1, 0).getDate();
+    if (candidate.getDate() === Math.min(anchor, last)) return candidate;
+  }
+  return local;
+}
+
 export function upsertRecurring(state: LocalState, body: unknown, method: "POST" | "PUT") {
   const input = toFormObject(body);
   const previous =
@@ -69,7 +90,7 @@ export function upsertRecurring(state: LocalState, body: unknown, method: "POST"
     previous &&
     previous.frequency === frequency &&
     frequency !== "WEEKLY" &&
-    todayDay(new Date(previous.nextDate)) === String(input.nextDate).trim()
+    todayDay(scheduledDate(previous)) === String(input.nextDate).trim()
       ? anchorDayOf(previous)
       : dayOfMonthFrom(input.nextDate);
   // Недельному число месяца не записывается (см. выше).
@@ -100,7 +121,7 @@ export function upsertRecurring(state: LocalState, body: unknown, method: "POST"
       amount,
       type,
       frequency,
-      nextDate: nextDateInput.toISOString(),
+      nextDate: scheduledDay(nextDateInput),
       ...storedDay,
       description,
       isActive,
@@ -131,7 +152,7 @@ export function upsertRecurring(state: LocalState, body: unknown, method: "POST"
     amount,
     type,
     frequency,
-    nextDate: nextDateInput.toISOString(),
+    nextDate: scheduledDay(nextDateInput),
     ...storedDay,
     description,
     isActive,
@@ -161,7 +182,7 @@ export function materializeRecurring(state: LocalState, body: unknown) {
   const service = new RecurringTransactionService();
   const anchorDay = anchorDayOf(recurring);
   const status = service.getStatus({
-    nextDate: new Date(recurring.nextDate),
+    nextDate: scheduledDate(recurring),
     frequency: recurring.frequency,
     isActive: recurring.isActive,
     anchorDay
@@ -174,7 +195,7 @@ export function materializeRecurring(state: LocalState, body: unknown) {
         type: recurring.type,
         accountId: recurring.account.id,
         categoryId: recurring.category.id,
-        date: dueDate.toISOString(),
+        date: todayDay(dueDate),
         description: recurring.description ?? withCurrentNames(state, recurring).category.label
       },
       "POST",
@@ -188,13 +209,13 @@ export function materializeRecurring(state: LocalState, body: unknown) {
     item.id === recurring.id
       ? {
           ...item,
-          nextDate: status.nextDateAfterRun.toISOString(),
+          nextDate: scheduledDay(status.nextDateAfterRun),
           ...dayOfMonthFor(item, anchorDay),
           isDue: false
         }
       : item
   );
-  return { created: status.dueDates.length, nextDate: status.nextDateAfterRun.toISOString() };
+  return { created: status.dueDates.length, nextDate: scheduledDay(status.nextDateAfterRun) };
 }
 
 // Materializes every currently-due active template at once (used by opt-in
@@ -207,7 +228,7 @@ export function materializeAllDue(state: LocalState) {
     if (!recurring.isActive) continue;
     const anchorDay = anchorDayOf(recurring);
     const status = service.getStatus({
-      nextDate: new Date(recurring.nextDate),
+      nextDate: scheduledDate(recurring),
       frequency: recurring.frequency,
       isActive: recurring.isActive,
       anchorDay
@@ -227,7 +248,7 @@ export function materializeAllDue(state: LocalState) {
             type: recurring.type,
             accountId: recurring.account.id,
             categoryId: recurring.category.id,
-            date: dueDate.toISOString(),
+            date: todayDay(dueDate),
             description: recurring.description ?? withCurrentNames(state, recurring).category.label
           },
           "POST",
@@ -245,7 +266,7 @@ export function materializeAllDue(state: LocalState) {
       item.id === recurring.id
         ? {
             ...item,
-            nextDate: status.nextDateAfterRun.toISOString(),
+            nextDate: scheduledDay(status.nextDateAfterRun),
             ...dayOfMonthFor(item, anchorDay),
             isDue: false
           }
@@ -262,7 +283,7 @@ export function recurringPage(state: LocalState): RecurringTransactionsPageData 
     state.recurringTransactions.map((stored) => {
       const item = withCurrentNames(state, stored);
       const status = service.getStatus({
-        nextDate: new Date(item.nextDate),
+        nextDate: scheduledDate(item),
         frequency: item.frequency,
         isActive: item.isActive,
         anchorDay: anchorDayOf(item)
@@ -270,6 +291,7 @@ export function recurringPage(state: LocalState): RecurringTransactionsPageData 
       const base = baseAmountOf(item, context);
       return {
         ...item,
+        nextDate: scheduledDay(scheduledDate(item)),
         daysUntilNext: status.daysUntilNext,
         isDue: status.isDue,
         ...(base === item.amount ? {} : { baseAmount: base })

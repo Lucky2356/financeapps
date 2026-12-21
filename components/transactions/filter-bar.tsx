@@ -5,6 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,6 +36,7 @@ import {
   type ChipKind,
   type PeriodPresetId
 } from "@/lib/transactions/filter-chips";
+import { parseSort, type TxSort } from "@/lib/transactions/sort";
 import { parseCategoryIds } from "@/lib/transactions/filter";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +59,7 @@ export function TransactionFilterBar({
   accounts,
   defaultLimit,
   currency,
+  mobileSort,
   title
 }: {
   categories: CategoryOption[];
@@ -59,18 +68,26 @@ export function TransactionFilterBar({
   defaultLimit: number;
   /** The heading of the filters card — the gear and "clear" share its row. */
   title?: ReactNode;
+  mobileSort?: (selected: string, change: (value: TxSort) => void) => ReactNode;
 }) {
   const { t } = useI18n();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const paramsString = searchParams.toString();
+  const url = useSearchParams();
+  const [draft, setDraft] = useState<string | null>(null);
+  const toolsOpen = Boolean(mobileSort) && draft !== null;
+  const paramsString = toolsOpen ? draft! : url.toString();
+  const searchParams = new URLSearchParams(paramsString);
 
   const go = useCallback(
     (next: URLSearchParams | string) => {
       const query = typeof next === "string" ? next : next.toString();
+      if (toolsOpen) {
+        setDraft(query);
+        return;
+      }
       router.push(query ? `/transactions?${query}` : "/transactions");
     },
-    [router]
+    [router, toolsOpen]
   );
   const setParam = useCallback(
     (key: string, value: string) => go(withFilter(new URLSearchParams(paramsString), key, value)),
@@ -85,14 +102,14 @@ export function TransactionFilterBar({
   // into the URL rather than assumed, so the dates in the fields, the chips, the
   // list and any link copied out of here all agree on what is being shown.
   useEffect(() => {
-    if (!periodIsUnset(new URLSearchParams(paramsString))) return;
+    if (toolsOpen || !periodIsUnset(new URLSearchParams(paramsString))) return;
     const month = periodRange("thisMonth");
     if (!month) return;
     const next = new URLSearchParams(paramsString);
     next.set("from", month.from);
     next.set("to", month.to);
     router.replace(`/transactions?${next.toString()}`);
-  }, [paramsString, router]);
+  }, [paramsString, router, toolsOpen]);
 
   const preset = periodPresetOf(searchParams);
   const chips = describeFilters(searchParams, {
@@ -101,37 +118,36 @@ export function TransactionFilterBar({
     label: (kind, value) => chipLabel(t, kind, value, preset, currency)
   });
   const count = activeFilterCount(searchParams);
-  const [toolsOpen, setToolsOpen] = useState(false);
+
   const monthOnly = preset === "thisMonth" && chips.length === 1 && count <= 1;
   const selectedCategories = parseCategoryIds(searchParams.get("categoryId"));
   const type = searchParams.get("type") ?? "ALL";
   const accountId = searchParams.get("accountId") || ALL_OPTION;
 
-  return (
-    <div
-      data-open={toolsOpen}
-      data-month={monthOnly}
-      className="ledger-tools grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
-    >
-      <div className="ledger-options flex min-h-9 min-w-0 items-center gap-2">
+  const controls = (
+    <>
+      <div className="ledger-options flex min-h-9 min-w-0 flex-col gap-2 md:flex-row md:items-center">
         {title ? <div className="sr-only">{title}</div> : null}
 
-        <button
-          type="button"
-          aria-label={t("ux.period")}
-          title={t("ux.period")}
-          aria-expanded={expanded}
-          data-testid="tx-period-toggle"
-          onClick={() => setExpanded(!expanded)}
-          className={cn(
-            "inline-flex h-11 min-w-11 md:h-9 md:min-w-9 shrink-0 items-center justify-center gap-2 rounded-md border px-2 text-sm",
-            expanded && "border-primary bg-primary/10 text-primary"
-          )}
-        >
-          <CalendarDays className="size-4" />
-          <span className="hidden min-[360px]:inline md:hidden xl:inline">{t("tx.period")}</span>
-        </button>
+        {!mobileSort && (
+          <button
+            type="button"
+            aria-label={t("ux.period")}
+            title={t("ux.period")}
+            aria-expanded={expanded}
+            data-testid="tx-period-toggle"
+            onClick={() => setExpanded(!expanded)}
+            className={cn(
+              "inline-flex h-11 min-w-11 md:h-9 md:min-w-9 shrink-0 items-center justify-center gap-2 rounded-md border px-2 text-sm",
+              expanded && "border-primary bg-primary/10 text-primary"
+            )}
+          >
+            <CalendarDays className="size-4" />
+            <span className="hidden min-[360px]:inline md:hidden xl:inline">{t("tx.period")}</span>
+          </button>
+        )}
         <MoreFilters
+          draft={toolsOpen}
           defaultLimit={defaultLimit}
           paramsString={paramsString}
           count={count}
@@ -140,7 +156,7 @@ export function TransactionFilterBar({
         />
 
         <CategoryFilter
-          className="min-w-0 flex-1"
+          className="min-w-0 md:flex-1"
           categories={categories}
           selected={selectedCategories}
           onChange={(ids) => setParam("categoryId", ids.join(","))}
@@ -157,7 +173,7 @@ export function TransactionFilterBar({
       <div
         className={cn(
           "ledger-range order-2 col-span-full grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]",
-          expanded ? "grid" : "hidden"
+          expanded || mobileSort ? "grid" : "hidden"
         )}
       >
         {/* The period as the two dates it actually is. A named period fills
@@ -219,59 +235,6 @@ export function TransactionFilterBar({
             <SelectItem value="TRANSFER">{t("tx.type.transfer")}</SelectItem>
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="ledger-search flex min-w-0 gap-1.5">
-        {!toolsOpen && (
-          <button
-            type="button"
-            aria-label={t("ux.period")}
-            aria-expanded={expanded}
-            className={cn(
-              "flex h-11 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs md:hidden",
-              expanded && "border-primary bg-primary/10 text-primary"
-            )}
-            onClick={() => setExpanded(!expanded)}
-          >
-            <CalendarDays aria-hidden className="size-4" />
-            <span className="hidden min-[380px]:inline">
-              {preset === "thisMonth" ? t("tx.period.thisMonth") : t("tx.period")}
-            </span>
-          </button>
-        )}
-        <button
-          type="button"
-          className="ledger-toggle hidden min-h-11 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium text-primary"
-          aria-label={t("ux.tools")}
-          aria-expanded={toolsOpen}
-          onClick={() => {
-            setToolsOpen(!toolsOpen);
-            setExpanded(!toolsOpen);
-          }}
-        >
-          <SlidersHorizontal className="size-4" />
-          {t("tx.filters")}
-          {!monthOnly && count > 0 && <span className="num font-semibold">{count}</span>}
-        </button>
-        <div className="ledger-query relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="tx-search"
-            aria-label={t("tx.search")}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("tx.search.placeholder")}
-            className="h-11 md:h-9 pl-9 pr-1 md:pr-3"
-          />
-          {!query ? (
-            <span
-              aria-hidden
-              className="ledger-placeholder pointer-events-none absolute left-9 top-1/2 hidden -translate-y-1/2 text-sm text-muted-foreground"
-            >
-              {t("tx.search")}
-            </span>
-          ) : null}
-        </div>
       </div>
 
       {chips.length > 0 || count > 0 ? (
@@ -347,6 +310,82 @@ export function TransactionFilterBar({
               filters; each chip keeps its own ✕ for dropping just one. */}
         </div>
       ) : null}
+    </>
+  );
+
+  return (
+    <div
+      data-open={toolsOpen}
+      data-month={monthOnly}
+      className="ledger-tools grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
+    >
+      {!mobileSort && controls}
+      <div className="ledger-search flex min-w-0 gap-1.5">
+        {mobileSort && (
+          <Dialog open={toolsOpen} onOpenChange={(open) => setDraft(open ? url.toString() : null)}>
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                aria-label={t("ux.tools")}
+                className="ledger-toggle inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium text-primary"
+              >
+                <SlidersHorizontal className="size-4" />
+                <span className="flex max-w-[30vw] flex-col items-start">
+                  <span>{t("tx.filters")}</span>
+                  <span className="max-w-full truncate text-[11px] font-normal text-muted-foreground">
+                    {chips.find((chip) => chip.id === "period")?.label ?? t("tx.period." + preset)}
+                  </span>
+                </span>
+                {!monthOnly && count > 0 && <span className="num font-semibold">{count}</span>}
+              </button>
+            </DialogTrigger>
+            <DialogContent
+              data-testid="mobile-filters"
+              aria-describedby={undefined}
+              className="min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-4"
+            >
+              <DialogTitle>{t("tx.filters")}</DialogTitle>
+              {controls}
+              <div className="order-3 grid gap-1 text-sm">
+                <span>{t("tx.sort.label")}</span>
+                {mobileSort(parseSort(searchParams.get("sort")), (value) =>
+                  setParam("sort", value === "date-desc" ? "" : value)
+                )}
+              </div>
+              <DialogClose asChild>
+                <Button
+                  className="order-5 h-11"
+                  onClick={() => {
+                    if (paramsString !== url.toString())
+                      router.push(paramsString ? `/transactions?${paramsString}` : "/transactions");
+                  }}
+                >
+                  {t("recon.done")}
+                </Button>
+              </DialogClose>
+            </DialogContent>
+          </Dialog>
+        )}
+        <div className="ledger-query relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="tx-search"
+            aria-label={t("tx.search")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("tx.search.placeholder")}
+            className="h-11 md:h-9 pl-9 pr-1 md:pr-3"
+          />
+          {!query ? (
+            <span
+              aria-hidden
+              className="ledger-placeholder pointer-events-none absolute left-9 top-1/2 hidden -translate-y-1/2 text-sm text-muted-foreground"
+            >
+              {t("tx.search")}
+            </span>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

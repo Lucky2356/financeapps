@@ -1,7 +1,7 @@
 "use client";
 
 import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
-import { ArrowRightLeft, Edit2, Plus, ReceiptText, Scale, Trash2, WalletCards } from "lucide-react";
+import { ArrowRightLeft, Edit2, Ellipsis, Plus, ReceiptText, Scale, Trash2, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -60,6 +60,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
     AccountsPageData["accounts"][number] | null
   >(null);
   const [query, setQuery] = useState("");
+  const [actions, setActions] = useState<AccountsPageData["accounts"][number] | null>(null);
   const [order, setOrder] = useState("default");
   const visible = pageData.accounts.filter(a =>
     [a.name, a.currency, t(`accountType.${a.type}`)].join(" ").toLowerCase().includes(query.trim().toLowerCase())
@@ -206,7 +207,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                       <TableHead>{t("common.type")}</TableHead>
                       <TableHead>{t("common.currency")}</TableHead>
                       <TableHead className="text-right">{t("common.balance")}</TableHead>
-                      <TableHead className="w-28 text-right">{t("common.actions")}</TableHead>
+                      <TableHead className="w-36 text-right">{t("common.actions")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -231,7 +232,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                           <AnimatedMoney value={account.balance} currency={account.currency} />
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-wrap justify-end gap-0.5 [&_button]:size-9 [&_a]:size-9 [&_button:last-child]:ml-1">
+                          <div className="flex justify-end gap-1 [&_button]:size-9 [&_a]:size-9">
                             {pageData.accounts.length > 1 && <Button variant="ghost" size="icon"
                               aria-label={t("rev.from", { name: account.name })} title={t("rev.send")}
                               onClick={() => transfer(account.id)}><ArrowRightLeft /></Button>}
@@ -248,41 +249,11 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                                 <ReceiptText className="size-4" />
                               </Link>
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("recon.open")}
-                              aria-label={t("recon.open")}
-                              onClick={() => setReconciling(account)}
-                              data-testid="reconcile-open"
-                            >
-                              <Scale className="size-4" />
+                            <Button type="button" variant="ghost" size="icon"
+                              onClick={() => setActions(account)} data-testid="account-actions"
+                              title={t("common.actions")} aria-label={t("common.actions") + " · " + account.name}>
+                              <Ellipsis className="size-4" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("common.editAria")}
-                              aria-label={t("acc.edit")}
-                              onClick={() => setEditingAccount(account)}
-                            >
-                              <Edit2 className="size-4" />
-                            </Button>
-                            <form
-                              onSubmit={(event) => {
-                                event.preventDefault();
-                                void removeAccount(account);
-                              }}
-                            >
-                              <Button
-                                type="submit"
-                                variant="ghost"
-                                size="icon"
-                                title={t("acc.archiveAria")}
-                                aria-label={t("acc.archiveAria")}
-                              >
-                                <Trash2 className="size-4 text-destructive" />
-                              </Button>
-                            </form>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -360,6 +331,25 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
       />
 
       {/* Single controlled dialog for editing any account */}
+      <Dialog open={actions !== null} onOpenChange={open => !open && setActions(null)}>
+        {actions && (
+          <DialogContent className="max-w-sm gap-2">
+            <DialogHeader><DialogTitle>{actions.name}</DialogTitle></DialogHeader>
+            <Button className="justify-start" variant="ghost" data-testid="reconcile-open"
+              onClick={() => {setActions(null); setReconciling(actions);}}>
+              <Scale className="size-4" />{t("recon.open")}
+            </Button>
+            <Button className="justify-start" variant="ghost"
+              onClick={() => {setActions(null); setEditingAccount(actions);}}>
+              <Edit2 className="size-4" />{t("acc.edit")}
+            </Button>
+            <Button className="justify-start text-destructive" variant="ghost"
+              onClick={() => {setActions(null); void removeAccount(actions);}}>
+              <Trash2 className="size-4" />{t("acc.archiveAria")}
+            </Button>
+          </DialogContent>
+        )}
+      </Dialog>
       <Dialog
         open={editingAccount !== null}
         onOpenChange={(open) => {
@@ -487,7 +477,7 @@ function InterestNote({ account }: { account: AccountsPageData["accounts"][numbe
       {t("acc.interest.year", {
         rate: account.interestRate ?? 0,
         total: formatCurrency(
-          totalInterest(interestSchedule(account, new Date(), 365)),
+          totalInterest(interestSchedule(account)),
           account.currency
         )
       })}

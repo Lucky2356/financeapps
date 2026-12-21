@@ -20,14 +20,20 @@ export class DebtPayoffService {
     if (monthlyPayment <= 0) return null;
 
     const monthlyRate = annualRatePct / 100 / 12;
-    if (monthlyRate <= 0) return Math.ceil(balance / monthlyPayment);
+    if (monthlyRate <= 0)
+      return Math.max(
+        1,
+        Math.ceil(
+          balance / monthlyPayment - Number.EPSILON * 8 * Math.max(1, balance / monthlyPayment)
+        )
+      );
 
     const monthlyInterest = balance * monthlyRate;
     if (monthlyPayment <= monthlyInterest) return null; // payment never outpaces interest
 
-    const months =
-      -Math.log(1 - (monthlyRate * balance) / monthlyPayment) / Math.log(1 + monthlyRate);
-    return Math.ceil(months);
+    const months = -Math.log1p(-monthlyInterest / monthlyPayment) / Math.log1p(monthlyRate);
+    // Avoid an extra month for an exact last payment represented as n + ε.
+    return Math.max(1, Math.ceil(months - Number.EPSILON * 8 * Math.max(1, months)));
   }
 
   // Total interest paid over the life of the debt at a fixed monthly payment.

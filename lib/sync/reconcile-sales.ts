@@ -117,6 +117,7 @@ export function reconcileSales(base: Book, mine: Book, theirs: Book, merged: Boo
     for (const event of order) {
       if (!holding || event.quantity > holding.quantity) stopMerge(ticker);
       const { left: remaining, taken, kept, average } = sellOldest(holding, event.quantity);
+      if (taken.some(lot => lot.date > event.date)) stopMerge(ticker);
       const source = event.soldFrom!;
       const automatic =
         source.automaticCost ??

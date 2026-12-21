@@ -255,7 +255,7 @@ export function BudgetManager({
             <ChevronLeft className="size-4" />
           </Button>
           <Select value={selectedMonth} onValueChange={navigateToMonth}>
-            <SelectTrigger className="h-9 w-36 sm:w-44">
+            <SelectTrigger aria-label={t("plan.month")} className="h-9 w-36 sm:w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -310,7 +310,7 @@ export function BudgetManager({
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Progress
-                        value={Math.min(budget.progress, 100)}
+                        aria-label={budget.category} aria-valuetext={Math.round(budget.progress) + "%"} value={Math.min(budget.progress, 100)}
                         className="h-2"
                         indicatorClassName={budget.isExceeded ? "bg-destructive" : undefined}
                       />
@@ -374,7 +374,7 @@ export function BudgetManager({
                 </p>
               </div>
               <Progress
-                value={Math.min(budget.progress, 100)}
+                aria-label={budget.category} aria-valuetext={Math.round(budget.progress) + "%"} value={Math.min(budget.progress, 100)}
                 className="mt-3 h-2"
                 indicatorClassName={budget.isExceeded ? "bg-destructive" : undefined}
               />

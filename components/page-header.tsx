@@ -36,8 +36,8 @@ export function PageHeader({
   const helpText = help && help !== titleKey && t(help) !== help ? t(help) : null;
 
   return (
-    <div className="no-print mb-1 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0">
+    <div className="no-print mb-1 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+      <div className="min-w-0 sm:flex-[1_1_min-content]">
         <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
           {resolvedTitle}
           {helpText ? <InfoHint text={helpText} /> : null}
@@ -49,7 +49,7 @@ export function PageHeader({
           </p>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="flex max-w-full flex-wrap gap-2">{actions}</div> : null}
     </div>
   );
 }

@@ -49,6 +49,13 @@ const MONTHS_PER_PERIOD: Record<CompoundingPeriod, number> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Number of calendar days to the same date next year (clamp 29 February). */
+export function yearDays(today: Date) {
+  const y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
+  const end = Math.min(d, new Date(Date.UTC(y + 1, m + 1, 0)).getUTCDate());
+  return (Date.UTC(y + 1, m, end) - Date.UTC(y, m, d)) / DAY_MS;
+}
+
 export function compoundingMonths(period: CompoundingPeriod | undefined): number {
   return MONTHS_PER_PERIOD[period ?? "MONTHLY"];
 }
@@ -76,7 +83,7 @@ export function periodInterest(balance: number, annualRatePercent: number, month
 export function interestSchedule(
   account: InterestAccount,
   today: Date = new Date(),
-  horizonDays = 365
+  horizonDays = yearDays(today)
 ): InterestAccrual[] {
   if (!earnsInterest(account)) return [];
 
@@ -122,6 +129,20 @@ export function interestSchedule(
     if (accruals.length >= 600) break;
   }
 
+  // A fixed-term deposit also pays the unfinished period on maturity.
+  // Keep the existing actual/365 convention and never project beyond the horizon.
+  if (account.depositEndsOn) {
+    const end = Date.parse(account.depositEndsOn.slice(0, 10) + "T00:00:00Z");
+    const previous = accruals.at(-1);
+    const tail = (end - (previous ? Date.parse(previous.date) : start.getTime())) / DAY_MS;
+    if (end <= horizon.getTime() && tail > 0) {
+      const amount = roundMoney((balance * rate * tail) / 100 / 365);
+      if (amount > 0) accruals.push({
+        accountId: account.id, accountName: account.name, date: new Date(end).toISOString(),
+        amount, onBalance: roundMoney(balance), daysUntil: (end - start.getTime()) / DAY_MS
+      });
+    }
+  }
   return accruals;
 }
 
@@ -129,7 +150,7 @@ export function interestSchedule(
 export function upcomingInterest(
   accounts: readonly InterestAccount[],
   today: Date = new Date(),
-  horizonDays = 365
+  horizonDays = yearDays(today)
 ): InterestAccrual[] {
   return accounts
     .flatMap((account) => interestSchedule(account, today, horizonDays))
@@ -158,7 +179,7 @@ export function monthlyInterestAverage(
 export function projectedBalance(
   account: InterestAccount,
   today: Date = new Date(),
-  horizonDays = 365
+  horizonDays = yearDays(today)
 ): number {
   return roundMoney(account.balance + totalInterest(interestSchedule(account, today, horizonDays)));
 }

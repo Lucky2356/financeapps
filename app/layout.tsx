@@ -41,7 +41,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   // The Android activity draws edge to edge (MainActivity.enableEdgeToEdge), so
   // the page must extend under the status and navigation bars and pad itself
   // with env(safe-area-inset-*) — without `cover` those insets are always 0.

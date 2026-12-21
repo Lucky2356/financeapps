@@ -67,7 +67,8 @@ test("вклад: дата окончания и доход к концу", asyn
   await openSettled(page, "/accounts");
   await page
     .locator("tr", { hasText: "Накопительный счёт" })
-    .getByRole("button", { name: "Редактировать счет" })
+    .getByTestId("account-actions").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Редактировать счет" })
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.locator('input[name="interestRate"]').fill("15");

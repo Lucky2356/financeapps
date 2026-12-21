@@ -92,6 +92,7 @@ export function MonthReport() {
       }
     }))
     .filter(({ cell }) => cell.plan > 0 || cell.fact > 0);
+  const hasPlan = lines.some(({ cell }) => cell.plan > 0);
   const biggest = actual
     .filter((item) => item.type === "EXPENSE")
     .sort((a, b) => inBase(b) - inBase(a))
@@ -133,7 +134,7 @@ export function MonthReport() {
           <CardTitle className="text-base capitalize">{name(month)}</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm [&_dd]:[overflow-wrap:anywhere]">
             <div>
               <dt className="text-muted-foreground">{t("yr.income")}</dt>
               <dd className="text-lg font-semibold tabular-nums">{money(recap.income)}</dd>
@@ -168,14 +169,19 @@ export function MonthReport() {
           {lines.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("mr.noPlan")}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label={t("mr.planFact")}
+            >
+              <table className="w-full text-sm [&_td+td]:pl-3 [&_th+th]:pl-3 [&_td+td]:whitespace-nowrap">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="py-1.5 font-medium">{t("mr.category")}</th>
-                    <th className="py-1.5 text-right font-medium">{t("mr.plan")}</th>
+                    {hasPlan && <th className="py-1.5 text-right font-medium">{t("mr.plan")}</th>}
                     <th className="py-1.5 text-right font-medium">{t("mr.fact")}</th>
-                    <th className="py-1.5 text-right font-medium">{t("mr.diff")}</th>
+                    {hasPlan && <th className="py-1.5 text-right font-medium">{t("mr.diff")}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -196,19 +202,23 @@ export function MonthReport() {
                             {column.label}
                           </span>
                         </td>
-                        <td className="py-1.5 text-right tabular-nums">
-                          {cell.plan > 0 ? money(cell.plan) : "—"}
-                        </td>
+                        {hasPlan && (
+                          <td className="py-1.5 text-right tabular-nums">
+                            {cell.plan > 0 ? money(cell.plan) : "—"}
+                          </td>
+                        )}
                         <td className="py-1.5 text-right tabular-nums">{money(cell.fact)}</td>
-                        <td
-                          className={
-                            over
-                              ? "py-1.5 text-right tabular-nums text-destructive"
-                              : "py-1.5 text-right tabular-nums"
-                          }
-                        >
-                          {cell.plan > 0 ? money(cell.fact - cell.plan) : "—"}
-                        </td>
+                        {hasPlan && (
+                          <td
+                            className={
+                              over
+                                ? "py-1.5 text-right tabular-nums text-destructive"
+                                : "py-1.5 text-right tabular-nums"
+                            }
+                          >
+                            {cell.plan > 0 ? money(cell.fact - cell.plan) : "—"}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

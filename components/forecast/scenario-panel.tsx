@@ -120,7 +120,7 @@ export function ScenarioPanel() {
           <div className="space-y-2">
             <Label>{t("scenario.horizon")}</Label>
             <Select value={String(months)} onValueChange={(v) => setMonths(Number(v))}>
-              <SelectTrigger>
+              <SelectTrigger aria-label={t("scenario.horizon")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -2,6 +2,7 @@
 
 import { apiClient } from "@/lib/api/client";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 
 import { ShieldAlert } from "lucide-react";
@@ -37,7 +38,7 @@ import { useSuggestionPicker } from "@/components/investments/use-suggestion-pic
 export function InvestmentsView({ data: initialData }: { data: InvestmentData }) {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const { data, reload } = useApiPageData(initialData, "/investments");
+  const { data, reload, ready, failed } = useApiPageData(initialData, "/investments");
   const { run } = useApiMutation();
   const {
     watchlistOpen,
@@ -72,6 +73,20 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
     dayChangeByTicker.set(s.ticker, s.changeDay);
 
   const { refreshMarketPrices } = useMarketRefresh({ hasMarketData, reload, router, t });
+
+  if (!ready) return (
+    <output className="block space-y-4" aria-label={t("loading.investments")} aria-busy="true">
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-36 w-full rounded-xl" />
+      <Skeleton className="h-44 w-full rounded-xl" />
+    </output>
+  );
+  if (failed) return (
+    <div role="alert" className="space-y-3 rounded-xl bg-card p-4">
+      <p>{t("sync.err.pull")}</p>
+      <Button onClick={() => void reload()}>{t("txa.retry")}</Button>
+    </div>
+  );
 
   return (
     <div className="space-y-4">

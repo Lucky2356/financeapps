@@ -135,7 +135,7 @@ export function TripsScreen() {
                       : format(words.trSpentNoBudget, { spent: money(trip.spent) })}
                   </p>
                   {trip.budget > 0 ? (
-                    <Progress
+                    <Progress aria-label={trip.name}
                       value={share}
                       indicatorClassName={over ? "bg-destructive" : undefined}
                     />

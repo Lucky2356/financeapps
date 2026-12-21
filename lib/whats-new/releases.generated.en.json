@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.16.6",
+    "date": "2026-12-21",
+    "summary": "Improved scheduled payments, financial calculations and layouts on mobile and desktop.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Recurring transactions.",
+            "text": "Two updated devices posting the same occurrence offline now count it once. New schedule dates keep their calendar day across time zones."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Sales respect purchase dates. Backdating or removing a sale recalculates the cost basis of later sales. Portfolio loading no longer displays an empty portfolio prompt."
+          },
+          {
+            "lead": "Backups.",
+            "text": "Ambiguous older sales pause the merge with an explanation to prevent counting both shares and proceeds."
+          },
+          {
+            "lead": "Deposits and debts.",
+            "text": "Forecasts include partial periods at maturity and leap years. Fixed extra payoff months and the amount suggested after a partial payment."
+          },
+          {
+            "lead": "Interface.",
+            "text": "Mobile filters and sorting share a dialog. Secondary desktop account actions are under the ellipsis. Improved header wrapping, report spacing, contrast and zoom."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.5",
     "date": "2026-12-21",
     "summary": "Improved financial calculations and readability on mobile and desktop.",
@@ -282,27 +315,6 @@
           {
             "lead": "Ledger.",
             "text": "Switch between the list, calendar and monthly summary."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.11.0",
-    "date": "2026-12-17",
-    "summary": "A shorter path to transactions and optional cash debits for purchases.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Portfolio.",
-            "text": "Select a RUB account and confirm the debit for new lots. The debit is excluded from expenses and can be reversed independently."
-          },
-          {
-            "lead": "Mobile.",
-            "text": "Transactions appear higher on the screen. Holding cards show the full average cost."
           }
         ]
       }

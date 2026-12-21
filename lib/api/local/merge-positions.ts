@@ -25,6 +25,29 @@ export function mergeBackupPositions(
   tally: { added: number }
 ) {
   const result = [...state.investments.portfolio];
+  // A legacy sale cannot be matched to a particular purchase. Without a
+  // common ancestor, keeping both proceeds and the old shares creates money.
+  // Check both directions before importing either side of the sale.
+  for (const [source, target] of [
+    [state, incoming],
+    [incoming, state]
+  ]) {
+    const known = new Set(target.realizedInvestmentEvents.map((e) => e.id));
+    for (const event of source.realizedInvestmentEvents) {
+      if (event.type !== "SELL" || known.has(event.id) || event.soldFrom?.outsidePortfolio)
+        continue;
+      const held = target.investments.portfolio.find((p) => p.ticker === event.ticker);
+      if (!held) continue;
+      const lots = event.soldFrom?.lots;
+      if (
+        !lots?.length ||
+        lots.some((l) => !l.tradeId) ||
+        !held.lots?.length ||
+        held.lots.some((l) => !l.tradeId)
+      )
+        stopMerge(event.ticker);
+    }
+  }
   const sold = soldIds(state);
   // A full sale can remove the incoming position entirely. A shared lot
   // with new disposal records must not remain held alongside its proceeds.

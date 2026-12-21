@@ -36,7 +36,7 @@ export function EmergencyFundCard({
             {t("ef.of", { amount: formatCurrency(fund.targetAmount, currency) })}
           </p>
         </div>
-        <Progress value={fund.progress} />
+        <Progress aria-label={t("ef.title")} value={fund.progress} />
         <p className="text-sm text-muted-foreground">
           {reached
             ? t("ef.reached", { months: formatDecimal(fund.months, 1) })

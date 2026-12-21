@@ -198,7 +198,7 @@ export function DeductionsScreen() {
                     : format(words.dLimit, { limit: money(line.limit) })}
                 </p>
                 {line.limit !== null ? (
-                  <Progress value={Math.min((line.spent / line.limit) * 100, 100)} />
+                  <Progress aria-label={words.group[line.group]} value={Math.min((line.spent / line.limit) * 100, 100)} />
                 ) : null}
               </div>
             ))}

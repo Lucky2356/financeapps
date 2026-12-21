@@ -23,6 +23,7 @@ type PageData<T> = {
    * показать вместо нулей, рисует по этому флагу заглушки.
    */
   ready: boolean;
+  failed: boolean;
   reload: () => Promise<void>;
   setData: Dispatch<SetStateAction<T>>;
 };
@@ -61,6 +62,7 @@ export function useApiPageData<T>(initialData: T, path: string): PageData<T> {
   // effect/callback dependency arrays — avoids a double-fetch on every
   // router.refresh() because that call creates a new object reference even
   // when the server data has not actually changed.
+  const [failed, setFailed] = useState(false);
   const initialDataRef = useRef(initialData);
   useEffect(() => {
     initialDataRef.current = initialData;
@@ -78,6 +80,7 @@ export function useApiPageData<T>(initialData: T, path: string): PageData<T> {
     const remembered = readPageData<T>(path);
     setData(remembered ?? initialData);
     setReady(remembered !== undefined);
+    setFailed(false);
   }
 
   const load = useCallback(async () => {
@@ -85,25 +88,27 @@ export function useApiPageData<T>(initialData: T, path: string): PageData<T> {
       // Путь проверен сигнатурой выше; здесь он уже просто строка.
       const next = (await apiClient.get(path as ReadPath)) as T;
       writePageData(path, next);
-      return next;
+      return { next, failed: false };
     } catch {
-      // Неудачное чтение не должно стирать память: показанные числа были
-      // настоящими, а вот initialData — пустая оболочка сборки.
-      return readPageData<T>(path) ?? initialDataRef.current;
+      const cached = readPageData<T>(path);
+      return { next: cached ?? initialDataRef.current, failed: cached === undefined };
     }
   }, [path]);
 
   const reload = useCallback(async () => {
-    setData(await load());
+    const result = await load();
+    setFailed(result.failed);
+    setData(result.next);
     setReady(true);
   }, [load]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const next = await load();
+      const result = await load();
       if (cancelled) return;
-      setData(next);
+      setFailed(result.failed);
+      setData(result.next);
       // И после неудачного чтения тоже: заглушка навсегда хуже честной
       // заготовки, а ошибку покажет тот, кто её поймал.
       setReady(true);
@@ -119,5 +124,5 @@ export function useApiPageData<T>(initialData: T, path: string): PageData<T> {
   // showing the figures from before the write.
   useEffect(() => onDataChanged(() => void reload()), [reload]);
 
-  return { data, ready, reload, setData };
+  return { data, ready, failed, reload, setData };
 }

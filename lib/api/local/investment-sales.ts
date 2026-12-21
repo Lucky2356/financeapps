@@ -53,9 +53,20 @@ export function addRealizedEvent(state: LocalState, body: unknown): RealizedInve
   if (event.type === "DIVIDEND" && (!Number.isFinite(event.amount) || event.amount <= 0))
     throw new Error(moneyRangeText());
   if (event.type === "SELL") {
+    const day = new Date(event.date + "T00:00:00Z");
+    if (
+      !Number.isFinite(day.getTime()) ||
+      day.toISOString().slice(0, 10) !== event.date ||
+      event.date > isoDay(new Date())
+    )
+      throw new Error(apiText("api.inv.saleDate"));
     if (Number(input.fee) < 0 || Number(input.buyPrice) < 0)
       throw new Error(apiText("api.inv.saleCosts"));
-    if (!Number.isFinite(event.quantity) || event.quantity < 0.000001)
+    if (
+      !Number.isFinite(event.quantity) ||
+      event.quantity < 0.000001 ||
+      roundQuantity(event.quantity) !== event.quantity
+    )
       throw new Error(apiText("api.inv.quantityPositive"));
     if (
       event.sellPrice <= 0 ||
@@ -84,7 +95,13 @@ export function applySale(state: LocalState, event: RealizedInvestmentEvent, acc
   // Бумаги нет в портфеле (её не заводили или уже убрали) — портфель не
   // трогается, но деньги за неё всё равно приходят на названный счёт. Раньше
   // продажа тут и заканчивалась: запись в налоговом журнале была, денег нигде.
-  if (position && event.quantity > 0) takeFromPortfolio(state, event, position);
+  if (position && event.quantity > 0) {
+    // When backdating a sale, later disposals must use the remaining lots.
+    const later = subsequentSales(state, event);
+    if (later.length) restoreLots(state, position, later);
+    takeFromPortfolio(state, event, holding(state, event.ticker)!);
+    replay(state, later);
+  }
   postProceeds(state, event, accountId);
 }
 
@@ -102,6 +119,12 @@ function takeFromPortfolio(
     );
 
   const { left, kept, taken, average } = sellOldest(position, event.quantity);
+  if (taken.some((lot) => lot.date > event.date)) {
+    const available = summarizeLots(
+      (position.lots ?? []).filter((l) => l.date <= event.date)
+    ).quantity;
+    throw new Error(apiText("api.inv.sellTooMuch", { quantity: available, ticker: event.ticker }));
+  }
   state.investments = {
     ...state.investments,
     portfolio:
@@ -116,7 +139,8 @@ function takeFromPortfolio(
                   // Прибыль — по чистой цене, без НКД, как в buildInvestmentsPage.
                   pnl: holdingProfit(
                     { quantity: left, averageBuyPrice: average, lots: kept },
-                    item.currentPrice, item.accruedInterest
+                    item.currentPrice,
+                    item.accruedInterest
                   ),
                   ...(kept.length ? { lots: kept } : {})
                 }
@@ -191,70 +215,120 @@ export function undoSale(state: LocalState, event: RealizedInvestmentEvent) {
   if (sold.transactionId) deleteTransaction(state, sold.transactionId, true);
   if (sold.outsidePortfolio) return;
 
-  const current = state.investments.portfolio.find((item) => item.ticker === event.ticker);
-  if (!current) {
-    // When the final sale happened elsewhere, undoing an earlier one first
-    // must return just its lots, not the whole position from the last sale.
-    const reference =
-      sold.position ??
-      state.realizedInvestmentEvents.find(
-        (other) => other.ticker === event.ticker && other.soldFrom?.position
-      )?.soldFrom?.position;
-    if (reference) {
-      const quantity = event.quantity;
-      const average = sold.lots?.length
-        ? summarizeLots(sold.lots).averageBuyPrice
-        : sold.averageBuyPrice;
-      const restored = sold.position ?? {
-        ...reference,
-        quantity,
-        lots: sold.lots,
-        averageBuyPrice: average,
-        currentValue: roundMoney(reference.currentPrice * quantity),
-        pnl: holdingProfit(
-          { quantity, averageBuyPrice: average, lots: sold.lots },
-          reference.currentPrice, reference.accruedInterest
-        )
-      };
-      state.investments = {
-        ...state.investments,
-        portfolio: [...state.investments.portfolio, restored]
-      };
-    }
-    return;
-  }
+  const later = subsequentSales(state, event);
+  const reference =
+    holding(state, event.ticker) ??
+    sold.position ??
+    later.find((e) => e.soldFrom?.position)?.soldFrom?.position ??
+    state.realizedInvestmentEvents.find((e) => e.ticker === event.ticker && e.soldFrom?.position)
+      ?.soldFrom?.position;
+  if (!reference) throw new Error(apiText("api.inv.recheck"));
+  restoreLots(state, reference, [event, ...later]);
+  replay(state, later);
+}
 
-  // Merge the lots back only when the position still keeps lots — half a set
-  // of them would not add up to the quantity beside it.
-  //
-  // Позиция продавалась без покупок (количество и средняя руками), а лоты
-  // появились потом — «Докупить» сделал из остатка первый лот. Проданные бумаги
-  // возвращаются тогда отдельным лотом по прежней средней: без него количество
-  // было бы больше суммы лотов, и следующая докупка, считающая по лотам,
-  // теряла вернувшиеся бумаги.
-  const returned: PurchaseLot[] = sold.lots?.length
-    ? sold.lots
-    : current.lots?.length && sold.averageBuyPrice > 0
-      ? [{ date: event.date, quantity: event.quantity, price: sold.averageBuyPrice }]
-      : [];
-  const lots =
-    current.lots && returned.length ? sortLots([...current.lots, ...returned]) : current.lots;
-  const quantity = roundQuantity(current.quantity + event.quantity);
-  const average = lots?.length ? summarizeLots(lots).averageBuyPrice : sold.averageBuyPrice;
-  state.investments = {
-    ...state.investments,
-    portfolio: state.investments.portfolio.map((item) =>
-      item.ticker === event.ticker
-        ? {
-            ...item,
-            quantity,
-            averageBuyPrice: average,
-            currentValue: roundMoney(item.currentPrice * quantity),
-            // Прибыль — по чистой цене, без НКД, как в buildInvestmentsPage.
-            pnl: holdingProfit({ quantity, averageBuyPrice: average, lots }, item.currentPrice, item.accruedInterest),
-            ...(lots?.length ? { lots } : {})
+function holding(state: LocalState, ticker: string) {
+  return state.investments.portfolio.find((p) => p.ticker === ticker);
+}
+
+function subsequentSales(state: LocalState, event: RealizedInvestmentEvent) {
+  // Events are stored newest first. Keep the original order within a day.
+  const history = state.realizedInvestmentEvents;
+  const at = history.findIndex((e) => e.id === event.id);
+  return history
+    .filter(
+      (e, i) =>
+        e.ticker === event.ticker &&
+        e.type === "SELL" &&
+        e.soldFrom &&
+        !e.soldFrom.outsidePortfolio &&
+        (e.date > event.date || (e.date === event.date && i < at))
+    )
+    .reverse()
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// Reconstruct the shares only, using snapshots for metadata, never as an
+// additional holding. A buy after a full exit may have only a manual average.
+function restoreLots(
+  state: LocalState,
+  reference: InvestmentData["portfolio"][number],
+  events: RealizedInvestmentEvent[]
+) {
+  const current = holding(state, reference.ticker);
+  const lots: PurchaseLot[] = events.flatMap((e) => {
+    const sold = e.soldFrom!;
+    return sold.lots?.length
+      ? sold.lots
+      : [
+          {
+            date: e.date,
+            quantity: e.quantity,
+            price: sold.averageBuyPrice
           }
-        : item
+        ];
+  });
+  if (current)
+    lots.push(
+      ...(current.lots?.length
+        ? current.lots
+        : [
+            {
+              date: isoDay(new Date()),
+              quantity: current.quantity,
+              price: current.averageBuyPrice
+            }
+          ])
+    );
+  const { quantity, averageBuyPrice } = summarizeLots(lots);
+  const expected = roundQuantity(
+    (current?.quantity ?? 0) + events.reduce((a, e) => a + e.quantity, 0)
+  );
+  if (quantity !== expected) throw new Error(apiText("api.inv.recheck"));
+  const restored = {
+    ...reference,
+    quantity,
+    averageBuyPrice,
+    lots: sortLots(lots),
+    currentValue: roundMoney(reference.currentPrice * quantity),
+    pnl: holdingProfit(
+      { quantity, averageBuyPrice, lots },
+      reference.currentPrice,
+      reference.accruedInterest
     )
   };
+  const portfolio = state.investments.portfolio;
+  state.investments = {
+    ...state.investments,
+    portfolio: current
+      ? portfolio.map((p) => (p === current ? restored : p))
+      : [...portfolio, restored]
+  };
+}
+
+function replay(state: LocalState, events: RealizedInvestmentEvent[]) {
+  const changes = new Map<string, RealizedInvestmentEvent>();
+  for (const original of events) {
+    const position = holding(state, original.ticker);
+    if (!position) throw new Error(apiText("api.inv.recheck"));
+    const source = original.soldFrom!;
+    const oldCost = source.lots?.length ? lotUnitCost(source.lots) : source.averageBuyPrice;
+    const automatic =
+      source.automaticCost ?? (original.currency === "RUB" && original.buyPrice === oldCost);
+    const revised = { ...original, buyPrice: automatic ? 0 : original.buyPrice };
+    takeFromPortfolio(state, revised, position);
+    const updated = revised.soldFrom!;
+    if (source.transactionId) updated.transactionId = source.transactionId;
+    // Keep the historical exchange rate when reallocating cost. Never post
+    // the proceeds a second time, or replace a manually supplied cost.
+    if (automatic && original.currency !== "RUB" && oldCost > 0) {
+      const cost = updated.lots?.length ? lotUnitCost(updated.lots) : updated.averageBuyPrice;
+      revised.buyPrice = (original.buyPrice * cost) / oldCost;
+    }
+    changes.set(original.id, revised);
+  }
+  if (changes.size)
+    state.realizedInvestmentEvents = state.realizedInvestmentEvents.map(
+      (e) => changes.get(e.id) ?? e
+    );
 }

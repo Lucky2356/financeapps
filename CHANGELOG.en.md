@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.6] — 2026-12-21
+
+Improved scheduled payments, financial calculations and layouts on mobile and desktop.
+
+### Fixed
+- **Recurring transactions.** Two updated devices posting the same occurrence offline now count it once. New schedule dates keep their calendar day across time zones.
+- **Investments.** Sales respect purchase dates. Backdating or removing a sale recalculates the cost basis of later sales. Portfolio loading no longer displays an empty portfolio prompt.
+- **Backups.** Ambiguous older sales pause the merge with an explanation to prevent counting both shares and proceeds.
+- **Deposits and debts.** Forecasts include partial periods at maturity and leap years. Fixed extra payoff months and the amount suggested after a partial payment.
+- **Interface.** Mobile filters and sorting share a dialog. Secondary desktop account actions are under the ellipsis. Improved header wrapping, report spacing, contrast and zoom.
+
 ## [2.16.5] — 2026-12-21
 
 Improved financial calculations and readability on mobile and desktop.
