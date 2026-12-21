@@ -25,6 +25,33 @@ export function stopMerge(ticker: string): never {
   throw new MergeBlockedError(apiText("api.inv.mergeBlocked", { ticker }));
 }
 
+// With no common baseline, distinct sales from both histories cannot
+// consume the same lot. A full exit leaves no position to check, so inspect
+// sold lots even when both portfolios are empty. A repeated event is safe.
+export function checkUnbasedSales(left: Book, right: Book) {
+  const relevant = (book: Book) => (book.realizedInvestmentEvents ?? []).filter(
+    event => event.type === "SELL" && !event.soldFrom?.outsidePortfolio
+  );
+  const a = relevant(left), b = relevant(right);
+  const aIds = new Set(a.map(e => e.id)), bIds = new Set(b.map(e => e.id));
+  const local = a.filter(e => !bIds.has(e.id)), remote = b.filter(e => !aIds.has(e.id));
+  const tickers = new Set(remote.map(e => e.ticker));
+  const shared = new Set(local.filter(e => tickers.has(e.ticker)).map(e => e.ticker));
+  if (!shared.size) return;
+  const sold = new Set<string>();
+  for (const events of [local, remote]) {
+    for (const event of events) {
+      if (!shared.has(event.ticker)) continue;
+      const lots = event.soldFrom?.lots;
+      if (!lots?.length) stopMerge(event.ticker);
+      for (const lot of lots) {
+        if (!lot.tradeId || (events === remote && sold.has(lot.tradeId))) stopMerge(event.ticker);
+        if (events === local) sold.add(lot.tradeId);
+      }
+    }
+  }
+}
+
 export function priced(row: PortfolioRow, lots: PurchaseLot[]): PortfolioRow {
   const { quantity, averageBuyPrice } = summarizeLots(lots);
   return {

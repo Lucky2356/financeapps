@@ -306,6 +306,8 @@ export function QuickAddFab({
                       type="button"
                       size="sm"
                       variant={date === quick.iso ? "secondary" : "outline"}
+                      className="h-auto min-h-10 flex-auto px-1.5 text-[13px] sm:flex-none sm:px-3 sm:text-sm"
+                      aria-pressed={date === quick.iso}
                       data-testid={`qa-date-${quick.id}`}
                       onClick={() => setDate(quick.iso)}
                     >

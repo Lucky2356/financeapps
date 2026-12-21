@@ -22,6 +22,7 @@ import {
   updateWidget
 } from "@/lib/platform/android-notify";
 import { isAndroidShell } from "@/lib/platform/device";
+import { areAmountsHidden, PREFERENCES_CHANGED } from "@/lib/preferences";
 import { planReminders } from "@/lib/reminders/plan";
 import { readMine, writeMine } from "@/lib/storage/mine";
 
@@ -147,12 +148,23 @@ export function PhoneReminders() {
     };
     soon(1500);
     const stop = onDataChanged(() => soon(3000));
+    let hidden = areAmountsHidden();
+    const privacyChanged = () => {
+      if (hidden === areAmountsHidden()) return;
+      hidden = areAmountsHidden();
+      // The launcher keeps the previous text even after the app is closed.
+      // Mask it immediately, even if a fresh balance cannot be read.
+      if (hidden) void updateWidget("••••", "");
+      soon(0);
+    };
+    window.addEventListener(PREFERENCES_CHANGED, privacyChanged);
     const back = () => {
       if (document.visibilityState === "visible") soon(1000);
     };
     document.addEventListener("visibilitychange", back);
     return () => {
       stop();
+      window.removeEventListener(PREFERENCES_CHANGED, privacyChanged);
       document.removeEventListener("visibilitychange", back);
       if (timer) clearTimeout(timer);
     };

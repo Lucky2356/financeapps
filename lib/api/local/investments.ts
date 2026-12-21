@@ -1,6 +1,7 @@
 // Портфель: бумаги и лоты, продажи и дивиденды, целевые доли, рыночные
 // сигналы, выплаты и стоимость портфеля.
 
+import { replayAfterPurchase } from "./investment-sales";
 import { addMonths, subMonths } from "date-fns";
 import { id, routeOf, toFormObject } from "@/lib/api/local/helpers";
 import { holdingCost, holdingProfit, isUsableLot, parsePurchaseLots, sortLots, summarizeLots } from "@/lib/investments/lots";
@@ -223,9 +224,7 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
   // средней, введённой вручную, становится первым лотом — количество и
   // средняя сохраняются, дата у него сегодняшняя, другой нет.
   if (action === "addLot") {
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(input.date ?? ""))
-      ? String(input.date)
-      : isoDay(new Date());
+    const date = input.date || isoDay(new Date());
     const lot = { date, quantity: Number(input.quantity), price: Number(input.price) };
     if (!isUsableLot(lot)) throw new Error(apiText("api.inv.lotPositive"));
     const before: PurchaseLot[] =
@@ -251,10 +250,23 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
         date: isoDay(new Date()), quantity: held.quantity, price: held.averageBuyPrice
       }]
     : [];
+  const newPurchases = action === "addLot" ? purchases.slice(-1) : purchases;
+  const today = isoDay(new Date());
+  for (const lot of newPurchases) {
+    const day = new Date(lot.date + "T00:00:00Z");
+    if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== lot.date || lot.date > today)
+      throw new Error(apiText("api.inv.buyDate"));
+  }
+  // The edit form sends only date, price and quantity. Match each prior
+  // lot once, including identical fills. Never trust a client-supplied ID.
+  const unmatched = [...(held?.lots ?? [])];
   const lots = [...prior, ...purchases.map((lot, index) => {
     if (action === "addLot" && index < purchases.length - 1)
       return held?.lots?.[index] ?? lot;
-    return buying || action === "addLot" ? { ...lot, tradeId: id("lot") } : lot;
+    if (buying || action === "addLot") return { ...lot, tradeId: id("lot") };
+    const match = unmatched.findIndex(old =>
+      old.date === lot.date && old.quantity === lot.quantity && old.price === lot.price);
+    return match < 0 ? lot : unmatched.splice(match, 1)[0];
   })];
   const fromLots = lots.length > 0 ? summarizeLots(lots) : null;
   const quantity = fromLots ? fromLots.quantity : Number(input.quantity);
@@ -307,6 +319,8 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
     position,
     ...state.investments.portfolio.filter((item) => item.ticker !== ticker)
   ];
+  if ((buying || action === "addLot") && newPurchases.length)
+    replayAfterPurchase(state, ticker, sortLots(newPurchases)[0].date);
   state.investments = buildInvestmentsPage(state, market);
   return state.investments.portfolio.find((item) => item.ticker === ticker);
 }

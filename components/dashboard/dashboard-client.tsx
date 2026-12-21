@@ -354,7 +354,7 @@ function CategoryBreakdownCard({
                           className="size-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: item.fill }}
                         />
-                        <span className="truncate text-primary underline-offset-4 group-hover:underline">{item.name}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-primary underline-offset-4 group-hover:underline">{item.name}</span>
                       </span>
                       <span className="flex shrink-0 items-baseline gap-1.5">
                         <span className="num font-medium">

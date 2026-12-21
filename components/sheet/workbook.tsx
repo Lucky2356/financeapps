@@ -123,7 +123,7 @@ export function Workbook() {
     <div className="space-y-3">
       <div
         className="flex items-center gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1"
-        role="tablist"
+        role="group"
         aria-label={t("wb.tabs")}
         data-testid="sheet-tabs"
       >
@@ -133,8 +133,7 @@ export function Workbook() {
             <div key={tab.id} className="flex shrink-0 items-center">
               <button
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => open(tab.id)}
                 // Двойное нажатие — переименовать, как вкладку в Excel.
                 onDoubleClick={() =>

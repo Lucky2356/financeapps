@@ -34,7 +34,7 @@ import {
   type PaydaySchedule
 } from "@/lib/analytics/payday";
 import type { LocalState } from "@/lib/api/local/state";
-import { countingState, inBase, ratesOf, sumInBase } from "@/lib/api/local/money";
+import { countingState, inBase, ratesOf, saleIds, sumInBase } from "@/lib/api/local/money";
 import { baseAmountContext, baseAmountOf } from "@/lib/transactions/base-amount";
 import {
   accountsPage,
@@ -271,7 +271,8 @@ function transferPairs({ state, searchParams }: ReadRequest) {
   const active = new Map(
     state.accounts.filter((a) => !a.isArchived).map((account) => [account.id, account.currency])
   );
-  const rows = state.transactions.filter((row) => active.has(row.account.id));
+  const sales = saleIds(state);
+  const rows = state.transactions.filter((row) => active.has(row.account.id) && !sales.has(row.id));
   return { currencies: Object.fromEntries(active), pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed) };
 }
 

@@ -115,7 +115,9 @@ export function reconcileBalances(base: Book, mine: Book, theirs: Book, merged: 
       const here = local.get(id);
       const there = remote.get(id);
       if (!start || !here || !there) return row;
-      if (start[field] === here[field] || start[field] === there[field]) return row;
+      // An unchanged balance does not mean unchanged activity. Both devices
+      // may have posted the same scheduled payment while one also recorded
+      // an equal income. Reconcile the merged movements even for a net zero.
       if (start.currency !== here.currency || start.currency !== there.currency) return row;
       if (name === "goals" && books.some((book) => book.currency !== base.currency)) return row;
 

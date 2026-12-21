@@ -452,6 +452,8 @@ export function linkTransfer(state: LocalState, body: unknown) {
   if (!expense || !income) throw new Error(apiText("api.transfer.oneGone"));
   if (expense.type !== "EXPENSE" || income.type !== "INCOME")
     throw new Error(apiText("api.transfer.shape"));
+  if (saleIds(state).has(income.id))
+    throw new Error(apiText("api.transfer.shape"));
   if (expense.splitGroupId || income.splitGroupId || expense.liabilityId || income.liabilityId)
     throw new Error(apiText("api.transfer.shape"));
   if (transferKeyOf(expense) || transferKeyOf(income))

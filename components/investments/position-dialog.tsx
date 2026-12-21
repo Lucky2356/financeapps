@@ -175,6 +175,8 @@ export function PositionDialog({
                   <span className="text-xs text-muted-foreground">{t("inv.lots.date")}</span>
                   <Input
                     type="date"
+                    max={formatInputDate(new Date())}
+                    aria-label={t("inv.lots.date") + " " + (index + 1)}
                     value={lot.date}
                     onChange={(event) => updateLot(index, { date: event.target.value })}
                   />
@@ -186,6 +188,7 @@ export function PositionDialog({
                     min="0"
                     step="0.000001"
                     inputMode="decimal"
+                    aria-label={t("inv.quantity") + " " + (index + 1)}
                     value={lot.quantity}
                     onChange={(event) => updateLot(index, { quantity: event.target.value })}
                   />
@@ -197,6 +200,7 @@ export function PositionDialog({
                     min="0"
                     step="0.0001"
                     inputMode="decimal"
+                    aria-label={t("inv.lots.price") + " " + (index + 1)}
                     value={lot.price}
                     onChange={(event) => updateLot(index, { price: event.target.value })}
                   />

@@ -77,6 +77,7 @@ export const en: Messages = {
   "api.debt.rateRange": "The interest rate must be from 0 to 1000%.",
   // Инвестиции
   "api.inv.lotPositive": "Enter a quantity and price greater than zero.",
+  "api.inv.buyDate": "Check the purchase date. Choose today or an earlier date.",
   "api.inv.saleDate": "Check the sale date. Choose today or an earlier date.",
   "api.inv.saleCosts":
     "Check the purchase price and fee. Net proceeds to an account must be positive.",

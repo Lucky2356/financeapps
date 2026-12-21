@@ -1,5 +1,5 @@
 import { sortLots, summarizeLots } from "@/lib/investments/lots";
-import { priced, stopMerge } from "@/lib/sync/reconcile-sales";
+import { checkUnbasedSales, priced, stopMerge } from "@/lib/sync/reconcile-sales";
 import type { LocalState } from "./state";
 import type { PortfolioRow, PurchaseLot } from "@/types/finance";
 
@@ -24,6 +24,7 @@ export function mergeBackupPositions(
   incoming: LocalState,
   tally: { added: number }
 ) {
+  checkUnbasedSales(state, incoming);
   const result = [...state.investments.portfolio];
   // A legacy sale cannot be matched to a particular purchase. Without a
   // common ancestor, keeping both proceeds and the old shares creates money.

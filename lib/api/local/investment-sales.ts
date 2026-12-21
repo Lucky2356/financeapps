@@ -306,6 +306,21 @@ function restoreLots(
   };
 }
 
+// A newly entered purchase can predate an already recorded sale. Reuse
+// the sale undo/replay path so cash entries and manual cost bases survive.
+export function replayAfterPurchase(state: LocalState, ticker: string, firstDay: string) {
+  const events = state.realizedInvestmentEvents
+    .filter(e => e.ticker === ticker && e.type === "SELL" && e.date >= firstDay &&
+      e.soldFrom && !e.soldFrom.outsidePortfolio)
+    .reverse()
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!events.length) return;
+  const position = holding(state, ticker);
+  if (!position) throw new Error(apiText("api.inv.recheck"));
+  restoreLots(state, position, events);
+  replay(state, events);
+}
+
 function replay(state: LocalState, events: RealizedInvestmentEvent[]) {
   const changes = new Map<string, RealizedInvestmentEvent>();
   for (const original of events) {

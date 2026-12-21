@@ -27,7 +27,7 @@
 // видна, и её удалят второй раз за секунду; пропавшая правка не видна никак.
 
 import { combinePurchases } from "@/lib/sync/portfolio-merge";
-import { reconcileSales } from "@/lib/sync/reconcile-sales";
+import { checkUnbasedSales, reconcileSales } from "@/lib/sync/reconcile-sales";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
 import {
   DELETIONS_FIELD,
@@ -387,6 +387,7 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book, conflicts: Row
  */
 export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeReport {
   const conflicts: RowConflict[] = [];
+  if (!base) checkUnbasedSales(mine, theirs);
   const mineMarks = tombstones(mine);
   const theirsMarks = tombstones(theirs);
 

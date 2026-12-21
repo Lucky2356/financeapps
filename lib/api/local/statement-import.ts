@@ -14,6 +14,7 @@ import { matchRule } from "@/lib/categorization-rules";
 import type { TransactionRow } from "@/types/finance";
 import { type LocalState, DEFAULT_IMPORT_ACCOUNT_KEY } from "@/lib/api/local/state";
 import {
+  saleIds,
   archivedAccountNamed,
   findOrCreateAccount,
   findOrCreateAppAccount,
@@ -230,8 +231,9 @@ function looksLikeTransfer(row: TransactionRow): boolean {
 function linkImportedTransfers(state: LocalState, fresh: ReadonlySet<string>): number {
   if (fresh.size === 0) return 0;
   const currencyOf = new Map(state.accounts.map((account) => [account.id, account.currency]));
+  const sales = saleIds(state);
   const pairs = findTransferPairs(
-    state.transactions.filter((row) => looksLikeTransfer(row)),
+    state.transactions.filter((row) => !sales.has(row.id) && looksLikeTransfer(row)),
     (accountId) => currencyOf.get(accountId) ?? state.currency
   ).filter((pair) => fresh.has(pair.expense.id) || fresh.has(pair.income.id));
   if (!pairs.length) return 0;
