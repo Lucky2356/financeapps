@@ -570,7 +570,13 @@ function GoalDialog({
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4">
-        {goal ? <input type="hidden" name="id" value={goal.id} /> : null}
+        {goal && (
+          <>
+            <input type="hidden" name="id" value={goal.id} />
+            <input type="hidden" name="expectedUpdatedAt" value={goal.updatedAt ?? ""} />
+            <input type="hidden" name="expectedBalance" value={goal.currentAmount} />
+          </>
+        )}
         <div className="space-y-2">
           <Label>{t("common.name")}</Label>
           <Input name="title" defaultValue={goal?.title ?? ""} maxLength={120} required />

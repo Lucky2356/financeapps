@@ -175,6 +175,9 @@ export type Option = {
 };
 
 export type TransactionRow = {
+  updatedAt?: string;
+  /** Includes archived accounts which are absent from the account picker. */
+  accountCurrency?: string;
   /** Derived on read from a sale's transactionId. Never inferred from free text. */
   investmentSale?: boolean;
   /** Current account valuation used only to rewind foreign balances. */
@@ -232,6 +235,7 @@ export type TransactionRow = {
 };
 
 export type RecurringTransactionRow = {
+  updatedAt?: string;
   id: string;
   amount: number;
   /** `amount` in the base currency, when the account keeps another one. */
@@ -254,6 +258,7 @@ export type RecurringTransactionRow = {
 };
 
 export type AccountRow = {
+  updatedAt?: string;
   id: string;
   name: string;
   type: string;
@@ -275,6 +280,7 @@ export type AccountRow = {
 export type LiabilityKind = "CREDIT_CARD" | "LOAN" | "MORTGAGE" | "INSTALLMENT" | "OTHER";
 
 export type LiabilityRow = {
+  updatedAt?: string;
   id: string;
   name: string;
   kind: LiabilityKind;
@@ -328,6 +334,7 @@ export type BudgetRow = {
 };
 
 export type GoalRow = {
+  updatedAt?: string;
   id: string;
   title: string;
   targetAmount: number;

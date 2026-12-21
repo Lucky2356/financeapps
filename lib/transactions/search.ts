@@ -76,12 +76,19 @@ export function parseSearch(query: string): Parsed {
  * Подходит ли операция под строку поиска.
  * `haystack` — уже приведённый к нижнему регистру текст операции.
  */
-export function matchesSearch(query: string, haystack: string, amount: number): boolean {
-  const { words, tests } = parseSearch(query);
+export function matchesSearch(
+  query: string | Parsed,
+  haystack: string,
+  amount: number,
+  alternatives: readonly number[] = []
+): boolean {
+  const { words, tests } = typeof query === "string" ? parseSearch(query) : query;
   if (!tests.every((test) => test(amount))) return false;
   return words.every(
-    (word) =>
-      haystack.includes(word.text) ||
-      (word.amount !== null && Math.abs(word.amount - amount) < 0.005)
+    ({text, amount: exact}) =>
+      haystack.includes(text) ||
+      (exact !== null &&
+        (Math.abs(exact - amount) < 0.005 ||
+          alternatives.some((value) => Math.abs(exact - value) < 0.005)))
   );
 }

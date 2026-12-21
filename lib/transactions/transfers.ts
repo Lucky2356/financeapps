@@ -33,6 +33,11 @@ export function isTransferCategoryLabel(label: string | null | undefined): boole
 
 const LEGACY_MARKER = /\[transfer:[^\]]+\]/;
 
+/** Keep legacy pairing metadata out of the label and the editable text. */
+export function displayDescription(value?: string | null) {
+  return value?.replace(/\[transfer:[^\]]+\]/g, "").trim() || "";
+}
+
 export function isTransfer(row: Pick<TransactionRow, "description"> & { transferId?: string }) {
   if (row.transferId) return true;
   return typeof row.description === "string" && LEGACY_MARKER.test(row.description);

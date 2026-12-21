@@ -1,7 +1,8 @@
 import type { AccountsPageData, ImportPageData, TransactionsPageData } from "@/lib/data";
 import { criteriaFromParams, matchesCriteria } from "@/lib/transactions/filter";
 import { parseSort, sortTransactions } from "@/lib/transactions/sort";
-import { baseAmountContext, baseAmountOf, toBaseRows } from "@/lib/transactions/base-amount";
+import { parseSearch } from "@/lib/transactions/search";
+import { baseAmountContext, baseAmountOf, isSingleCurrency } from "@/lib/transactions/base-amount";
 import type { WatchRow } from "@/lib/analytics/watchdog";
 import { afterSnapshot, balanceHistory } from "@/lib/accounts/balance-history";
 import { futureDated } from "@/lib/transactions/date";
@@ -140,7 +141,19 @@ export function transactionsPage(
   // as dollars — and carry what it is worth in the base currency beside it,
   // so the totals above the list add up like every other total in the app.
   const context = baseAmountContext(state.accounts, ratesOf(state), state.currency);
-  const amountOf = (row: TransactionRow) => baseAmountOf(row, context);
+  // Кэш живёт только во время одного запроса. При смене курса или профиля
+  // новый запрос всегда пересчитает деньги по своим данным.
+  const converted = new Map<TransactionRow, number>();
+  const single = isSingleCurrency(context);
+  const amountOf = (row: TransactionRow) => {
+    if (single) return row.amount;
+    const cached = converted.get(row);
+    if (cached !== undefined) return cached;
+    const amount = baseAmountOf(row, context);
+    converted.set(row, amount);
+    return amount;
+  };
+  const search = criteria.q ? parseSearch(criteria.q) : undefined;
   // Порядок — по выбору (`sort`), а «крупные сверху» сравнивают в основной
   // валюте: доллары нельзя ставить рядом с рублями «как есть». Фильтр «от/до»
   // и поиск суммой — тоже: иначе 100 $ (9 000 ₽) не находились по «от 5 000».
@@ -150,7 +163,7 @@ export function transactionsPage(
         (!omitSales || !sales.has(transaction.id)) &&
         (!debtId || transaction.liabilityId === debtId) &&
         (!noTransfers || !isTransfer(transaction)) &&
-        matchesCriteria(transaction, criteria, amountOf)
+        matchesCriteria(transaction, criteria, amountOf, search)
     ),
     parseSort(searchParams.get("sort")),
     amountOf
@@ -187,17 +200,20 @@ export function transactionsPage(
     const daily = (dayTotals[day] ??= { income: 0, expense: 0 });
     if (sales.has(row.id) || (!countTransfers && isTransfer(row))) continue;
     const side = row.type === "INCOME" ? "income" : "expense";
-    daily[side] = roundMoney(daily[side] + amountOf(row));
-    if (row.type === "INCOME") totals.income += baseAmountOf(row, context);
-    if (row.type === "EXPENSE") totals.expense += baseAmountOf(row, context);
+    const amount = amountOf(row);
+    daily[side] = roundMoney(daily[side] + amount);
+    totals[side] += amount;
   }
   totals.income = roundMoney(totals.income);
   totals.expense = roundMoney(totals.expense);
 
   const debtNames = new Map(state.liabilities.map((d) => [d.id, d.name]));
   const rows = filtered.slice(start, start + limit).map((row) => {
-    const base = baseAmountOf(row, context);
-    const display = base === row.amount ? row : { ...row, baseAmount: base };
+    const base = amountOf(row);
+    const currency = context.currencyOf.get(row.account.id);
+    const display = currency && currency !== state.currency
+      ? { ...row, accountCurrency: currency, baseAmount: base }
+      : row;
     if (sales.has(row.id)) return { ...display, investmentSale: true };
     return row.liabilityId
       ? { ...display, liabilityName: debtNames.get(row.liabilityId) }
@@ -217,7 +233,7 @@ export function transactionsPage(
     // on the current month, so an operation dated a year out is not merely
     // easy to miss — it is not on the page at all, while its money has
     // already left the balance.
-    futureDated: futureDated(toBaseRows(state.transactions, context)),
+    futureDated: futureDated(state.transactions, new Date(), amountOf),
     totals,
     pagination: {
       page,

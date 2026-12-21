@@ -1,6 +1,7 @@
 // Плановые операции: шаблоны, проведение наступивших и страница «Плановые».
 
 import type { RecurringTransactionsPageData } from "@/lib/data";
+import { checkEdit } from "./edit-guard";
 import { id, toFormObject } from "@/lib/api/local/helpers";
 import { localCalendarDate, todayDay } from "@/lib/transactions/date";
 import { monthlyInterestAverage, upcomingInterest } from "@/lib/accounts/interest";
@@ -49,6 +50,7 @@ export function upsertRecurring(state: LocalState, body: unknown, method: "POST"
   // архив, а категории больше нет: иначе такой шаблон нельзя было ни
   // поставить на паузу, ни выключить — форма отказывала «выберите счёт». Новый
   // выбор — только из живых счетов и существующих категорий.
+  if (method === "PUT") checkEdit(previous, input);
   const keepsAccount = previous !== undefined && previous.account.id === input.accountId;
   const keepsCategory = previous !== undefined && previous.category.id === input.categoryId;
   const account = state.accounts.find(

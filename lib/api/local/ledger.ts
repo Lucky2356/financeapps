@@ -1,6 +1,7 @@
 // Учёт: счета, операции, переводы, разбивка чека, сверка остатка и импорт
 // выписки. Чтение страниц «Счета» и «Учёт» вынесено в ledger-views.ts.
 
+import { checkEdit } from "./edit-guard";
 import { id, monthKeyOf, toFormObject } from "@/lib/api/local/helpers";
 import { tripTagFor } from "@/lib/api/local/extras";
 import { transactionRowSchema } from "@/lib/api/local/schemas";
@@ -36,7 +37,7 @@ function accountBalance(raw: string | undefined): number {
   // после него не сохранялась ни одна запись. Предел тот же, что у операций.
   if (Math.abs(value) > MAX_MONEY)
     throw new Error(apiText("api.account.balanceRange", { max: MAX_MONEY / 1e9 }));
-  return value;
+  return roundMoney(value);
 }
 
 export function upsertAccount(state: LocalState, body: unknown, method: "POST" | "PUT") {
@@ -47,6 +48,7 @@ export function upsertAccount(state: LocalState, body: unknown, method: "POST" |
   // quietly brought an archived account back.
   const previous =
     method === "PUT" && input.id ? state.accounts.find((item) => item.id === input.id) : undefined;
+  if (method === "PUT") checkEdit(previous, input, previous?.balance);
   // Даже у пустого сейчас счёта могут остаться операции в корзине.
   if (previous && requestedCurrency && requestedCurrency !== previous.currency)
     throw new Error(apiText("api.account.fixedCurrency"));
@@ -111,6 +113,7 @@ export function upsertTransaction(
     method === "PUT" && input.id
       ? state.transactions.find((item) => item.id === input.id)
       : undefined;
+  if (method === "PUT") checkEdit(previous, input);
   // Правка половины перевода проверяется до всего остального — отказ должен
   // объяснять, что не так с переводом, а не просить выбрать счёт.
   if (previous) checkTransferEdit(state, previous, input);
@@ -123,7 +126,7 @@ export function upsertTransaction(
 
   if (method === "PUT" && input.id) deleteTransaction(state, input.id);
 
-  const raw = Number(input.amount);
+  const raw = roundMoney(Number(input.amount));
   const foreign = input.entryCurrency && input.entryCurrency !== account.currency;
   if (foreign && (!isSupportedCurrency(input.entryCurrency) || !isUsableMoney(raw) ||
     input.transferId || (previous && isTransfer(previous)))) throw new Error(moneyRangeText());
@@ -192,6 +195,7 @@ export function upsertTransaction(
       (row.recurringId === recurringId && row.date === date && !row.id.startsWith("tx-plan-")));
     if (posted) return posted;
   }
+  const transferId = previous ? transferKeyOf(previous) : input.transferId;
   const transaction: TransactionRow & { recurringId?: string } = {
     id: method === "PUT" && input.id ? input.id : occurrence ?? id("tx"),
     amount,
@@ -227,9 +231,7 @@ export function upsertTransaction(
       : {}),
     // То же для перевода: форма правки его номер не присылает, и половина
     // перевода после правки даты становилась обычным доходом или тратой.
-    ...(input.transferId || previous?.transferId
-      ? { transferId: String(input.transferId || previous?.transferId) }
-      : {}),
+    ...(transferId ? { transferId } : {}),
     // Семья: кто платил и общая ли трата. Форма, которая этих полей не знает
     // (быстрая смена категории, правило), их не теряет — берутся прежние.
     ...familyFields(state, input, previous),
@@ -352,7 +354,7 @@ export function createSplit(state: LocalState, body: unknown): TransactionRow[] 
   if (!Array.isArray(parts) || parts.length < 2) throw new Error(apiText("api.split.minParts"));
   const cleaned = parts.map((part) => ({
     categoryId: String(part?.categoryId ?? ""),
-    amount: Number(String(part?.amount ?? "").replace(",", "."))
+    amount: roundMoney(Number(String(part?.amount ?? "").replace(",", ".")))
   }));
   if (cleaned.some((part) => !part.categoryId || !(part.amount > 0)))
     throw new Error(apiText("api.split.partInvalid"));
@@ -404,6 +406,28 @@ export function createSplit(state: LocalState, body: unknown): TransactionRow[] 
   });
 }
 
+// Перевод остатка и архивирование — одна запись книги. При отказе любой
+// части клиент отбрасывает всю рабочую копию, повтор не дублирует перевод.
+export function archiveAccount(state: LocalState, body: unknown) {
+  const input = toFormObject(body);
+  const account = state.accounts.find((item) => item.id === input.id && !item.isArchived);
+  if (!account || input.expectedBalance === undefined) throw new Error(apiText("api.edit.stale"));
+  checkEdit(account, input, account.balance);
+  if (account.balance !== 0 && input.destination !== "writeOff") {
+    const positive = account.balance > 0;
+    createTransfer(state, {
+      ...(positive ? { amount: account.balance } : { toAmount: -account.balance }),
+      fromAccountId: positive ? account.id : input.destination,
+      toAccountId: positive ? input.destination : account.id,
+      description: input.description
+    });
+  }
+  state.accounts = state.accounts.map((item) =>
+    item.id === account.id ? { ...item, isArchived: true } : item
+  );
+  return { archived: true };
+}
+
 /**
  * Сверка с банком: остаток в банке другой — разница записывается одной
  * операцией «Сверка с банком», и остаток счёта становится банковским. Не
@@ -414,6 +438,8 @@ export function reconcileAccount(state: LocalState, body: unknown) {
   const input = toFormObject(body);
   const account = state.accounts.find((item) => item.id === input.id && !item.isArchived);
   if (!account) throw new Error(apiText("api.account.notFound"));
+  checkEdit(account, input, account.balance);
+  if (!String(input.balance ?? "").trim()) throw new Error(apiText("api.reconcile.bankNumber"));
   const bank = Number(
     String(input.balance ?? "")
       .replace(/[\s\u00a0]/g, "")
@@ -531,10 +557,10 @@ export function createTransfer(state: LocalState, body: unknown) {
   // архив с долгом почти в 99 $, выпав из капитала.
   const rates = ratesOf(state);
   const wanted =
-    input.toAmount !== undefined && input.toAmount !== "" ? Number(input.toAmount) : null;
+    input.toAmount !== undefined && input.toAmount !== "" ? roundMoney(Number(input.toAmount)) : null;
   const amount =
     wanted === null
-      ? Number(input.amount)
+      ? roundMoney(Number(input.amount))
       : Math.ceil(convert(wanted, toAccount.currency, fromAccount.currency, rates) * 100 - 1e-6) /
         100;
   if (!isUsableMoney(amount) || (wanted !== null && !isUsableMoney(wanted)))

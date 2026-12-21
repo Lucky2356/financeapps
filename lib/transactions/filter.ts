@@ -5,7 +5,7 @@
 // categories.
 
 import { countableAmount } from "@/lib/transactions/base-amount";
-import { matchesSearch } from "@/lib/transactions/search";
+import { matchesSearch, parseSearch } from "@/lib/transactions/search";
 import { isTransfer } from "@/lib/transactions/transfers";
 
 export type TxFilterCriteria = {
@@ -33,6 +33,7 @@ export type FilterableTransaction = {
   type: string;
   amount: number;
   /** Сумма в основной валюте — у строк из API со счёта в другой валюте. */
+  original?: { amount: number };
   baseAmount?: number;
   description?: string | null;
   /** Present on transfer halves recorded since 1.10.0. */
@@ -80,7 +81,8 @@ export function criteriaFromParams(params: URLSearchParams): TxFilterCriteria {
 export function matchesCriteria<T extends FilterableTransaction>(
   transaction: T,
   criteria: TxFilterCriteria,
-  amountOf: (transaction: T) => number = countableAmount
+  amountOf: (transaction: T) => number = countableAmount,
+  search?: ReturnType<typeof parseSearch>
 ): boolean {
   const date = transaction.date.slice(0, 10);
   if (criteria.from && date < criteria.from) return false;
@@ -101,6 +103,8 @@ export function matchesCriteria<T extends FilterableTransaction>(
     if (!criteria.categoryIds.includes(transaction.category.id)) return false;
   }
   if (criteria.accountId && transaction.account.id !== criteria.accountId) return false;
+  if (!criteria.q && criteria.minAmount === undefined && criteria.maxAmount === undefined && !criteria.tag)
+    return true;
   const base = amountOf(transaction);
   if (typeof criteria.minAmount === "number" && !Number.isNaN(criteria.minAmount)) {
     if (base < criteria.minAmount) return false;
@@ -118,13 +122,12 @@ export function matchesCriteria<T extends FilterableTransaction>(
       `${transaction.description ?? ""} ${transaction.account.label} ${transaction.category.label} ${(transaction.tags ?? []).join(" ")}`.toLowerCase();
     // Слова и суммы: «кофе >300», «1000-3000», «5к» — см. search.ts. Сумму
     // ищут и в основной валюте, и как записана: «9000» и «100» обе находят 100 $.
-    const q = criteria.q;
-    if (
-      !matchesSearch(q, haystack, base) &&
-      (base === transaction.amount || !matchesSearch(q, haystack, transaction.amount))
-    ) {
-      return false;
-    }
+    // Диапазон и порог всегда в основной валюте, как в фильтрах.
+    // Ровную сумму можно найти и в валюте счёта, и в исходной валюте чека.
+    const alternatives = transaction.original
+      ? [transaction.amount, transaction.original.amount]
+      : base === transaction.amount ? [] : [transaction.amount];
+    return matchesSearch(search ?? criteria.q, haystack, base, alternatives);
   }
   return true;
 }
@@ -134,5 +137,6 @@ export function filterTransactions<T extends FilterableTransaction>(
   transactions: T[],
   criteria: TxFilterCriteria
 ): T[] {
-  return transactions.filter((transaction) => matchesCriteria<T>(transaction, criteria));
+  const search = criteria.q ? parseSearch(criteria.q) : undefined;
+  return transactions.filter((row) => matchesCriteria(row, criteria, countableAmount, search));
 }

@@ -19,7 +19,7 @@ import { formatCurrency } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/catalog";
 import { useI18n } from "@/lib/i18n/context";
 import { intlLocale } from "@/lib/i18n/display-locale";
-import { isTransfer } from "@/lib/transactions/transfers";
+import { displayDescription, isTransfer } from "@/lib/transactions/transfers";
 import { cn } from "@/lib/utils";
 import type { ForecastData } from "@/types/finance";
 
@@ -210,8 +210,8 @@ export function TransactionsCalendar() {
                     style={{ backgroundColor: row.category.color }}
                   />
                   {row.category.label}
-                  {row.description ? (
-                    <span className="text-muted-foreground"> · {row.description}</span>
+                  {displayDescription(row.description) ? (
+                    <span className="text-muted-foreground"> · {displayDescription(row.description)}</span>
                   ) : null}
                 </span>
                 <span

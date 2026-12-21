@@ -27,7 +27,7 @@ export function makeRowAmount(accounts: TransactionsPageData["accounts"], baseCu
   // otherwise 100 $ would read as "100 ₽" beside totals that count 9 000.
   const currencyOfAccount = new Map(accounts.map((account) => [account.id, account.currency]));
   return (transaction: TransactionsPageData["transactions"][number]) => {
-    const currency = currencyOfAccount.get(transaction.account.id) ?? baseCurrency ?? "RUB";
+    const currency = transaction.accountCurrency ?? currencyOfAccount.get(transaction.account.id) ?? baseCurrency ?? "RUB";
     const own = formatCurrency(transaction.amount, currency);
     if (transaction.baseAmount === undefined) return own;
     return `${own} (${formatCurrency(transaction.baseAmount, baseCurrency)})`;

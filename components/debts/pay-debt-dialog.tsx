@@ -28,9 +28,13 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
+import { useConfirmFutureDate } from "@/hooks/use-confirm-future-date";
+import { convert, type CurrencyRates } from "@/lib/currency";
+import { monthKey, paymentAmount } from "@/lib/debts/auto-pay";
+import { roundMoney, isUsableMoney } from "@/lib/utils";
 import { apiClient } from "@/lib/api/client";
 import type { LiabilitiesPageData } from "@/lib/data";
-import { formatCurrency, formatInputDate } from "@/lib/format";
+import { paymentCurrency, formatInputDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 
 type Debt = LiabilitiesPageData["liabilities"][number];
@@ -63,42 +67,68 @@ function PayForm({
   onDone: () => Promise<void>;
 }) {
   const { t } = useI18n();
-  const scheduled = Math.min(debt.remainingDue ?? debt.minPayment, debt.balance) || debt.balance;
+  const confirmFutureDate = useConfirmFutureDate();
+  const paid = debt.lastPaidMonth === monthKey(new Date());
+  const scheduled = paid ? 0 : paymentAmount(debt, true);
   const [amount, setAmount] = useState(scheduled > 0 ? String(scheduled) : "");
-  const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
+  const [accounts, setAccounts] = useState<Array<{ id: string; name: string; currency: string }>>(
+    []
+  );
+  const [rates, setRates] = useState<CurrencyRates>();
+  const [loading, setLoading] = useState(true);
   const [accountId, setAccountId] = useState(debt.paymentAccountId ?? "");
   const [date, setDate] = useState(formatInputDate(new Date()));
   const [busy, setBusy] = useState(false);
 
+  const account = accounts.find((item) => item.id === accountId);
+  const entered = roundMoney(Number(amount.replace(/\s/g, "").replace(",", ".")));
+  const spent = account ? roundMoney(convert(entered, debt.currency, account.currency, rates)) : 0;
+  const valid = isUsableMoney(entered) && isUsableMoney(spent);
+
   useEffect(() => {
     let alive = true;
     void apiClient
-      .get("/accounts")
+      .get("/import")
       .then((result) => {
         if (!alive) return;
-        // «/accounts» отдаёт только действующие счета — архивные уже отсеяны.
+        // Счета и курсы получаем из одного снимка книги.
         const usable = result?.accounts ?? [];
+        setRates(result.currencyRates);
         setAccounts(usable);
         setAccountId((was) =>
           usable.some((account) => account.id === was) ? was : (usable[0]?.id ?? "")
         );
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
     return () => {
       alive = false;
     };
   }, []);
 
   async function submit() {
+    if (busy || !account || !valid) return;
     setBusy(true);
     try {
-      const result = await apiClient.post("/debts/pay", { id: debt.id, amount, accountId, date });
+      if (!(await confirmFutureDate(date))) return;
+      const result = await apiClient.post("/debts/pay", {
+        id: debt.id,
+        amount,
+        accountId,
+        date,
+        expectedUpdatedAt: debt.updatedAt ?? "",
+        expectedBalance: debt.balance,
+        expectedCurrency: account.currency,
+        expectedSpent: spent
+      });
       toast.success(
         result.closed
           ? t("debt.pay.closed")
           : t("debt.pay.done", {
-              amount: formatCurrency(result.paid, debt.currency),
-              balance: formatCurrency(result.balance, debt.currency)
+              amount: paymentCurrency(result.paid, debt.currency),
+              balance: paymentCurrency(result.balance, debt.currency)
             })
       );
       await onDone();
@@ -122,15 +152,17 @@ function PayForm({
       <DialogHeader>
         <DialogTitle>{t("debt.pay.title", { name: debt.name })}</DialogTitle>
         <DialogDescription>
-          {t("debt.pay.lead", {
-            balance: formatCurrency(debt.balance, debt.currency),
-            payment: formatCurrency(scheduled, debt.currency)
+          {t(paid ? "debt.pay.already" : scheduled ? "debt.pay.lead" : "debt.pay.manual", {
+            balance: paymentCurrency(debt.balance, debt.currency),
+            payment: paymentCurrency(scheduled, debt.currency)
           })}
         </DialogDescription>
       </DialogHeader>
 
       <div className="space-y-2">
-        <Label htmlFor="pay-amount">{t("debt.pay.amount")}</Label>
+        <Label htmlFor="pay-amount">
+          {t("debt.pay.amount")} · {debt.currency}
+        </Label>
         <AmountInput
           id="pay-amount"
           autoFocus
@@ -140,7 +172,7 @@ function PayForm({
           onValueChange={setAmount}
         />
         <div className="flex flex-wrap gap-2">
-          {debt.minPayment > 0 ? (
+          {scheduled > 0 && scheduled < debt.balance ? (
             <Button
               type="button"
               size="sm"
@@ -172,11 +204,16 @@ function PayForm({
           <SelectContent>
             {accounts.map((account) => (
               <SelectItem key={account.id} value={account.id}>
-                {account.name}
+                {account.name} · {account.currency}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        {!loading && !accounts.length && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("debt.pay.noAccount")}
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -184,18 +221,35 @@ function PayForm({
         <Input
           id="pay-date"
           type="date"
-          className="w-44"
+          className="w-full min-w-0"
           value={date}
           onChange={(event) => setDate(event.target.value)}
           required
         />
       </div>
 
+      {valid && account && (
+        <dl aria-live="polite" className="grid gap-2 rounded-xl bg-muted/60 p-3 text-sm">
+          <div className="flex flex-wrap justify-between gap-x-2">
+            <dt>{t("fx.debit")}</dt>
+            <dd className="font-semibold tabular-nums">
+              {paymentCurrency(spent, account.currency)}
+            </dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-2">
+            <dt>{t("debt.pay.after")}</dt>
+            <dd className="font-semibold tabular-nums">
+              {paymentCurrency(Math.max(0, roundMoney(debt.balance - entered)), debt.currency)}
+            </dd>
+          </div>
+        </dl>
+      )}
+
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
           {t("tx.dialog.cancel")}
         </Button>
-        <Button type="submit" disabled={busy || !amount || !accountId}>
+        <Button type="submit" disabled={busy || !account || !valid}>
           {t("debt.pay.submit")}
         </Button>
       </DialogFooter>

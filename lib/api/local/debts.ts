@@ -2,6 +2,7 @@ import { instalment } from "@/lib/debts/instalment";
 // Долги: запись кредита или займа, платёж, автоплатежи и страница «Долги».
 
 import type { LiabilitiesPageData } from "@/lib/data";
+import { checkEdit } from "./edit-guard";
 import { id, toFormObject } from "@/lib/api/local/helpers";
 import { todayDay } from "@/lib/transactions/date";
 import { dueLiabilities, monthKey, paymentAmount } from "@/lib/debts/auto-pay";
@@ -31,7 +32,7 @@ function debtAmount(raw: string | undefined): number {
   // «1e308» — тоже число: долг такого размера делал капитал бесконечным, и
   // дальше не сохранялась ни одна запись. Предел тот же, что у операций.
   if (value > MAX_MONEY) throw new Error(apiText("api.debt.amountRange", { max: MAX_MONEY / 1e9 }));
-  return Math.max(value, 0);
+  return roundMoney(Math.max(value, 0));
 }
 
 /**
@@ -51,6 +52,7 @@ function debtRate(raw: string | undefined): number {
 export function upsertLiability(state: LocalState, body: unknown, method: "POST" | "PUT") {
   const input = toFormObject(body);
   const existing = method === "PUT" ? state.liabilities.find((row) => row.id === input.id) : undefined;
+  if (method === "PUT") checkEdit(existing, input, existing?.balance);
   const kindInput = input.kind ?? existing?.kind ?? "";
   const kind = (
     ["CREDIT_CARD", "LOAN", "MORTGAGE", "INSTALLMENT", "OTHER"].includes(kindInput)
@@ -81,23 +83,10 @@ export function upsertLiability(state: LocalState, body: unknown, method: "POST"
     autoPay: input.autoPay === "true",
     ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
     ...(input.paymentCategoryId ? { paymentCategoryId: input.paymentCategoryId } : {}),
-    ...(() => {
-      const previous =
-        method === "PUT" ? state.liabilities.find((item) => item.id === input.id) : undefined;
-      return previous?.lastPaidMonth ? { lastPaidMonth: previous.lastPaidMonth } : {};
-    })(),
-    // «Погашен» (v6). The form sends it as a checkbox; editing other fields
-    // must not silently un-settle a debt, so an absent field keeps the
-    // stored value.
-    ...(() => {
-      const previous =
-        method === "PUT" ? state.liabilities.find((item) => item.id === input.id) : undefined;
-      if (input.settled === undefined) {
-        return previous?.settledAt ? { settledAt: previous.settledAt } : {};
-      }
-      if (input.settled !== "true") return {};
-      return { settledAt: previous?.settledAt ?? todayDay() };
-    })()
+    ...(existing?.lastPaidMonth ? { lastPaidMonth: existing.lastPaidMonth } : {}),
+    ...(input.settled === "true" || (input.settled === undefined && existing?.settledAt)
+      ? { settledAt: existing?.settledAt ?? todayDay() }
+      : {})
   };
   state.liabilities =
     method === "PUT"
@@ -124,12 +113,13 @@ export function payDebt(state: LocalState, body: unknown) {
   const input = toFormObject(body);
   const liability = state.liabilities.find((item) => item.id === input.id);
   if (!liability) throw new Error(apiText("api.debt.notFound"));
+  checkEdit(liability, input, liability.balance);
   if (isSettledDebt(liability)) throw new Error(apiText("api.debt.settled"));
-  const amount = Number(
+  const amount = roundMoney(Number(
     String(input.amount ?? "")
       .replace(/[\s\u00a0]/g, "")
       .replace(",", ".")
-  );
+  ));
   if (!isUsableMoney(amount)) throw new Error(moneyRangeText());
   const requested = input.accountId || liability.paymentAccountId;
   const account = state.accounts.find((item) => item.id === requested && !item.isArchived);
@@ -142,6 +132,9 @@ export function payDebt(state: LocalState, body: unknown) {
 
   const date = input.date ? String(input.date) : new Date().toISOString();
   const spent = roundMoney(convert(amount, liability.currency, account.currency, ratesOf(state)));
+  if ((input.expectedSpent !== undefined && Number(input.expectedSpent) !== spent) ||
+      (input.expectedCurrency && input.expectedCurrency !== account.currency))
+    throw new Error(apiText("api.edit.stale"));
   const tx = upsertTransaction(
     state,
     {
@@ -208,7 +201,13 @@ export function reopenPaidMonth(
 
 export function autoPayDebts(state: LocalState) {
   const today = new Date();
-  const due = dueLiabilities(state.liabilities, today);
+  // A payment booked in advance, or received through sync, can already be
+  // in the ledger before the monthly marker is set. Never debit it twice.
+  const month = monthKey(today);
+  const alreadyPosted = new Set(state.transactions
+    .filter(row => row.liabilityId && row.type === "EXPENSE" && row.date.slice(0, 7) === month)
+    .map(row => row.liabilityId));
+  const due = dueLiabilities(state.liabilities, today).filter(debt => !alreadyPosted.has(debt.id));
   if (due.length === 0) return { posted: 0 };
 
   const fallbackAccount = state.accounts.find((account) => !account.isArchived);

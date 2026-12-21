@@ -45,9 +45,18 @@ function withoutNegativeZero(value: number, fractionDigits: number) {
 }
 
 export function formatCurrency(value: number, currency = "RUB", locale: Locale = displayLocale()) {
+  return currencyText(value, currency, locale, areKopecksShown());
+}
+
+/** Confirming a debit requires the exact amount, even when summaries round to whole units. */
+export function paymentCurrency(value: number, currency: string) {
+  return currencyText(value, currency, displayLocale(), true);
+}
+
+function currencyText(value: number, currency: string, locale: Locale, showCents: boolean) {
   if (areAmountsHidden()) return hiddenAmount(currency);
   // Копейки — только там, где они есть: «149,90 ₽», но «150 ₽», а не «150,00 ₽».
-  const fraction = areKopecksShown() && Math.round(value * 100) % 100 !== 0 ? 2 : 0;
+  const fraction = showCents && Math.round(value * 100) % 100 !== 0 ? 2 : 0;
   return new Intl.NumberFormat(intlLocale(locale), {
     style: "currency",
     currency,

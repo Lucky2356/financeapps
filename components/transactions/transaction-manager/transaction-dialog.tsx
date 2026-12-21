@@ -34,6 +34,7 @@ import { matchRule } from "@/lib/categorization-rules";
 import { suggestCategoryId } from "@/lib/category-suggest";
 import type { TransactionsPageData } from "@/lib/data";
 import { formatInputDate } from "@/lib/format";
+import { displayDescription } from "@/lib/transactions/transfers";
 import { useI18n } from "@/lib/i18n/context";
 
 export function TransactionDialog({
@@ -123,7 +124,12 @@ export function TransactionDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4">
-        {transaction ? <input type="hidden" name="id" value={transaction.id} /> : null}
+        {transaction && (
+          <>
+            <input type="hidden" name="id" value={transaction.id} />
+            <input type="hidden" name="expectedUpdatedAt" value={transaction.updatedAt ?? ""} />
+          </>
+        )}
         {/* Submitted values — kept in hidden inputs so they persist even while an
             inline "create new" form is shown in place of the select. */}
         <input type="hidden" name="categoryId" value={effectiveCategoryId} />
@@ -206,7 +212,7 @@ export function TransactionDialog({
               <SelectContent>
                 {data.accounts.map((account) => (
                   <SelectItem key={account.id} value={account.id}>
-                    {account.name}
+                    {account.name} · {account.currency}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -227,10 +233,11 @@ export function TransactionDialog({
             />
           </div>
           <div className="space-y-2 sm:col-span-2">
-            <Label>{t("tx.col.description")}</Label>
+            <Label htmlFor="edit-description">{t("tx.col.description")}</Label>
             <Textarea
+              id="edit-description"
               name="description"
-              defaultValue={transaction?.description ?? ""}
+              defaultValue={displayDescription(transaction?.description)}
               onChange={(event) => onDescriptionChange(event.target.value)}
               placeholder={t("tx.dialog.descPlaceholder")}
             />

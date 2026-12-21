@@ -38,6 +38,7 @@ import { unusualFor } from "@/lib/analytics/watchdog";
 import { STANDARD_CATEGORY_IDS, type LocalState } from "@/lib/api/local/state";
 import { applyBalance, ratesOf } from "@/lib/api/local/money";
 import {
+  archiveAccount,
   createSplit,
   createTransfer,
   deleteTransaction,
@@ -224,7 +225,10 @@ export const STATE_WRITES = {
   "/transactions/categories": ({ state, body }: WriteRequest) => categorizeRows(state, body),
   "/transactions/delete": ({ state, body }: WriteRequest) => deleteRows(state, body),
   "/accounts": byAction(
-    { reconcile: ({ state, body }: WriteRequest) => reconcileAccount(state, body) },
+    {
+      reconcile: ({ state, body }: WriteRequest) => reconcileAccount(state, body),
+      archive: ({ state, body }: WriteRequest) => archiveAccount(state, body)
+    },
     ({ state, body, method }: WriteRequest) => upsertAccount(state, body, method)
   ),
   "/transactions": byAction(

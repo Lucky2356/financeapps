@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.16.8] — 2026-12-21
+
+Simplified debt payments and sped up searches in large transaction histories.
+
+### Fixed
+- **Debts.** See the next due date and the amount left after a partial payment. Check the debit and remaining debt before confirming. An existing payment for this month prevents a duplicate automatic entry.
+- **Accounts.** Moving a balance and archiving the account now save together. New accounts default to the profile currency.
+- **Data protection.** Stale forms ask you to reopen changed or deleted records. Reconciliation and foreign currency debt payments check the amount before saving.
+- **Transactions.** Faster search and sorting. Ranges use the base currency. Exact amounts also match the purchase currency. Archived accounts retain their currency labels and transfer codes stay out of the list.
+- **Calculations.** New payments are rounded to cents before posting so reversing them restores the original balance.
+
 ## [2.16.7] — 2026-12-21
 
 Improved calculations, sync and the interface on Windows and Android.

@@ -1,6 +1,7 @@
 // Цели: запись, пополнение и снятие со счёта цели, страница «Цели».
 
 import type { GoalsPageData } from "@/lib/data";
+import { checkEdit } from "./edit-guard";
 import { id, toFormObject } from "@/lib/api/local/helpers";
 import { localCalendarDate, storedTransactionDate } from "@/lib/transactions/date";
 import { convert } from "@/lib/currency";
@@ -15,6 +16,7 @@ export function upsertGoal(state: LocalState, body: unknown, method: "POST" | "P
   const input = toFormObject(body);
   const previous =
     method === "PUT" && input.id ? state.goals.find((item) => item.id === input.id) : undefined;
+  if (method === "PUT") checkEdit(previous, input, previous?.currentAmount);
   const linkedAccountId = input.linkedAccountId?.trim() || undefined;
   // What is in a goal is money that left an account, so the "saved" figure is
   // not a field to be typed over: a number written straight into it made
@@ -22,7 +24,8 @@ export function upsertGoal(state: LocalState, body: unknown, method: "POST" | "P
   // is carried out as a top-up or a withdrawal — through the account the goal
   // is tied to, or one named in the payload.
   const requested = Number(input.currentAmount ?? previous?.currentAmount ?? 0);
-  const wanted = Number.isFinite(requested) ? Math.max(requested, 0) : 0;
+  if (!Number.isFinite(requested) || requested < 0) throw new Error(moneyRangeText());
+  const wanted = roundMoney(requested);
   const held = previous?.currentAmount ?? 0;
   const difference = roundMoney(wanted - held);
 
@@ -71,7 +74,7 @@ export function depositToGoal(state: LocalState, body: unknown) {
   const input = toFormObject(body);
   const goal = goalById(state, input.goalId);
   const account = goalAccount(state, input.accountId || goal.linkedAccountId);
-  const amount = Number(input.amount);
+  const amount = roundMoney(Number(input.amount));
   if (!isUsableMoney(amount)) throw new Error(moneyRangeText());
   if (amount > account.balance) throw new Error(apiText("api.account.insufficient"));
 
@@ -96,7 +99,7 @@ export function withdrawFromGoal(state: LocalState, body: unknown) {
   const account = goalAccount(state, input.accountId || goal.linkedAccountId);
   // Typed on the goal's side here: it is the jar being emptied, and the jar is
   // counted in the app's currency.
-  const amount = Number(input.amount);
+  const amount = roundMoney(Number(input.amount));
   if (!isUsableMoney(amount)) throw new Error(moneyRangeText());
   if (amount > goal.currentAmount) throw new Error(apiText("api.goal.notEnough"));
 

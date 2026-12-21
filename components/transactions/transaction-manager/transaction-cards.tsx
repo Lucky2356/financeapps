@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { Ellipsis, Paperclip, Pencil, Trash2 } from "lucide-react";
 
 import { formatCurrency, formatDate } from "@/lib/format";
+import { displayDescription } from "@/lib/transactions/transfers";
 import { useI18n } from "@/lib/i18n/context";
 import type { DayGroup } from "@/lib/transactions/day-groups";
 import { cn } from "@/lib/utils";
@@ -90,6 +91,8 @@ function TransactionCard({
   const swipeHint = useId();
   const touch = useRef<{ x: number; y: number } | null>(null);
   const [offset, setOffset] = useState(0);
+  const note = displayDescription(transaction.description);
+  const description = transaction.liabilityName === note ? "" : note;
   const stackAmount = transaction.baseAmount !== undefined || rowAmount(transaction).length > 13;
 
   return (
@@ -167,13 +170,15 @@ function TransactionCard({
           ) : null}
           <span className="line-clamp-2 [overflow-wrap:anywhere]">{transaction.account.label}</span>
         </p>
-        {(transaction.description || transaction.liabilityId || transaction.investmentSale || transaction.original) && (
-        <p className="mt-0.5 line-clamp-2 text-[13px] [overflow-wrap:anywhere] text-muted-foreground">
-          {transaction.liabilityId ? <span className="text-primary">{transaction.liabilityName ?? t("ux.payment")}{transaction.description ? " · " : ""}</span> : null}
-          {transaction.investmentSale && <span className="text-primary">{t("rev.sale")}{transaction.description ? " · " : ""}</span>}
-          {transaction.original && <span className="num font-medium">{formatCurrency(transaction.original.amount, transaction.original.currency)}{transaction.description ? " · " : ""}</span>}
-          {transaction.description}
-        </p>
+        {(description || transaction.liabilityId || transaction.investmentSale || transaction.original) && (
+          <span className="mt-0.5 line-clamp-2 text-[13px] [overflow-wrap:anywhere] text-muted-foreground">
+            {[
+              transaction.liabilityId && (transaction.liabilityName || t("ux.payment")),
+              transaction.investmentSale && t("rev.sale"),
+              transaction.original && formatCurrency(transaction.original.amount, transaction.original.currency),
+              description
+            ].filter(Boolean).join(" · ")}
+          </span>
         )}
         {(transaction.tags?.length || transaction.splitGroupId) && (
           <span className="mt-1 flex flex-wrap gap-1 [overflow-wrap:anywhere]">

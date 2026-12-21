@@ -18,6 +18,7 @@ export const ru: Messages = {
   "api.month.invalid": "Не тот месяц.",
   "api.year.invalid": "Не тот год.",
   // Счета, операции, переводы
+  "api.edit.stale": "Данные изменились. Откройте форму заново и проверьте суммы.",
   "api.account.insufficient": "Недостаточно средств на счёте.",
   "api.account.notFound": "Такого счёта нет.",
   "api.account.pick": "Выберите счёт.",

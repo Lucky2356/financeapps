@@ -66,11 +66,20 @@ test.describe("ПК", () => {
     const dialog = page.getByTestId("pay-debt");
     await expect(dialog).toBeVisible();
     await dialog.locator("#pay-amount").fill("1000");
+    await expect(dialog.locator("dd").last()).toContainText(/29\s?000/);
     await dialog.getByRole("button", { name: "Внести", exact: true }).click();
     await expect(page.getByText(/Платёж внесён/).first()).toBeVisible();
     await expect(dialog).toBeHidden();
     // Долг стал меньше на сумму платежа.
     await expect(page.getByText(/29\s?000/).first()).toBeVisible();
+    await card.click();
+    await expect(dialog.locator("#pay-amount")).toHaveValue("2000");
+    await expect(dialog.locator("dd").last()).toContainText(/27\s?000/);
+    await dialog.getByRole("button", { name: "Внести", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await card.click();
+    await expect(dialog.locator("#pay-amount")).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: "Внести", exact: true })).toBeDisabled();
   });
 });
 

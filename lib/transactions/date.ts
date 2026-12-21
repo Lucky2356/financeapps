@@ -107,16 +107,18 @@ export function isFutureDay(value: string, now: Date = new Date()): boolean {
  * over the WHOLE ledger: the list opens on the current month, where a row a year
  * out is not merely easy to miss, it is not on the page at all.
  */
-export function futureDated(
-  rows: Array<{ date: string; amount: number; type: string }>,
-  now: Date = new Date()
+export function futureDated<T extends { date: string; amount: number; type: string }>(
+  rows: readonly T[],
+  now: Date = new Date(),
+  amountOf: (row: T) => number = (row) => row.amount
 ): { count: number; net: number } {
+  const today = todayDay(now);
   let count = 0;
   let net = 0;
   for (const row of rows) {
-    if (!isFutureDay(row.date, now)) continue;
+    if (storedDay(row.date) <= today) continue;
     count += 1;
-    net += row.type === "INCOME" ? row.amount : -row.amount;
+    net += row.type === "INCOME" ? amountOf(row) : -amountOf(row);
   }
   return { count, net: roundMoney(net) };
 }

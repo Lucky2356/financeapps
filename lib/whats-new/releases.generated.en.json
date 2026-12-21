@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.16.8",
+    "date": "2026-12-21",
+    "summary": "Simplified debt payments and sped up searches in large transaction histories.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Debts.",
+            "text": "See the next due date and the amount left after a partial payment. Check the debit and remaining debt before confirming. An existing payment for this month prevents a duplicate automatic entry."
+          },
+          {
+            "lead": "Accounts.",
+            "text": "Moving a balance and archiving the account now save together. New accounts default to the profile currency."
+          },
+          {
+            "lead": "Data protection.",
+            "text": "Stale forms ask you to reopen changed or deleted records. Reconciliation and foreign currency debt payments check the amount before saving."
+          },
+          {
+            "lead": "Transactions.",
+            "text": "Faster search and sorting. Ranges use the base currency. Exact amounts also match the purchase currency. Archived accounts retain their currency labels and transfer codes stay out of the list."
+          },
+          {
+            "lead": "Calculations.",
+            "text": "New payments are rounded to cents before posting so reversing them restores the original balance."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.7",
     "date": "2026-12-21",
     "summary": "Improved calculations, sync and the interface on Windows and Android.",
@@ -298,31 +331,6 @@
           {
             "lead": "Ledger.",
             "text": "Removed stray lines around daily totals and above quick entry buttons."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.13.0",
-    "date": "2026-12-17",
-    "summary": "Currency entry, exchange rates and daily totals.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Quick entry.",
-            "text": "Enter an amount first. Choose a currency and review the amount to be booked. Set a rate for transfers between different currencies."
-          },
-          {
-            "lead": "Ledger.",
-            "text": "Daily totals cover all matching pages. Plan balances reflect security purchases and reversals."
-          },
-          {
-            "lead": "Appearance.",
-            "text": "The purple palette, icons and animations return. Settings are easier to scan."
           }
         ]
       }

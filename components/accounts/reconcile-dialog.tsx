@@ -90,6 +90,7 @@ export function ReconcileDialog({
       await apiClient.post("/accounts", {
         action: "reconcile",
         id: account.id,
+        expectedBalance: account.balance,
         balance: String(bankValue)
       });
       markReconciled();

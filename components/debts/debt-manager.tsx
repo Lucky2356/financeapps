@@ -10,7 +10,9 @@ import { useEffect, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import type { LiabilitiesPageData } from "@/lib/data";
-import { formatCurrency } from "@/lib/format";
+import { monthKey, paymentAmount } from "@/lib/debts/auto-pay";
+import { nextDueDate } from "@/lib/debts/planned";
+import { formatDate, formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { useApiPageData } from "@/hooks/use-api-page-data";
@@ -74,6 +76,20 @@ function payoffHint(
   return t("debt.payoff.months", { months, interest: interestPart });
 }
 
+function NextPayment({ debt }: { debt: LiabilitiesPageData["liabilities"][number] }) {
+  const { t } = useI18n();
+  const today = new Date();
+  const due = nextDueDate(debt, today);
+  const paid = debt.lastPaidMonth === monthKey(today);
+  if (debt.settledAt || debt.balance <= 0 || (!due && !debt.remainingDue)) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+      <span>{due ? t("debt.pay.due", { date: formatDate(due.toISOString()) }) : t("debt.pay.left")}</span>
+      <span className="font-semibold tabular-nums">{formatCurrency(paymentAmount(debt, !paid), debt.currency)}</span>
+    </div>
+  );
+}
+
 export function DebtManager({ data }: { data: LiabilitiesPageData }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -117,6 +133,8 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
           id: liability.id,
           name: liability.name,
           kind: liability.kind,
+          expectedBalance: liability.balance,
+          expectedUpdatedAt: liability.updatedAt ?? "",
           balance: String(liability.balance),
           originalAmount: String(liability.originalAmount),
           interestRate: String(liability.interestRate),
@@ -183,7 +201,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
                 <CardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <CardTitle>{liability.name}</CardTitle>
+                      <CardTitle className="[overflow-wrap:anywhere]">{liability.name}</CardTitle>
                       <p className="mt-1 text-sm text-muted-foreground">
                         {liability.settledAt
                           ? t("debt.settled.badge", { date: liability.settledAt })
@@ -233,10 +251,10 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
                 </CardHeader>
                 <CardContent>
                   {liability.originalAmount > 0 ? <Progress aria-label={liability.name} value={liability.progress} /> : null}
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-                    <div>
+                  <div className="mt-3 grid grid-cols-2 gap-3 [overflow-wrap:anywhere] sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+                    <div className="col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1">
                       <p className="text-xs text-muted-foreground">{t("debt.balance")}</p>
-                      <p className="text-sm font-semibold">
+                      <p className="text-xl font-semibold tabular-nums">
                         {formatCurrency(liability.balance, liability.currency)}
                       </p>
                     </div>
@@ -254,7 +272,8 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
                   <p className="mt-3 text-xs text-muted-foreground">
                     {payoffHint(liability, liability.currency, t)}
                   </p>
-                  {liability.paymentCategoryName ? <p className="mt-2 text-sm">{t("ux.category")} · {liability.paymentCategoryName}</p> : null}
+                  <NextPayment debt={liability} />
+                  {liability.paymentCategoryName ? <p className="mt-2 text-sm [overflow-wrap:anywhere]">{t("ux.category")} · {liability.paymentCategoryName}</p> : null}
                   <Link href={`/transactions?period=all&liabilityId=${encodeURIComponent(liability.id)}`}
                     className="mt-2 block w-fit py-1 text-sm font-medium text-primary hover:underline">
                     {t("ux.history")} →
@@ -273,7 +292,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="mt-3"
+                      className="mt-3 min-h-11 w-full"
                       data-testid="debt-pay"
                       onClick={() => setPaying(liability)}
                     >
@@ -354,7 +373,13 @@ function DebtDialog({
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4">
-        {liability ? <input type="hidden" name="id" value={liability.id} /> : null}
+        {liability && (
+          <>
+            <input type="hidden" name="id" value={liability.id} />
+            <input type="hidden" name="expectedUpdatedAt" value={liability.updatedAt ?? ""} />
+            <input type="hidden" name="expectedBalance" value={liability.balance} />
+          </>
+        )}
         <div className="space-y-2">
           <Label>{t("common.name")}</Label>
           <Input name="name" defaultValue={liability?.name ?? ""} maxLength={100} required />

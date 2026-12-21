@@ -6,7 +6,7 @@ import type { TransactionsPageData } from "@/lib/data";
 import type { useI18n } from "@/lib/i18n/context";
 import { countableAmount } from "@/lib/transactions/base-amount";
 import { groupByDay } from "@/lib/transactions/day-groups";
-import { criteriaFromParams, matchesCriteria } from "@/lib/transactions/filter";
+import { criteriaFromParams, filterTransactions } from "@/lib/transactions/filter";
 import { withFilter } from "@/lib/transactions/filter-chips";
 import { isDateSort, parseSort, type TxSort } from "@/lib/transactions/sort";
 
@@ -28,9 +28,7 @@ export function useTransactionListView({
   t: ReturnType<typeof useI18n>["t"];
 }) {
   const criteria = criteriaFromParams(searchParams);
-  const visibleTransactions = pageData.transactions.filter((transaction) =>
-    matchesCriteria(transaction, criteria)
-  );
+  const visibleTransactions = filterTransactions(pageData.transactions, criteria);
 
   // Порядок списка живёт в адресе (`sort`), как и фильтры: его можно отправить
   // ссылкой, и он переживает обновление страницы.

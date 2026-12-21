@@ -616,7 +616,12 @@ function RecurringDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4">
-        {recurring ? <input type="hidden" name="id" value={recurring.id} /> : null}
+        {recurring && (
+          <>
+            <input type="hidden" name="id" value={recurring.id} />
+            <input type="hidden" name="expectedUpdatedAt" value={recurring.updatedAt ?? ""} />
+          </>
+        )}
         <input type="hidden" name="isActive" value="false" />
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">

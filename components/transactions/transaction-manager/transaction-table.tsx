@@ -16,6 +16,7 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { displayDescription } from "@/lib/transactions/transfers";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
@@ -113,9 +114,9 @@ export function TransactionTable({
                 <span title={transaction.account.label} className="block max-w-[9rem] truncate xl:max-w-[12rem]">{transaction.account.label}</span>
               </TableCell>
               <TableCell className="text-muted-foreground">
-                <span title={transaction.description ?? undefined} className="block max-w-[12rem] truncate xl:max-w-[16rem]">
+                <span title={displayDescription(transaction.description) || undefined} className="block max-w-[12rem] truncate xl:max-w-[16rem]">
                   {transaction.investmentSale && <span className="block text-xs text-primary">{t("rev.sale")}</span>}
-                  {transaction.description ?? "—"}
+                  {displayDescription(transaction.description) || "—"}
                   {transaction.original && <span className="num block text-xs text-muted-foreground">{formatCurrency(transaction.original.amount, transaction.original.currency)}</span>}
                 </span>
                 {(transaction.tags?.length || transaction.splitGroupId) && (

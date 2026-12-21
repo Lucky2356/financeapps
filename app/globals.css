@@ -734,3 +734,22 @@
   .page-grid .ledger-rows .day-cell { padding-block: .25rem 0; }
   .page-grid .ledger-rows th { height: 2rem; }
 }
+
+/* Toasts inherit the app palette, including manual theme changes and high contrast. */
+html [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: hsl(var(--card));
+  --normal-border: hsl(var(--border));
+  --normal-text: hsl(var(--foreground));
+  --success-bg: var(--normal-bg);
+  --info-bg: var(--normal-bg);
+  --warning-bg: var(--normal-bg);
+  --error-bg: var(--normal-bg);
+  --success-text: hsl(var(--success));
+  --info-text: hsl(var(--primary));
+  --warning-text: hsl(var(--warning));
+  --error-text: hsl(var(--destructive));
+  --success-border: hsl(var(--success) / .45);
+  --info-border: hsl(var(--primary) / .45);
+  --warning-border: hsl(var(--warning) / .45);
+  --error-border: hsl(var(--destructive) / .45);
+}

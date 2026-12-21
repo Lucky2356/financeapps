@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { earnsInterest, interestSchedule, totalInterest } from "@/lib/accounts/interest";
 import { depositOutlook } from "@/lib/accounts/deposits";
@@ -49,13 +48,12 @@ import {
 } from "@/components/ui/table";
 import { InfoHint } from "@/components/info-hint";
 import { ReconcileDialog } from "@/components/accounts/reconcile-dialog";
-import { todayDay } from "@/lib/transactions/date";
 
 export function AccountManager({ data }: { data: AccountsPageData }) {
   const router = useRouter();
   const { t } = useI18n();
   const { data: pageData, reload } = useApiPageData(data, "/accounts");
-  const { run } = useApiMutation();
+  const { run, pending } = useApiMutation();
   const [archivingAccount, setArchivingAccount] = useState<
     AccountsPageData["accounts"][number] | null
   >(null);
@@ -108,11 +106,18 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
       setArchivingAccount(account);
       return;
     }
-    await archive(account.id);
+    await archive(account);
   }
 
-  async function archive(id: string) {
-    await run(() => apiClient.delete(`/accounts?id=${encodeURIComponent(id)}`), {
+  async function archive(account: AccountsPageData["accounts"][number], destination?: string) {
+    await run(() => apiClient.post("/accounts", {
+      action: "archive",
+      id: account.id,
+      expectedBalance: account.balance,
+      expectedUpdatedAt: account.updatedAt ?? "",
+      destination,
+      description: t("acc.archive.transferNote", { name: account.name })
+    }), {
       success: t("acc.toast.archived"),
       error: t("acc.toast.archiveError"),
       onSuccess: async () => {
@@ -120,30 +125,6 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
         await refresh();
       }
     });
-  }
-
-  async function archiveWithTransfer(account: AccountsPageData["accounts"][number], toId: string) {
-    if (toId !== "writeOff") {
-      try {
-        // Минус гасится тем, что ПРИДЁТ на этот счёт, в его валюте: сумма
-        // остатка, списанная со счёта в другой валюте, закрывала бы долг по
-        // курсу — 100 ₽ вместо 100 $.
-        await apiClient.post("/transactions", {
-          action: "transfer",
-          ...(account.balance > 0
-            ? { amount: String(account.balance) }
-            : { toAmount: String(Math.abs(account.balance)) }),
-          fromAccountId: account.balance > 0 ? account.id : toId,
-          toAccountId: account.balance > 0 ? toId : account.id,
-          date: todayDay(),
-          description: t("acc.archive.transferNote", { name: account.name })
-        });
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : t("acc.toast.archiveError"));
-        return;
-      }
-    }
-    await archive(account.id);
   }
 
   return (
@@ -166,6 +147,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
             </DialogTrigger>
             <AccountDialog
               title={t("acc.new")}
+              defaultCurrency={pageData.currency}
               onSubmit={(event) => submitAccount(event, "POST")}
             />
           </Dialog>
@@ -375,7 +357,8 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
           <ArchiveAccountDialog
             account={archivingAccount}
             accounts={pageData.accounts.filter((item) => item.id !== archivingAccount.id)}
-            onConfirm={(destination) => void archiveWithTransfer(archivingAccount, destination)}
+            pending={pending}
+            onConfirm={(destination) => void archive(archivingAccount, destination)}
           />
         )}
       </Dialog>
@@ -390,10 +373,12 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
 function ArchiveAccountDialog({
   account,
   accounts,
+  pending,
   onConfirm
 }: {
   account: AccountsPageData["accounts"][number];
   accounts: AccountsPageData["accounts"];
+  pending: boolean;
   onConfirm: (destination: string) => void;
 }) {
   const { t } = useI18n();
@@ -412,14 +397,14 @@ function ArchiveAccountDialog({
       </p>
       <div className="space-y-2">
         <Label>{t("acc.archive.destination")}</Label>
-        <Select value={destination} onValueChange={setDestination}>
+        <Select value={destination} onValueChange={(value) => value && setDestination(value)}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {accounts.map((item) => (
               <SelectItem key={item.id} value={item.id}>
-                {item.name}
+                {item.name} · {item.currency}
               </SelectItem>
             ))}
             <SelectItem value="writeOff">{t("acc.archive.writeOff")}</SelectItem>
@@ -427,7 +412,7 @@ function ArchiveAccountDialog({
         </Select>
       </div>
       <DialogFooter>
-        <Button variant="destructive" onClick={() => onConfirm(destination)}>
+        <Button disabled={pending} variant="destructive" onClick={() => onConfirm(destination)}>
           {t("common.archive")}
         </Button>
       </DialogFooter>
@@ -486,11 +471,13 @@ function InterestNote({ account }: { account: AccountsPageData["accounts"][numbe
 }
 
 function AccountDialog({
+  defaultCurrency,
   title,
   account,
   onSubmit
 }: {
   title: string;
+  defaultCurrency?: string;
   account?: AccountsPageData["accounts"][number];
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
@@ -506,7 +493,13 @@ function AccountDialog({
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4">
-        {account ? <input type="hidden" name="id" value={account.id} /> : null}
+        {account && (
+          <>
+            <input type="hidden" name="id" value={account.id} />
+            <input type="hidden" name="expectedUpdatedAt" value={account.updatedAt ?? ""} />
+            <input type="hidden" name="expectedBalance" value={account.balance} />
+          </>
+        )}
         <div className="space-y-2">
           <Label>{t("common.name")}</Label>
           <Input name="name" defaultValue={account?.name ?? ""} maxLength={100} required />
@@ -520,7 +513,7 @@ function AccountDialog({
               <p className="text-xs text-muted-foreground">{t("acc.fixedCurrency")}</p>
             </>
           ) : (
-          <Select name="currency" defaultValue="RUB">
+          <Select name="currency" defaultValue={defaultCurrency ?? "RUB"}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>

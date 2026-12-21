@@ -1,6 +1,6 @@
 import { id, toFormObject } from "@/lib/api/local/helpers";
 import { storedTransactionDate } from "@/lib/transactions/date";
-import { isUsableMoney } from "@/lib/utils";
+import { isUsableMoney, roundMoney } from "@/lib/utils";
 import { apiCount, apiText } from "@/lib/i18n/api-text";
 import {
   isTransferCategoryLabel,
@@ -46,7 +46,7 @@ export function importCsvRows(state: LocalState, body: unknown) {
     const key = keyOf([
       transaction.account.id,
       transaction.type,
-      transaction.amount,
+      roundMoney(transaction.amount),
       transaction.date.slice(0, 10),
       transaction.description ?? ""
     ]);
@@ -82,9 +82,10 @@ export function importCsvRows(state: LocalState, body: unknown) {
   };
   try {
     for (const [index, row] of rows.entries()) {
-      const rawAmount = parseImportedAmount(row[input.amountColumn]);
+      // Match the exact cents that will be posted, including on repeat imports.
+      const rawAmount = roundMoney(parseImportedAmount(row[input.amountColumn]) ?? 0);
       const date = parseImportedDate(row[input.dateColumn]);
-      if (rawAmount === null || rawAmount === 0 || !date) {
+      if (rawAmount === 0 || !date) {
         skipped += 1;
         continue;
       }

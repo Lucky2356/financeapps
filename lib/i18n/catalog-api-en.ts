@@ -12,6 +12,7 @@ export const en: Messages = {
   "api.month.invalid": "Invalid month.",
   "api.year.invalid": "Invalid year.",
   // Счета, операции, переводы
+  "api.edit.stale": "The data changed. Reopen the form and check the amounts.",
   "api.account.insufficient": "Not enough money in the account.",
   "api.account.notFound": "There's no such account.",
   "api.account.pick": "Choose an account.",
