@@ -60,7 +60,7 @@ test("the setup checklist stays legible at tablet width without changing the des
   );
   const sidebar = page.locator("aside[data-collapsed]");
   await expect(sidebar).toHaveAttribute("data-collapsed", "true");
-  const hint = page.getByText("По желанию: данные откроются только по паролю");
+  const hint = page.getByText("По желанию: одни данные на телефоне и компьютере");
   await expect(hint).toBeVisible();
   expect(
     await hint.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.clientWidth > 150)
