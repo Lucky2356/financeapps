@@ -403,9 +403,9 @@ export function CategoryFilter({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={t("common.category")}
-        className={cn(TRIGGER, "w-full justify-between")}
+        className={cn(TRIGGER, "h-auto min-h-11 w-full justify-between py-1 md:h-auto md:min-h-9")}
       >
-        <span className={cn("truncate", selected.length === 0 && "text-muted-foreground")}>
+        <span className={cn("min-w-0 text-left [overflow-wrap:anywhere]", selected.length === 0 && "text-muted-foreground")}>
           {label}
         </span>
         <ChevronDown

@@ -129,6 +129,12 @@ it("shares a cold profile read, drops a failed load and rejects a stale sync res
   });
   await expect(reader.get("/accounts")).rejects.toThrow("storage unavailable");
   invalidate = true;
-  await expect(reader.get("/accounts")).rejects.toThrow(/изменились/);
   expect((await reader.get("/accounts")).totalBalance).toBe(2500);
+  expect(invalidate).toBe(false);
+  reader.forgetCachedState();
+  spy.mockImplementation(async (k) => {
+    if (k === key) reader.forgetCachedState();
+    return original(k);
+  });
+  await expect(reader.get("/accounts")).rejects.toThrow(/изменились/);
 });

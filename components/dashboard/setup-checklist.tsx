@@ -185,7 +185,7 @@ export function SetupChecklist() {
       {/* Only what is still open is listed: a finished step has nothing left to
           do, and five rows of mostly struck-through text used to fill the whole
           phone screen ahead of the balance. The count above keeps the progress. */}
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+      <div className="mt-4 grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,max(16rem,48%)),1fr))]">
         {steps.map((step, index) =>
           step.done ? null : (
             <div
@@ -195,9 +195,9 @@ export function SetupChecklist() {
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                 {index + 1}
               </span>
-              <div className="min-w-0 flex-1 basis-40">
+              <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
                 <p className="font-medium">{step.title}</p>
-                <p className="line-clamp-2 text-xs text-muted-foreground">{step.desc}</p>
+                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{step.desc}</p>
               </div>
               {step.action === "accounts" ? (
                 <Button

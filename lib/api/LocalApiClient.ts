@@ -91,6 +91,8 @@ export {
   type PreUpgradeBackup
 } from "@/lib/api/local/local-copies";
 
+class StaleLoad extends Error {}
+
 export class LocalApiClient implements ApiClient {
   constructor(private readonly storage: StorageAdapter = createStorageAdapter()) {
     this.ctx = {
@@ -404,15 +406,16 @@ export class LocalApiClient implements ApiClient {
    * cache; reads pass `false` and get the cached object itself, which is what
    * keeps a big ledger quick.
    */
-  private async state(mutable = true) {
+  private async state(mutable = true, retryKey?: string): Promise<LocalState> {
     const profileId = await getActiveProfileId(this.ctx);
     const key = profileStateKey(profileId);
+    if (retryKey && retryKey !== key) throw new Error(apiText("api.edit.stale"));
     if (this.stateCache && this.stateCache.key === key) {
       return mutable ? writableCopy(this.stateCache.state) : this.stateCache.state;
     }
     const generation = this.generation;
     const checkCurrent = () => {
-      if (this.generation !== generation) throw new Error(apiText("api.edit.stale"));
+      if (this.generation !== generation) throw new StaleLoad(apiText("api.edit.stale"));
     };
     const load = this.loading?.key === key ? this.loading : {
       key, promise: this.readBook(key, checkCurrent)
@@ -422,6 +425,11 @@ export class LocalApiClient implements ApiClient {
       const book = await load.promise;
       checkCurrent();
       return mutable ? writableCopy(book) : book;
+    } catch (error) {
+      // A merge inside the initial storage write may itself invalidate the
+      // read. Re-read the same profile once, before running any user action.
+      if (error instanceof StaleLoad && !retryKey) return this.state(mutable, key);
+      throw error;
     } finally {
       if (this.loading === load) this.loading = null;
     }

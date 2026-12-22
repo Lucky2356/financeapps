@@ -172,7 +172,7 @@ export function SelectField({
   return (
     <SettingRow label={label} hint={hint} help={help} htmlFor={id}>
       <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger id={id}>
+        <SelectTrigger id={id} className="h-auto min-h-10 py-2 [&>span]:line-clamp-none [&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>{children}</SelectContent>

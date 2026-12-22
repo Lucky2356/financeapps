@@ -48,3 +48,23 @@ test("privacy mode also hides and restores cashflow axis labels", async ({ page 
   await toggle.click();
   await expect(ticks.first()).toHaveText(/\d/);
 });
+
+test("the setup checklist stays legible at tablet width without changing the desktop preference", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await seedExampleData(page);
+  await openSettled(page, "/");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("font-size", "150%", "important")
+  );
+  const sidebar = page.locator("aside[data-collapsed]");
+  await expect(sidebar).toHaveAttribute("data-collapsed", "true");
+  const hint = page.getByText("По желанию: данные откроются только по паролю");
+  await expect(hint).toBeVisible();
+  expect(
+    await hint.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.clientWidth > 150)
+  ).toBe(true);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(sidebar).toHaveAttribute("data-collapsed", "false");
+});

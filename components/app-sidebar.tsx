@@ -11,6 +11,7 @@ import { SyncStatusIndicator } from "@/components/sync/sync-status";
 import { ProfileSwitcher } from "@/components/profile-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useI18n } from "@/lib/i18n/context";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useHiddenSections } from "@/hooks/use-hidden-sections";
 import { activeNavHref, DESKTOP_NAV } from "@/lib/navigation";
 import { visibleItems } from "@/lib/nav-visibility";
@@ -31,7 +32,11 @@ export function AppSidebar() {
   // Collapsed to icons: the wide tables (plan/fact above all) want every pixel
   // of the window. Starts expanded so the server shell and the first paint
   // agree, then adopts the saved choice.
-  const [collapsed, setCollapsed] = useState(false);
+  const narrow = useMediaQuery("(min-width: 768px) and (max-width: 1023px)");
+  // Window size must not overwrite the desktop preference.
+  const [compactOpen, setCompactOpen] = useState(false);
+  const [desktopCollapsed, setCollapsed] = useState(false);
+  const collapsed = narrow ? !compactOpen : desktopCollapsed;
 
   useEffect(() => {
     let saved = false;
@@ -44,6 +49,10 @@ export function AppSidebar() {
   }, []);
 
   function toggle() {
+    if (narrow) {
+      setCompactOpen(open => !open);
+      return;
+    }
     setCollapsed((previous) => {
       const next = !previous;
       try {
