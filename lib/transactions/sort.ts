@@ -14,45 +14,60 @@ export const isDateSort = (sort: TxSort) => sort === "date-desc" || sort === "da
 
 type Sortable = { date: string; createdAt?: string; amount: number };
 
-/**
- * Отсортированная копия. При равенстве — по дате и времени записи, чтобы порядок
- * не прыгал от обновления к обновлению. `amountOf` — сумма в основной валюте:
- * доллары нельзя сравнивать с рублями «как есть».
- */
+type Ranked<T> = { row: T; time: number; amount: number };
+
+/** Stable ties are resolved by input order, including across page boundaries. */
+function compare<T extends Sortable>(sort: TxSort, a: Ranked<T>, b: Ranked<T>) {
+  if (sort === "amount-asc" && a.amount !== b.amount) return a.amount - b.amount;
+  if (sort === "amount-desc" && a.amount !== b.amount) return b.amount - a.amount;
+  const left = a.row.createdAt ?? "";
+  const right = b.row.createdAt ?? "";
+  const newest = b.time - a.time || (left < right ? 1 : left > right ? -1 : 0);
+  return sort === "date-asc" ? -newest : newest;
+}
+
+/** Keep only the prefix needed for shallow pages. Deep links and exports use
+ * native stable sort once, avoiding quadratic insertion on large windows. */
+export function transactionWindow<T extends Sortable>(sort: TxSort, end: number) {
+  const ranked: Ranked<T>[] = [];
+  const bounded = end <= 200;
+  const times = new Map<string, number>();
+  return {
+    add(row: T, amount: number) {
+      let time = times.get(row.date);
+      if (time === undefined) {
+        time = Date.parse(row.date);
+        if (times.size < 4096) times.set(row.date, time);
+      }
+      const next = { row, time, amount };
+      if (!bounded) {
+        ranked.push(next);
+        return;
+      }
+      if (ranked.length === end && compare(sort, next, ranked[end - 1]) >= 0) return;
+      let lo = 0,
+        hi = ranked.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (compare(sort, next, ranked[mid]) < 0) hi = mid;
+        else lo = mid + 1;
+      }
+      ranked.splice(lo, 0, next);
+      if (ranked.length > end) ranked.pop();
+    },
+    page(start: number, limit: number) {
+      if (!bounded) ranked.sort((a, b) => compare(sort, a, b));
+      return ranked.slice(start, start + limit).map((entry) => entry.row);
+    }
+  };
+}
+
 export function sortTransactions<T extends Sortable>(
   rows: readonly T[],
   sort: TxSort,
   amountOf: (row: T) => number = (row) => row.amount
 ): T[] {
-  // Время строки считается один раз, а не в каждом сравнении: сортировка
-  // двадцати тысяч операций — это около трёхсот тысяч сравнений.
-  const times = new Map<T, number>();
-  const timeOf = (row: T) => {
-    let time = times.get(row);
-    if (time === undefined) {
-      time = new Date(row.date).getTime();
-      times.set(row, time);
-    }
-    return time;
-  };
-  const byDate = (left: T, right: T) => {
-    const gap = timeOf(right) - timeOf(left);
-    if (gap) return gap;
-    // В пределах дня — сначала записанные позже. У старых строк отметки нет, и
-    // свежая встаёт над ними. Отметки — ISO-строки: сравнения строк хватает.
-    const a = right.createdAt ?? "";
-    const b = left.createdAt ?? "";
-    return a < b ? -1 : a > b ? 1 : 0;
-  };
-  const copy = [...rows];
-  switch (sort) {
-    case "date-asc":
-      return copy.sort((left, right) => byDate(right, left));
-    case "amount-desc":
-      return copy.sort((left, right) => amountOf(right) - amountOf(left) || byDate(left, right));
-    case "amount-asc":
-      return copy.sort((left, right) => amountOf(left) - amountOf(right) || byDate(left, right));
-    default:
-      return copy.sort(byDate);
-  }
+  const order = transactionWindow<T>(sort, Infinity);
+  for (const row of rows) order.add(row, isDateSort(sort) ? 0 : amountOf(row));
+  return order.page(0, rows.length);
 }

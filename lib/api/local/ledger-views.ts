@@ -1,6 +1,6 @@
 import type { AccountsPageData, ImportPageData, TransactionsPageData } from "@/lib/data";
 import { criteriaFromParams, matchesCriteria } from "@/lib/transactions/filter";
-import { parseSort, sortTransactions } from "@/lib/transactions/sort";
+import { parseSort, transactionWindow } from "@/lib/transactions/sort";
 import { parseSearch } from "@/lib/transactions/search";
 import { baseAmountContext, baseAmountOf, isSingleCurrency } from "@/lib/transactions/base-amount";
 import type { WatchRow } from "@/lib/analytics/watchdog";
@@ -141,40 +141,12 @@ export function transactionsPage(
   // as dollars — and carry what it is worth in the base currency beside it,
   // so the totals above the list add up like every other total in the app.
   const context = baseAmountContext(state.accounts, ratesOf(state), state.currency);
-  // Кэш живёт только во время одного запроса. При смене курса или профиля
-  // новый запрос всегда пересчитает деньги по своим данным.
-  const converted = new Map<TransactionRow, number>();
   const single = isSingleCurrency(context);
-  const amountOf = (row: TransactionRow) => {
-    if (single) return row.amount;
-    const cached = converted.get(row);
-    if (cached !== undefined) return cached;
-    const amount = baseAmountOf(row, context);
-    converted.set(row, amount);
-    return amount;
-  };
+  const amountOf = (row: TransactionRow) => single ? row.amount : baseAmountOf(row, context);
   const search = criteria.q ? parseSearch(criteria.q) : undefined;
-  // Порядок — по выбору (`sort`), а «крупные сверху» сравнивают в основной
-  // валюте: доллары нельзя ставить рядом с рублями «как есть». Фильтр «от/до»
-  // и поиск суммой — тоже: иначе 100 $ (9 000 ₽) не находились по «от 5 000».
-  const filtered = sortTransactions(
-    state.transactions.filter(
-      (transaction) =>
-        (!omitSales || !sales.has(transaction.id)) &&
-        (!debtId || transaction.liabilityId === debtId) &&
-        (!noTransfers || !isTransfer(transaction)) &&
-        matchesCriteria(transaction, criteria, amountOf, search)
-    ),
-    parseSort(searchParams.get("sort")),
-    amountOf
-  );
-  // Страница за концом списка (удалили операции, сузили фильтр, старая
-  // ссылка) показывала пустой список без кнопок — вернуться было нечем.
-  // Номер прижимается к последней странице, и в ответе — уже он.
-  const lastPage = Math.max(1, Math.ceil(filtered.length / limit));
-  const page = Math.min(lastPage, Math.max(1, Number.isFinite(askedPage) ? askedPage : 1));
-  filters.page = page;
-  const start = (page - 1) * limit;
+  const requested = Math.max(1, Number.isFinite(askedPage) ? askedPage : 1);
+  const order = transactionWindow<TransactionRow>(parseSort(searchParams.get("sort")), requested * limit);
+  let total = 0;
 
   // Итоги — по всему отфильтрованному, а не по странице (см. TransactionsPageData).
   //
@@ -195,12 +167,21 @@ export function transactionsPage(
     Boolean(criteria.accountId) ||
     transferCategoryIds.some((id) => criteria.categoryIds?.includes(id));
   const totals = { income: 0, expense: 0 };
-  for (const row of filtered) {
+  for (const row of state.transactions) {
+    if ((omitSales && sales.has(row.id)) ||
+        (debtId && row.liabilityId !== debtId) ||
+        (noTransfers && isTransfer(row))) continue;
+    // Search, ranking and totals share one conversion, retained for this row only.
+    let converted: number | undefined;
+    const value = () => (converted ??= amountOf(row));
+    if (!matchesCriteria(row, criteria, value, search)) continue;
+    const amount = value();
+    order.add(row, amount);
+    total++;
     const day = row.date.slice(0, 10);
     const daily = (dayTotals[day] ??= { income: 0, expense: 0 });
     if (sales.has(row.id) || (!countTransfers && isTransfer(row))) continue;
     const side = row.type === "INCOME" ? "income" : "expense";
-    const amount = amountOf(row);
     daily[side] = roundMoney(daily[side] + amount);
     totals[side] += amount;
   }
@@ -208,7 +189,10 @@ export function transactionsPage(
   totals.expense = roundMoney(totals.expense);
 
   const debtNames = new Map(state.liabilities.map((d) => [d.id, d.name]));
-  const rows = filtered.slice(start, start + limit).map((row) => {
+  const page = Math.min(requested, Math.max(1, Math.ceil(total / limit)));
+  filters.page = page;
+  const start = (page - 1) * limit;
+  const rows = order.page(start, limit).map((row) => {
     const base = amountOf(row);
     const currency = context.currencyOf.get(row.account.id);
     const display = currency && currency !== state.currency
@@ -237,10 +221,10 @@ export function transactionsPage(
     totals,
     pagination: {
       page,
-      limit: wantsEverything ? filtered.length : limit,
-      total: filtered.length,
+      limit: wantsEverything ? total : limit,
+      total,
       hasPreviousPage: page > 1,
-      hasNextPage: !wantsEverything && start + limit < filtered.length
+      hasNextPage: !wantsEverything && start + limit < total
     }
   };
 }

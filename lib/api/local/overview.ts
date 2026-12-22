@@ -2,6 +2,7 @@
 // сегодня», аналитика, «что если» и снимки капитала.
 
 import type { AnalyticsData, BudgetsPageData, ForecastPageData } from "@/lib/data";
+import { monthlyTotals } from "./monthly-cashflow";
 import { monthKeyOf } from "@/lib/api/local/helpers";
 import { depositsEndingSoon } from "@/lib/accounts/deposits";
 import { activeDebts } from "@/lib/debts/settled";
@@ -101,11 +102,16 @@ export function forecastPage(state: LocalState): ForecastPageData {
 // daily snapshot recorder (plan B7). Prices come in from outside: they are
 // fetched before the write queue, see marketPricesFor.
 export function computeNetWorthValue(state: LocalState, prices: MarketPrices): number {
-  const totalBalance = accountsPage(state).totalBalance;
-  const portfolioValue = portfolioValueAt(state, prices);
-  const goalSavings = roundMoney(state.goals.reduce((sum, goal) => sum + goal.currentAmount, 0));
-  const liabilitiesTotal = sumInBase(state, activeDebts(state.liabilities));
-  return computeNetWorth({ totalBalance, portfolioValue, goalSavings, liabilitiesTotal });
+  return computeNetWorth(capitalParts(state, portfolioValueAt(state, prices)));
+}
+
+function capitalParts(state: LocalState, portfolioValue: number) {
+  return {
+    totalBalance: sumInBase(state, state.accounts.filter(a => !a.isArchived)),
+    portfolioValue,
+    goalSavings: roundMoney(state.goals.reduce((sum, goal) => sum + goal.currentAmount, 0)),
+    liabilitiesTotal: sumInBase(state, activeDebts(state.liabilities))
+  };
 }
 
 // Records today's net worth snapshot (idempotent per day). Called once on app
@@ -186,18 +192,9 @@ export async function dashboardPage(state: LocalState): Promise<DashboardData> {
   // constant assumes.
   const currency = state.currency;
   const finance = financeInput(state, true);
-  const totalBalance = accountsPage(state).totalBalance;
-  const portfolioValue = await portfolioValueOf(state);
-  // Goal savings are money the user set aside from accounts, so they stay
-  // part of net worth (a deposit just moves it from a balance into a goal).
-  const goalSavings = roundMoney(state.goals.reduce((sum, goal) => sum + goal.currentAmount, 0));
-  const liabilitiesTotal = sumInBase(state, activeDebts(state.liabilities));
-  const netWorth = computeNetWorth({
-    totalBalance,
-    portfolioValue,
-    goalSavings,
-    liabilitiesTotal
-  });
+  const parts = capitalParts(state, await portfolioValueOf(state));
+  const { totalBalance, portfolioValue, goalSavings, liabilitiesTotal } = parts;
+  const netWorth = computeNetWorth(parts);
   const netWorthTrend = buildNetWorthTrend({
     currentNetWorth: netWorth,
     snapshots: [...(state.netWorthSnapshots ?? [])],
@@ -292,29 +289,28 @@ export async function dashboardPage(state: LocalState): Promise<DashboardData> {
 export function analyticsPage(state: LocalState, includeTransfers = false): AnalyticsData {
   const transactions = countableRows(state.transactions, includeTransfers);
   const now = new Date();
-  const months: Array<{ key: string; label: string; start: string; end: string }> = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const year = d.getFullYear();
-    const month = d.getMonth();
-    const key = monthKeyOf(d);
-    const endDate = new Date(year, month + 1, 0);
-    const shortLabel = d.toLocaleDateString(intlLocale(getClientLocale()), { month: "short" });
-    months.push({
-      key,
-      label: shortLabel,
-      start: `${key}-01`,
-      end: `${year}-${String(month + 1).padStart(2, "0")}-${endDate.getDate()}`
-    });
-  }
-
-  const monthlyCashflow = months.map((m) => {
-    const rows = transactions.filter((t) => t.date.startsWith(m.key));
-    const income = roundMoney(rows.filter((r) => r.type === "INCOME").reduce((sum, r) => sum + r.amount, 0));
-    const expense = roundMoney(rows.filter((r) => r.type === "EXPENSE").reduce((sum, r) => sum + r.amount, 0));
+  const dates = Array.from({ length: 6 }, (_, index) =>
+    new Date(now.getFullYear(), now.getMonth() - 5 + index, 1));
+  const keys = dates.map(date => monthKeyOf(date));
+  const firstKey = keys[0];
+  const lastKey = keys[keys.length - 1];
+  const labels = new Intl.DateTimeFormat(intlLocale(getClientLocale()), { month: "short" });
+  const catTotals = new Map<
+    string,
+    { categoryId: string; category: string; color: string; total: number }
+  >();
+  let totalExpense = 0;
+  const totals = monthlyTotals(transactions, keys, row => {
+    const { id, label, color } = row.category;
+    const existing = catTotals.get(id) ?? { categoryId: id, category: label, color, total: 0 };
+    existing.total += row.amount;
+    totalExpense += row.amount;
+    catTotals.set(id, existing);
+  });
+  const monthlyCashflow = totals.map(({ income, expense }, index) => {
     const savings = roundMoney(income - expense);
     const savingsRate = income > 0 ? Math.round((savings / income) * 1000) / 10 : 0;
-    return { month: m.label, income, expense, savings, savingsRate };
+    return { month: labels.format(dates[index]), income, expense, savings, savingsRate };
   });
 
   const nonZero = monthlyCashflow.filter((m) => m.income > 0 || m.expense > 0).length || 1;
@@ -336,31 +332,6 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
   // as the worst) on a profile that has no data at all.
   const { best: bestMonth, worst: worstMonth } = pickBestWorstMonth(monthlyCashflow);
 
-  // Top expense categories over the same six months the chart above draws.
-  // The window had no upper end, so an operation dated next year counted in
-  // every category share while being absent from the months beside it.
-  const firstKey = months[0].key;
-  const lastKey = months[months.length - 1].key;
-  const inWindow = (date: string) => {
-    const key = date.slice(0, 7);
-    return key >= firstKey && key <= lastKey;
-  };
-  const expenseTxs = transactions.filter((t) => t.type === "EXPENSE" && inWindow(t.date));
-  const totalExpense = expenseTxs.reduce((sum, t) => sum + t.amount, 0);
-  const catTotals = new Map<
-    string,
-    { categoryId: string; category: string; color: string; total: number }
-  >();
-  for (const t of expenseTxs) {
-    const existing = catTotals.get(t.category.id) ?? {
-      categoryId: t.category.id,
-      category: t.category.label,
-      color: t.category.color,
-      total: 0
-    };
-    existing.total += t.amount;
-    catTotals.set(t.category.id, existing);
-  }
   // Every category, largest first. Keeping only the six biggest here meant the
   // ring on the operations screen added up to less than the month it claimed
   // to show — «всего 102 079 ₽» beside a spend of 111 234 ₽, the difference
@@ -427,23 +398,17 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
   const now = new Date();
   const monthKey = (offset: number) =>
     monthKeyOf(new Date(now.getFullYear(), now.getMonth() + offset, 1));
-  const monthlyCashflow = [-2, -1, 0].map((offset) => {
-    const key = monthKey(offset);
-    const monthRows = rows.filter((transaction) => transaction.date.startsWith(key));
-    return {
-      month: key,
-      income: roundMoney(monthRows
-        .filter((row) => row.type === "INCOME")
-        .reduce((sum, row) => sum + row.amount, 0)),
-      expense: roundMoney(monthRows
-        .filter((row) => row.type === "EXPENSE")
-        .reduce((sum, row) => sum + row.amount, 0))
-    };
+  const currentKey = monthKey(0);
+  const categories = new Map(state.categories.map(category => [category.id, category]));
+  let softExpense = 0;
+  let essentialExpense = 0;
+  const monthlyCashflow = monthlyTotals(rows, [monthKey(-2), monthKey(-1), currentKey], (row, key) => {
+    if (key !== currentKey) return;
+    const category = categories.get(row.category.id);
+    if (isDiscretionaryCategory(category)) softExpense += row.amount;
+    if (category?.isEssential) essentialExpense += row.amount;
   });
   const currentMonth = monthlyCashflow[monthlyCashflow.length - 1];
-  const expenseRows = rows.filter(
-    (row) => row.type === "EXPENSE" && row.date.startsWith(monthKey(0))
-  );
   const averageExpense = reserveAverage(monthlyCashflow);
   const emergencyFund = sumInBase(
     state,
@@ -452,26 +417,11 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
     // the cushion is.
     state.accounts.filter((account) => account.type === "SAVINGS" && !account.isArchived)
   );
-  const softExpense = expenseRows
-    .filter((row) => {
-      const category = state.categories.find((item) => item.id === row.category.id);
-      // Discretionary = subscriptions + entertainment + restaurants — узнанные
-      // по номеру стандартной категории или по имени на любом языке, а не по
-      // русскому слову: у книги, заведённой по-английски, оно другое.
-      return isDiscretionaryCategory(category);
-    })
-    .reduce((sum, row) => sum + row.amount, 0);
-  const essentialExpense = expenseRows
-    .filter(
-      (row) => state.categories.find((category) => category.id === row.category.id)?.isEssential
-    )
-    .reduce((sum, row) => sum + row.amount, 0);
   const freeCashflow = roundMoney(currentMonth.income - currentMonth.expense);
   return {
     budgets: budgetRows(state).map((budget) => ({
       ...budget,
-      isSubscription: state.categories.find((category) => category.id === budget.categoryId)
-        ?.isSubscription
+      isSubscription: categories.get(budget.categoryId)?.isSubscription
     })),
     monthlyCashflow,
     currentMonthIncome: currentMonth.income,

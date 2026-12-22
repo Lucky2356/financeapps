@@ -17,6 +17,7 @@ import {
 
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { monthLabel, monthShort } from "@/components/sheet/sheet-text";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { axisMoney } from "@/lib/charts/format";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
 import type { Locale } from "@/lib/i18n/catalog";
@@ -43,6 +44,7 @@ export function TotalChartBars({
   onPick: (month: string) => void;
 }) {
   const data = points.map((point) => ({ ...point, short: monthShort(point.month, locale) }));
+  const hidden = useAmountsHidden();
   const axisLocale: Locale = locale === "en" ? "en" : "ru";
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -57,7 +59,7 @@ export function TotalChartBars({
           minTickGap={6}
         />
         <YAxis
-          tickFormatter={(value) => axisMoney(Number(value), axisLocale)}
+          tickFormatter={(value) => hidden ? "•••" : axisMoney(Number(value), axisLocale)}
           tickLine={false}
           axisLine={false}
           tick={TICK}

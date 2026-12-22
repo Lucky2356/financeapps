@@ -1,0 +1,50 @@
+import { test, expect } from "@playwright/test";
+import { openSettled, seedExampleData } from "./helpers";
+
+test.use({ viewport: { width: 320, height: 800 }, contextOptions: { reducedMotion: "reduce" } });
+
+test("large text keeps dates, categories and the amount legible", async ({ page }) => {
+  await seedExampleData(page);
+  for (const route of ["/transactions", "/plan", "/analytics"]) {
+    await openSettled(page, route);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty("font-size", "150%", "important");
+    });
+    await expect(page.locator("html")).toHaveCSS("font-size", "24px");
+    const content = page.locator(
+      route === "/transactions"
+        ? '[data-testid="tx-card"] button > p:first-of-type'
+        : route === "/plan"
+          ? '[data-testid="plan-mobile"] p.capitalize'
+          : '[data-testid="stat-grid"] p'
+    );
+    await expect(content.first()).toBeVisible();
+    expect(
+      await content.evaluateAll((nodes) =>
+        nodes
+          .filter(
+            (node) =>
+              node.clientWidth &&
+              (node.scrollWidth > node.clientWidth + 2 || node.scrollHeight > node.clientHeight + 2)
+          )
+          .map((node) => node.textContent)
+      )
+    ).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320
+    );
+  }
+});
+
+test("privacy mode also hides and restores cashflow axis labels", async ({ page }) => {
+  await seedExampleData(page);
+  await openSettled(page, "/analytics");
+  const ticks = page.locator(".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-label");
+  await ticks.first().scrollIntoViewIfNeeded();
+  await expect(ticks.first()).toHaveText(/\d/);
+  const toggle = page.getByTestId("amounts-toggle").filter({ visible: true }).first();
+  await toggle.click();
+  await expect(ticks.first()).toHaveText("•••");
+  await toggle.click();
+  await expect(ticks.first()).toHaveText(/\d/);
+});

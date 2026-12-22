@@ -127,20 +127,21 @@ export function HoldingsTable({
                   onClick={() => onToggle(row.ticker)}
                 >
                   <td className="py-2.5 pr-3">
-                    <div className="flex items-center gap-2">
+                    <button type="button" className="flex min-h-10 items-center gap-2 rounded-md text-left focus-visible:ring-2"
+                      aria-expanded={open} onClick={event => { event.stopPropagation(); onToggle(row.ticker); }}>
                       <ChevronDown
                         className={cn(
                           "size-4 shrink-0 text-muted-foreground transition-transform",
                           open && "rotate-180"
                         )}
                       />
-                      <div className="min-w-0">
-                        <p className="font-semibold leading-tight">{row.ticker}</p>
-                        <p className="max-w-[14rem] truncate text-xs text-muted-foreground">
+                      <span className="min-w-0">
+                        <span className="block font-semibold leading-tight">{row.ticker}</span>
+                        <span className="block max-w-[14rem] truncate text-xs text-muted-foreground">
                           {row.name} · {sectorLabel(row.sector, locale)}
-                        </p>
-                      </div>
-                    </div>
+                        </span>
+                      </span>
+                    </button>
                   </td>
                   <td className="py-2.5 text-right tabular-nums">
                     {row.quantity.toLocaleString()}

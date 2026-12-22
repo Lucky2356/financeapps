@@ -40,7 +40,7 @@ export function HoldingCard({
   const toneClass = (positive: boolean) => (positive ? "text-success" : "text-destructive");
 
   return (
-    <div className={cn("bg-card", expanded && "bg-muted/25")}>
+    <div className={cn("holding-row bg-card", expanded && "bg-muted/25")}>
       <button
         type="button"
         onClick={onToggle}
@@ -78,7 +78,7 @@ export function HoldingCard({
           </p>
           {/* Kind before name: a bond and a share behave nothing alike, and the
               ticker alone does not say which one you are looking at. */}
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="line-clamp-2 text-xs [overflow-wrap:anywhere] text-muted-foreground">
             {t(`inv.kind.${position.assetKind ?? "STOCK"}`)} · {position.name}
           </p>
         </div>
@@ -121,7 +121,7 @@ function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 font-medium">{value}</dd>
+      <dd className="mt-0.5 font-medium [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }

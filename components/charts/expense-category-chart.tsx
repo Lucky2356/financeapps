@@ -3,6 +3,7 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 import type { ChartDatum } from "@/types/finance";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { chartTokens } from "@/lib/charts/palette";
 import { formatCurrency } from "@/lib/format";
@@ -10,6 +11,7 @@ import { useI18n } from "@/lib/i18n/context";
 
 export function ExpenseCategoryChart({ data, onSlice, currency }: { data: ChartDatum[]; currency?: string; onSlice?: (index: number) => void }) {
   const { t } = useI18n();
+  const motion = useChartMotion();
   // The hole in the middle of a ring is where the eye goes first, and it was
   // empty: the sum the slices add up to had to be looked for elsewhere on the
   // card. It belongs here.
@@ -24,6 +26,7 @@ export function ExpenseCategoryChart({ data, onSlice, currency }: { data: ChartD
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
+            {...motion}
             data={data}
             onClick={onSlice ? (_, index) => onSlice(index) : undefined}
             style={onSlice ? { cursor: "pointer" } : undefined}

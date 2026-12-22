@@ -126,7 +126,12 @@ export function useQuickAddForm({
     setType,
     accountId,
     setAccountId,
-    toAccountId,
+    // When there is only one possible destination show it immediately.
+    // The form still needs explicit submission and displays both accounts.
+    toAccountId: type === "TRANSFER" && activeAccounts.length === 2 &&
+      activeAccounts.some(a => a.id === accountId)
+      ? activeAccounts.find(a => a.id !== accountId)?.id ?? ""
+      : toAccountId,
     setToAccountId,
     categoryId,
     setCategoryId,

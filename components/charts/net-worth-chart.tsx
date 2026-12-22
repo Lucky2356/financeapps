@@ -11,6 +11,8 @@ import {
 } from "recharts";
 
 import type { NetWorthPoint } from "@/types/finance";
+import { useAmountsHidden } from "@/components/amounts-toggle";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { axisMoney } from "@/lib/charts/format";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
@@ -19,6 +21,8 @@ import { useI18n } from "@/lib/i18n/context";
 
 export function NetWorthChart({ data, currency }: { currency?: string; data: NetWorthPoint[] }) {
   const { t, locale } = useI18n();
+  const motion = useChartMotion();
+  const hidden = useAmountsHidden();
   return (
     <div className="h-64 w-full sm:h-72" role="img" aria-label={t("chart.aria.netWorth")}>
       <ResponsiveContainer width="100%" height="100%">
@@ -32,7 +36,7 @@ export function NetWorthChart({ data, currency }: { currency?: string; data: Net
           <CartesianGrid {...chartGridProps} />
           <XAxis dataKey="month" tickLine={false} axisLine={false} tick={chartAxisTick} />
           <YAxis
-            tickFormatter={(value) => axisMoney(Number(value), locale)}
+            tickFormatter={(value) => hidden ? "•••" : axisMoney(Number(value), locale)}
             tickLine={false}
             axisLine={false}
             tick={chartAxisTick}
@@ -44,6 +48,7 @@ export function NetWorthChart({ data, currency }: { currency?: string; data: Net
             labelFormatter={(label) => t("chart.month", { label: String(label) })}
           />
           <Area
+            {...motion}
             type="monotone"
             dataKey="value"
             name={t("chart.series.netWorth")}

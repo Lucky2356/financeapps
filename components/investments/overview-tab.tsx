@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { LineChart, Plus, RefreshCw } from "lucide-react";
 
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { PortfolioValueChart } from "@/components/charts/lazy";
 import { InfoHint } from "@/components/info-hint";
 import { HoldingCard } from "@/components/investments/holding-card";
@@ -40,9 +41,11 @@ export function OverviewTab({
   const { t } = useI18n();
   const [sort, setSort] = useState("value");
   const [query, setQuery] = useState("");
-  const found = data.portfolio.filter(item =>
-    (item.ticker + " " + item.name).toLowerCase().includes(query.trim().toLowerCase()));
-  const mobile = [...found].sort((a, b) => {
+  const narrow = useMediaQuery("(max-width: 1023px)");
+  const term = query.trim().toLowerCase();
+  const found = !term ? data.portfolio : data.portfolio.filter(item =>
+    (item.ticker + " " + item.name).toLowerCase().includes(term));
+  const mobile = !narrow ? [] : [...found].sort((a, b) => {
     if (sort === "day") {
       const first = dayChangeByTicker.get(a.ticker);
       const second = dayChangeByTicker.get(b.ticker);
@@ -93,18 +96,17 @@ export function OverviewTab({
           <RefreshCw className="size-4" /><span className="hidden sm:inline">{t("inv.refreshMarket")}</span>
         </Button>
       </div>
-      {historyPanel}
       <Card id="portfolio-holdings">
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-col gap-2 min-[400px]:flex-row min-[400px]:flex-wrap min-[400px]:items-center min-[400px]:justify-between">
           <CardTitle className="flex items-center gap-1.5">
             {t("inv.holdingsTitle")}
             <InfoHint text="tip.inv.holdingsTitle" />
           </CardTitle>
-          <div className="flex min-w-0 items-center gap-2">
-            {(data.portfolio.length > 4 || query) && <input type="search" aria-label={t("rev.price")}
-              className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm sm:w-64"
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {(data.portfolio.length > 4 || query) && <input type="search" aria-label={t("shell.search")}
+              className="h-11 min-w-[min(100%,9rem)] flex-1 rounded-xl border bg-background px-3 text-sm sm:w-64"
               placeholder={t("shell.search")} value={query} onChange={event => setQuery(event.target.value)} />}
-            <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm md:hidden"
+            <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm lg:hidden"
               value={sort} onChange={event => setSort(event.target.value)}>
               <option value="value">{t("inv.col.value")}</option>
               <option value="pnl">{t("inv.col.pnl")}</option>
@@ -116,7 +118,7 @@ export function OverviewTab({
         <CardContent className="max-md:px-3">
           {!found.length && <p className="py-3 text-center text-sm text-muted-foreground" role="status">{t("set.nothingFound", { query })}</p>}
           {/* ПК — таблица с сортировкой; телефон — карточки под палец. */}
-          <div className="hidden md:block">
+          {!narrow ? (
             <HoldingsTable
               portfolio={found}
               currency="RUB"
@@ -126,8 +128,8 @@ export function OverviewTab({
               onEdit={onEdit}
               onRemove={(ticker) => void onRemove(ticker)}
             />
-          </div>
-          <div className="grid divide-y md:hidden">
+          ) : (
+          <div className="grid divide-y">
             {mobile.map((position) => (
               <HoldingCard
                 key={position.ticker}
@@ -141,8 +143,10 @@ export function OverviewTab({
               />
             ))}
           </div>
+          )}
         </CardContent>
       </Card>
+      {historyPanel}
       <PortfolioValueChart portfolio={data.portfolio} history={data.history} currency="RUB" />
     </div>
   );

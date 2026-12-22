@@ -58,17 +58,13 @@ function payoffHint(
 ): string {
   if (liability.balance <= 0) return t("debt.payoff.paid");
   if (liability.minPayment <= 0) return t("debt.payoff.specify");
-  const months = payoffService.monthsToPayoff(
+  const estimate = payoffService.estimate(
     liability.balance,
     liability.interestRate,
     liability.minPayment
   );
-  if (months === null) return t("debt.payoff.notCovering");
-  const interest = payoffService.totalInterest(
-    liability.balance,
-    liability.interestRate,
-    liability.minPayment
-  );
+  if (!estimate) return t("debt.payoff.notCovering");
+  const { months, interest } = estimate;
   const interestPart =
     interest && interest > 0
       ? t("debt.payoff.overpay", { amount: formatCurrency(interest, currency) })

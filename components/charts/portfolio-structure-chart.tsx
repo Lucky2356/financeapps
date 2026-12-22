@@ -3,6 +3,7 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 import type { ChartDatum } from "@/types/finance";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { CHART_PALETTE as colors } from "@/lib/charts/palette";
 import { useI18n } from "@/lib/i18n/context";
@@ -10,6 +11,7 @@ import { formatDecimal } from "@/lib/format";
 
 export function PortfolioStructureChart({ data }: { data: ChartDatum[] }) {
   const { t } = useI18n();
+  const motion = useChartMotion();
   return (
     // The box is the caller's to size: this used to carry a fixed 288/320px of
     // its own, which drew a donut a third taller than the 176px slot it was put
@@ -18,6 +20,7 @@ export function PortfolioStructureChart({ data }: { data: ChartDatum[] }) {
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
+            {...motion}
             data={data}
             dataKey="value"
             nameKey="name"

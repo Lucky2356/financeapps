@@ -126,3 +126,21 @@ export function topCategories(
       share: total > 0 ? Math.round((item.total / total) * 1000) / 10 : 0
     }));
 }
+
+/** Keep the total represented in the legend even for very small categories.
+ * Compute the remainder's share before rounding, not from rounded percentages. */
+export function categoryLegend(slices: RankedCategory[], otherLabel: string): RankedCategory[] {
+  if (slices.length <= 6) return slices;
+  const total = slices.reduce((sum, item) => sum + item.total, 0);
+  const rest = roundMoney(slices.slice(6).reduce((sum, item) => sum + item.total, 0));
+  return [
+    ...slices.slice(0, 6),
+    {
+      categoryId: "__rest__",
+      category: otherLabel,
+      color: "hsl(var(--muted-foreground))",
+      total: rest,
+      share: total > 0 ? Math.round((rest / total) * 1000) / 10 : 0
+    }
+  ];
+}

@@ -1,3 +1,4 @@
+import { roundMoney } from "@/lib/utils";
 import type { StockPricePoint } from "@/components/charts/stock-price-chart";
 
 export type PortfolioHoldingSeries = { quantity: number; points: StockPricePoint[] };
@@ -27,16 +28,16 @@ export function combinePortfolioValue(holdings: PortfolioHoldingSeries[]): Stock
 
   for (const date of allDates) {
     let value = 0;
-    let hasAny = false;
+    let complete = true;
     maps.forEach((m, i) => {
       const price = m.byDate.get(date);
       if (price !== undefined && price > 0) lastPrice[i] = price;
       if (lastPrice[i] > 0) {
         value += m.quantity * lastPrice[i];
-        hasAny = true;
-      }
+      } else complete = false;
     });
-    if (hasAny) result.push({ date, price: Number(value.toFixed(2)) });
+    // Starting before all tickers have a quote creates phantom returns.
+    if (complete) result.push({ date, price: roundMoney(value) });
   }
 
   return result;

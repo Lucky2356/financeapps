@@ -109,11 +109,10 @@ export class LocalApiClient implements ApiClient {
    */
   private readonly ctx: StoreContext;
 
-  // In-memory cache of the active profile's parsed state, keyed by its storage
-  // key. Reads return a deep clone so a handler that mutates-then-throws can't
-  // poison the cache; save() refreshes it and storage-bypassing writes (clear,
-  // profile ops) call invalidateStateCache(). Avoids re-reading and Zod-parsing
-  // storage on every request (plan A4).
+  // Initial dashboard, preferences and automation can request the same book
+  // together. Share one read and validation, never between profiles or after sync.
+  private loading: { key: string; promise: Promise<LocalState> } | null = null;
+  private generation = 0;
   private stateCache: { key: string; state: LocalState } | null = null;
 
   /**
@@ -123,6 +122,8 @@ export class LocalApiClient implements ApiClient {
   private remoteBaseline: { key: string; state: LocalState } | null = null;
 
   private invalidateStateCache() {
+    this.generation++;
+    this.loading = null;
     this.stateCache = null;
   }
 
@@ -409,7 +410,32 @@ export class LocalApiClient implements ApiClient {
     if (this.stateCache && this.stateCache.key === key) {
       return mutable ? writableCopy(this.stateCache.state) : this.stateCache.state;
     }
+    const generation = this.generation;
+    const checkCurrent = () => {
+      if (this.generation !== generation) throw new Error(apiText("api.edit.stale"));
+    };
+    const load = this.loading?.key === key ? this.loading : {
+      key, promise: this.readBook(key, checkCurrent)
+    };
+    this.loading = load;
+    try {
+      const book = await load.promise;
+      checkCurrent();
+      return mutable ? writableCopy(book) : book;
+    } finally {
+      if (this.loading === load) this.loading = null;
+    }
+  }
+
+  private async readBook(key: string, checkCurrent: () => void): Promise<LocalState> {
+    const cache = (state: LocalState) => {
+      checkCurrent();
+      const book = freezeLedgerOutsideProduction(structuredClone(state));
+      this.stateCache = { key, state: book };
+      return book;
+    };
     const existing = await this.storage.getItem<unknown>(key);
+    checkCurrent();
     const parsed = localStateSchema.safeParse(existing);
     if (parsed.success) {
       const migrated = migrateLocalState(parsed.data);
@@ -426,9 +452,10 @@ export class LocalApiClient implements ApiClient {
           typeof storedVersion === "number" ? storedVersion : 1,
           migrated.schemaVersion
         );
+        checkCurrent();
         await this.storage.setItem(key, migrated);
       }
-      this.stateCache = { key, state: freezeLedgerOutsideProduction(structuredClone(migrated)) };
+      checkCurrent();
       const baseline = this.remoteBaseline;
       this.remoteBaseline = null;
       if (baseline?.key === key) {
@@ -442,7 +469,7 @@ export class LocalApiClient implements ApiClient {
           "elsewhere"
         );
       }
-      return structuredClone(migrated);
+      return cache(migrated);
     }
     // Nothing below may overwrite what is stored: the only reason we are here
     // is that this build cannot read it, and "cannot read" is not "may erase".
@@ -452,8 +479,7 @@ export class LocalApiClient implements ApiClient {
     if (existing == null) {
       const initial = createInitialState();
       await this.storage.setItem(key, initial);
-      this.stateCache = { key, state: freezeLedgerOutsideProduction(structuredClone(initial)) };
-      return structuredClone(initial);
+      return cache(initial);
     }
 
     const storedVersion = (existing as { schemaVersion?: unknown })?.schemaVersion;
@@ -465,10 +491,10 @@ export class LocalApiClient implements ApiClient {
     const salvaged = salvageLocalState(existing);
     if (!salvaged) throw new Error(apiText("api.data.unreadable"));
 
+    checkCurrent();
     const migrated = migrateLocalState(salvaged.state);
     await this.storage.setItem(key, migrated);
-    this.stateCache = { key, state: freezeLedgerOutsideProduction(structuredClone(migrated)) };
-    return structuredClone(migrated);
+    return cache(migrated);
   }
 
   /**

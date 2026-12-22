@@ -13,52 +13,35 @@ export type PayoffInput = {
 // Pure debt-payoff math shared by web and desktop. Standard fixed-payment
 // amortization; payoff ordering for the two common consumer strategies.
 export class DebtPayoffService {
-  // Months to clear the balance at a fixed monthly payment. Returns null when
-  // the debt never amortizes (payment ≤ monthly interest) or payment ≤ 0.
-  monthsToPayoff(balance: number, annualRatePct: number, monthlyPayment: number): number | null {
-    if (balance <= 0) return 0;
-    if (monthlyPayment <= 0) return null;
+  /** Fixed instalments with a partial final payment. A tiny rate and payment
+   * can produce billions of periods, so never loop over the loan term. */
+  estimate(balance: number, annualRatePct: number, monthlyPayment: number) {
+    if (balance <= 0) return { months: 0, interest: 0 };
+    const rate = Math.max(0, annualRatePct / 1200);
+    const firstInterest = balance * rate;
+    if (monthlyPayment <= firstInterest) return null;
+    const growth = Math.log1p(rate);
+    const exact = rate
+      ? -Math.log1p(-firstInterest / monthlyPayment) / growth
+      : balance / monthlyPayment;
+    if (!Number.isFinite(exact)) return null;
+    const months = Math.max(1, Math.ceil(exact - Number.EPSILON * 8 * Math.max(1, exact)));
+    if (!rate || months === 1) return { months, interest: roundMoney(firstInterest) };
 
-    const monthlyRate = annualRatePct / 100 / 12;
-    if (monthlyRate <= 0)
-      return Math.max(
-        1,
-        Math.ceil(
-          balance / monthlyPayment - Number.EPSILON * 8 * Math.max(1, balance / monthlyPayment)
-        )
-      );
-
-    const monthlyInterest = balance * monthlyRate;
-    if (monthlyPayment <= monthlyInterest) return null; // payment never outpaces interest
-
-    const months = -Math.log1p(-monthlyInterest / monthlyPayment) / Math.log1p(monthlyRate);
-    // Avoid an extra month for an exact last payment represented as n + ε.
-    return Math.max(1, Math.ceil(months - Number.EPSILON * 8 * Math.max(1, months)));
+    // Present value of the remaining fraction of a payment, just before
+    // the final month. expm1 retains precision even for a very small rate.
+    const fraction = Math.min(1, Math.max(0, exact - (months - 1)));
+    const remaining = monthlyPayment * (-Math.expm1(-fraction * growth) / rate);
+    const interest = (months - 1) * monthlyPayment - balance + remaining * (1 + rate);
+    return { months, interest: Math.max(0, roundMoney(interest)) };
   }
 
-  // Total interest paid over the life of the debt at a fixed monthly payment.
-  //
-  // Walked month by month rather than "payments × months − debt": the last
-  // payment is almost always a partial one, and counting it as a full payment
-  // turned its remainder into interest. An interest-free debt of 100 000 ₽ paid
-  // 30 000 ₽ a month reported an overpayment of 20 000 ₽ — the change from the
-  // fourth payment — and a 12% one reported that same 20 000 ₽ instead of 2 248 ₽.
+  monthsToPayoff(balance: number, annualRatePct: number, monthlyPayment: number): number | null {
+    return this.estimate(balance, annualRatePct, monthlyPayment)?.months ?? null;
+  }
+
   totalInterest(balance: number, annualRatePct: number, monthlyPayment: number): number | null {
-    const months = this.monthsToPayoff(balance, annualRatePct, monthlyPayment);
-    if (months === null) return null;
-    if (months === 0) return 0;
-
-    const monthlyRate = annualRatePct / 100 / 12;
-    if (monthlyRate <= 0) return 0;
-
-    let outstanding = balance;
-    let interest = 0;
-    for (let month = 0; month < months && outstanding > 0; month += 1) {
-      const accrued = outstanding * monthlyRate;
-      interest += accrued;
-      outstanding = outstanding + accrued - monthlyPayment;
-    }
-    return Math.max(roundMoney(interest), 0);
+    return this.estimate(balance, annualRatePct, monthlyPayment)?.interest ?? null;
   }
 
   // Payoff order: "avalanche" tackles the highest interest rate first (cheapest

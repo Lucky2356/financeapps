@@ -51,3 +51,10 @@ describe("combinePortfolioValue", () => {
     expect(series).toEqual([{ date: "2026-06-01", price: 42 }]);
   });
 });
+
+it("never labels an incomplete set of quotes as the whole portfolio", () => {
+  const first = { quantity: 3, points: [{ date: "2025-01-01", price: 20 }] };
+  expect(combinePortfolioValue([first, { quantity: 2, points: [] }])).toEqual([]);
+  const second = { quantity: 2, points: [{ date: "2025-01-02", price: 12.5 }] };
+  expect(combinePortfolioValue([first, second])).toEqual([{ date: "2025-01-02", price: 85 }]);
+});

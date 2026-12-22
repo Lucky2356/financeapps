@@ -23,6 +23,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { compareToIndex } from "@/lib/market/compare-series";
 import { historyRangeStart } from "@/lib/market/history-range";
 import { combinePortfolioValue } from "@/lib/market/portfolio-value-series";
+import { axisMoney as moneyTick } from "@/lib/charts/format";
 import { todayDay } from "@/lib/transactions/date";
 import type { InvestmentData, PortfolioRow } from "@/types/finance";
 
@@ -48,77 +49,50 @@ export function PortfolioValueChart({
   const { t, locale } = useI18n();
   const [range, setRange] = useState("6m");
   const [mode, setMode] = useState<Mode>("value");
-  const [points, setPoints] = useState<StockPricePoint[]>([]);
-  const [index, setIndex] = useState<StockPricePoint[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  // Stable dependency: re-fetch only when the holdings (ticker/qty) or range change,
-  // not on every parent re-render (the portfolio array identity is unstable).
-  const holdingsKey = portfolio.map((p) => `${p.ticker}:${p.quantity}`).join(",");
-  const currentPortfolio = useEffectEvent(() => portfolio);
-
-  useEffect(() => {
-    const positions = currentPortfolio();
-    // Nothing to plot for an empty portfolio (the component renders null below).
-    if (positions.length === 0) return;
-    let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      try {
-        const series = await Promise.all(
-          positions.map((position) =>
-            apiClient
-              .get(
-                `/investments/history?ticker=${encodeURIComponent(position.ticker)}&range=${range}`
-              )
-              .then((res) => ({ quantity: position.quantity, points: res.points ?? [] }))
-              .catch(() => ({ quantity: position.quantity, points: [] }))
-          )
-        );
-        if (!cancelled) setPoints(combinePortfolioValue(series));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [holdingsKey, range]);
-
-  // Индекс — только когда его попросили: лишний запрос к бирже ни к чему.
-  useEffect(() => {
-    if (mode !== "index" || portfolio.length === 0) return;
-    let cancelled = false;
-    apiClient
-      .get(`/investments/index?range=${range}`)
-      .then((res) => {
-        if (!cancelled) setIndex(res.points ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setIndex([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, range, portfolio.length]);
-
-  // Снимки портфеля записаны местным днём (isoDay), и граница — тоже местный
-  // день: UTC-строка к востоку от Гринвича отрезала на день больше.
   const since = todayDay(historyRangeStart(range));
   const real = useMemo(
-    () => (history ?? []).filter((snapshot) => snapshot.date >= since),
+    () => (history ?? []).filter(snapshot => snapshot.date >= since),
     [history, since]
   );
-  const compared = useMemo(() => compareToIndex(points, index), [points, index]);
+  const needsQuotes = Boolean(portfolio.length && (mode === "index" || real.length < 2));
+  const holdingsKey = portfolio.map(p => p.ticker + ":" + p.quantity).join(",");
+  const key = needsQuotes ? range + "/" + holdingsKey : "";
+  const [prices, setPrices] = useState<{ key: string; points: StockPricePoint[] }>();
+  const [benchmark, setBenchmark] = useState<{ range: string; points: StockPricePoint[] }>();
+  const currentPortfolio = useEffectEvent(() => portfolio);
+  const points = key && prices?.key === key ? prices.points : [];
+  const index = benchmark?.range === range ? benchmark.points : [];
+  const loading = needsQuotes && (prices?.key !== key || (mode === "index" && benchmark?.range !== range));
 
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    const series = currentPortfolio().map(position =>
+      apiClient.get(`/investments/history?ticker=${encodeURIComponent(position.ticker)}&range=${range}`)
+        .then(res => ({ quantity: position.quantity, points: res.points ?? [] }))
+        .catch(() => ({ quantity: position.quantity, points: [] }))
+    );
+    void Promise.all(series).then(results => {
+      if (!cancelled) setPrices({ key, points: combinePortfolioValue(results) });
+    });
+    return () => { cancelled = true; };
+  }, [key, range]);
+
+  useEffect(() => {
+    if (mode !== "index" || !needsQuotes) return;
+    let cancelled = false;
+    void apiClient.get(`/investments/index?range=${range}`)
+      .then(res => { if (!cancelled) setBenchmark({ range, points: res.points ?? [] }); })
+      .catch(() => { if (!cancelled) setBenchmark({ range, points: [] }); });
+    return () => { cancelled = true; };
+  }, [mode, range, needsQuotes]);
+
+  const compared = mode === "index" ? compareToIndex(points, index) : [];
   if (portfolio.length === 0) return null;
 
   const up = points.length >= 2 ? points[points.length - 1].price >= points[0].price : true;
   const money = (value: number) => formatCurrency(value, currency);
-  const axisMoney = (value: number) =>
-    Math.abs(value) >= 1000
-      ? `${Math.round(value / 1000).toLocaleString(locale)}${t("chart.thousandShort")}`
-      : `${Math.round(value)}`;
+  const axisMoney = (value: number) => moneyTick(value, locale);
   const last = compared[compared.length - 1];
 
   let body: React.ReactNode;
@@ -194,7 +168,7 @@ export function PortfolioValueChart({
               type="button"
               size="sm"
               variant={range === r.id ? "default" : "outline"}
-              className="min-w-11"
+              aria-pressed={range === r.id} className="min-h-10 min-w-11 flex-auto sm:flex-none"
               onClick={() => setRange(r.id)}
             >
               {t(r.labelKey)}
@@ -202,7 +176,7 @@ export function PortfolioValueChart({
           ))}
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent aria-busy={loading}>
         {body}
         <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
       </CardContent>
@@ -212,7 +186,7 @@ export function PortfolioValueChart({
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+    <div role="status" className="flex h-64 items-center justify-center rounded-xl bg-muted/40 p-4 text-center text-sm text-muted-foreground">
       {text}
     </div>
   );

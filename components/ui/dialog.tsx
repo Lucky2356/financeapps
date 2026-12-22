@@ -124,7 +124,7 @@ const DialogContent = React.forwardRef<
             // слоя, а поля не меньше системных панелей телефона. С пределом
             // «экран минус 2rem» окно у верха уходило низом под кнопки
             // навигации Android, и «Отмену» было не нажать.
-            "dialog-max-h pointer-events-auto relative grid w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-card p-5 sm:p-6 shadow-soft-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            "dialog-max-h pointer-events-auto relative grid min-w-0 grid-cols-[minmax(0,1fr)] w-full max-w-lg gap-4 overflow-y-auto overscroll-contain rounded-2xl bg-card p-[min(1.25rem,5vw)] sm:p-6 shadow-soft-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             className
           )}
           {...props}
@@ -170,7 +170,7 @@ DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+    className={cn("flex min-w-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end", className)}
     {...props}
   />
 );
@@ -184,7 +184,7 @@ const DialogTitle = React.forwardRef<
     ref={ref}
     // leading-tight, а не leading-none: на узком экране заголовок с подставленным
     // именем переносится на две строки, и при нулевом межстрочном они слипались.
-    className={cn("text-lg font-semibold leading-tight", className)}
+    className={cn("text-lg font-semibold leading-tight [overflow-wrap:anywhere]", className)}
     {...props}
   />
 ));

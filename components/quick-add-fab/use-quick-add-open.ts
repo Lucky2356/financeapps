@@ -64,7 +64,11 @@ export function useQuickAddOpen({
     //
     // Ждём его здесь же: из него берутся категория и счёт последней операции,
     // и они должны стоять в полях, когда диалог появится.
-    const recent = await apiClient.get("/transactions?limit=100").catch(() => null);
+    const [recent, fresh, settings] = await Promise.all([
+      apiClient.get("/transactions?limit=100").catch(() => null),
+      apiClient.get("/import").catch(() => null),
+      apiClient.get("/settings").catch(() => null)
+    ]);
     setLedger(recent);
     void apiClient
       .get("/trips")
@@ -81,7 +85,6 @@ export function useQuickAddOpen({
     const last = readMine(LAST_ACCOUNT_KEY);
     // Read the accounts here rather than waiting for the shared state to
     // update: the default has to be decided before the dialog is on screen.
-    const fresh = await apiClient.get("/import").catch(() => null);
     if (fresh) setRefs(fresh);
     const available = (fresh ?? refs).accounts.filter(
       (account) => !(account as AccountOption & { isArchived?: boolean }).isArchived
@@ -89,13 +92,7 @@ export function useQuickAddOpen({
     const usable = (id: string | null) =>
       id && available.some((account) => account.id === id) ? id : null;
     // Honour the default transaction type from settings.
-    let openedType = type;
-    try {
-      const settings = await apiClient.get("/settings");
-      if (settings.defaultTransactionType) openedType = settings.defaultTransactionType;
-    } catch {
-      /* settings unavailable — keep current type */
-    }
+    let openedType = settings?.defaultTransactionType ?? type;
     // Ярлык «Доход» на значке важнее типа по умолчанию из настроек.
     const source = usable(request.fromAccountId ?? null);
     if (request.fromAccountId && !source) { toast.error(t("qa.err.account")); return; }

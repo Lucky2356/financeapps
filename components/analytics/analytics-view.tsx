@@ -33,6 +33,9 @@ import { apiClient } from "@/lib/api/client";
 import type { AnalyticsData, TransactionsPageData } from "@/lib/data";
 import { buildCategoryTrends, type CategoryTrend } from "@/lib/analytics/category-trends";
 import { todayDay } from "@/lib/transactions/date";
+import { categoryLegend } from "@/lib/categories/breakdown";
+import { useAmountsHidden } from "@/components/amounts-toggle";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
 import { formatCurrency, formatDecimal, formatInputDate } from "@/lib/format";
@@ -58,6 +61,8 @@ export function AnalyticsView({
   transfers?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const motion = useChartMotion();
+  const hidden = useAmountsHidden();
   const TrendIcon =
     data.savingsRateTrend === "up"
       ? TrendingUp
@@ -195,7 +200,7 @@ export function AnalyticsView({
                 <CartesianGrid {...chartGridProps} />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={chartAxisTick} />
                 <YAxis
-                  tickFormatter={(v) => axisMoney(Number(v), locale)}
+                  tickFormatter={(v) => hidden ? "•••" : axisMoney(Number(v), locale)}
                   tickLine={false}
                   axisLine={false}
                   tick={chartAxisTick}
@@ -219,18 +224,21 @@ export function AnalyticsView({
                     the home screen. Hard-coded green/orange/blue here meant
                     income was one colour in one place and another elsewhere. */}
                 <Bar
+                  {...motion}
                   dataKey="income"
                   name="income"
                   fill={chartTokens.income}
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
+                  {...motion}
                   dataKey="expense"
                   name="expense"
                   fill={chartTokens.expense}
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
+                  {...motion}
                   dataKey="savings"
                   name="savings"
                   fill={chartTokens.primary}
@@ -334,25 +342,8 @@ function StructureCard({
   from: string;
   to: string;
 }) {
-  // A legend of twenty rows is not a legend, so this card names the six biggest
-  // categories and gathers everything else into one quiet slice — which keeps
-  // the ring whole and its percentages honest about the whole period.
-  const listed = slices.slice(0, 6);
-  const rest = slices.slice(6);
-  const restShare = Math.round(rest.reduce((sum, item) => sum + item.share, 0) * 10) / 10;
-  const shown =
-    restShare >= 0.5
-      ? [
-          ...listed,
-          {
-            categoryId: "__rest__",
-            category: otherLabel,
-            color: "hsl(var(--muted-foreground))",
-            total: Math.round(rest.reduce((sum, item) => sum + item.total, 0) * 100) / 100,
-            share: restShare
-          }
-        ]
-      : listed;
+  const motion = useChartMotion();
+  const shown = categoryLegend(slices, otherLabel);
 
   return (
     <Card>
@@ -366,6 +357,7 @@ function StructureCard({
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
+                    {...motion}
                     data={shown}
                     dataKey="share"
                     nameKey="category"
@@ -390,14 +382,14 @@ function StructureCard({
               {shown.map((cat) => {
                 const row = (
                   <>
-                    <div className="mb-1 flex items-center gap-2 text-sm">
+                    <div className="mb-1 flex flex-wrap items-center gap-2 text-sm">
                       <span
                         className="inline-block size-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: cat.color }}
                       />
                       <span className="min-w-0 [overflow-wrap:anywhere]">{cat.category}</span>
                       <span className="num ml-auto shrink-0 text-muted-foreground">
-                        {formatDecimal(cat.share, 0)}%
+                        {formatDecimal(cat.share, cat.share < 1 ? 1 : 0)}%
                       </span>
                       {cat.total > 0 ? (
                         <span className="num shrink-0 whitespace-nowrap font-medium">
@@ -522,13 +514,13 @@ function CategoryTrendsSection({
           // Две строки вместо одной: в колонке рядом с круговыми диаграммами
           // название, линия, сумма и метка в ряд не помещались.
           <div key={trend.categoryId} className="grid gap-1.5 rounded-lg border p-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className="inline-block size-3 shrink-0 rounded-full"
                 style={{ backgroundColor: trend.color }}
               />
-              <span className="min-w-0 truncate font-medium">{trend.category}</span>
-              <span className="num ml-auto shrink-0 font-semibold">
+              <span className="min-w-0 flex-1 basis-[6em] font-medium [overflow-wrap:anywhere]">{trend.category}</span>
+              <span className="num ml-auto max-w-full font-semibold [overflow-wrap:anywhere]">
                 {formatCurrency(trend.currentTotal, currency)}
               </span>
             </div>

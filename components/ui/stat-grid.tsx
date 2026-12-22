@@ -26,14 +26,14 @@ export function StatGrid({
   children: ReactNode;
 }) {
   return (
-    <section>
+    <section className="stat-group">
       {title || actions ? (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           {title ? <h2 className="text-[15px] font-semibold">{title}</h2> : <span />}
           {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
         </div>
       ) : null}
-      <div data-testid="stat-grid" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-testid="stat-grid" className="stat-grid grid gap-3">
         {children}
       </div>
     </section>

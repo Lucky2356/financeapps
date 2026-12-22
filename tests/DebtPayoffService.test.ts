@@ -65,3 +65,35 @@ describe("DebtPayoffService.order", () => {
     expect(input).toEqual(debts);
   });
 });
+
+it("matches an independent monthly ledger with a smaller closing payment", () => {
+  for (const balance of [100, 9876.14, 2_500_000]) {
+    for (const apr of [0, 0.001, 4.5, 12, 31.7]) {
+      for (const factor of [0.01, 0.028, 0.05, 0.25, 1, 2]) {
+        const payment = balance * factor;
+        const estimate = service.estimate(balance, apr, payment);
+        if (payment <= (balance * apr) / 1200) {
+          expect(estimate).toBeNull();
+          continue;
+        }
+        let remaining = balance,
+          interest = 0,
+          months = 0;
+        while (remaining > 1e-7 && months < 2000) {
+          const accrued = (remaining * apr) / 1200;
+          interest += accrued;
+          remaining -= Math.min(payment - accrued, remaining);
+          months++;
+        }
+        expect(estimate?.months).toEqual(months);
+        expect(estimate?.interest).toBe(Math.round(interest * 100) / 100);
+      }
+    }
+  }
+});
+
+it("quotes extremely long schedules without simulating each payment", () => {
+  const quote = service.estimate(1e9, 0.0000006, 1);
+  expect(quote?.months).toBe(1386294362);
+  expect(quote?.interest).toBeCloseTo(386294361.47, 2);
+});

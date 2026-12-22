@@ -8,7 +8,9 @@ export function quote(from: string, to: string, rates?: CurrencyRates) {
   return { unit, counter, rate: Number(convert(1, unit, counter, rates).toPrecision(12)) };
 }
 
-export function parseRate(raw: string) {
+export function parseRate(raw: unknown) {
+  if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? raw : NaN;
+  if (typeof raw !== "string") return NaN;
   const value = raw.trim().replace(",", ".");
   return /^(?:\d+\.?\d*|\.\d+)$/.test(value) ? Number(value) : NaN;
 }

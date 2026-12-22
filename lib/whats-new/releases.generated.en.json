@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.17.0",
+    "date": "2026-12-22",
+    "summary": "A faster ledger, clearer investment history and more legible forms at large text sizes.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Transactions.",
+            "text": "The first pages of long histories now load without sorting the entire ledger. Day and period totals still include every matching operation. Transfers between two active accounts preselect the only possible destination for review."
+          },
+          {
+            "lead": "Finance.",
+            "text": "The dashboard and analytics share one monthly calculation. Long loans include the partial final payment without walking through every month."
+          },
+          {
+            "lead": "Investments.",
+            "text": "The chart waits for prices for every holding. Saved snapshots take priority. Keyboard navigation works in the holdings table and the purchase history loads when expanded."
+          },
+          {
+            "lead": "Interface.",
+            "text": "Adjusted small-screen spacing and wrapping, chart animations and reduced motion. The privacy toggle also masks amounts on chart axes and investment tooltips."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.16.8",
     "date": "2026-12-21",
     "summary": "Simplified debt payments and sped up searches in large transaction histories.",
@@ -310,27 +339,6 @@
           {
             "lead": "Currencies.",
             "text": "Reports respect the entered amount in the reporting currency. Future transactions are converted before adding them up."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.13.1",
-    "date": "2026-12-17",
-    "summary": "Simpler settings and cleaner transaction lists.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Settings.",
-            "text": "Search filters sections as you type. On mobile, General shows the currency, language and theme."
-          },
-          {
-            "lead": "Ledger.",
-            "text": "Removed stray lines around daily totals and above quick entry buttons."
           }
         ]
       }

@@ -15,6 +15,7 @@ import {
   YAxis
 } from "recharts";
 
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -43,6 +44,7 @@ const EMPTY: HistoryPage = {
 
 export function BalanceHistoryCard() {
   const { t, locale } = useI18n();
+  const motion = useChartMotion();
   const [months, setMonths] = useState("12");
   const [pick, setPick] = useState("total");
   const { data } = useApiPageData(EMPTY, `/balance-history?months=${months}`);
@@ -143,6 +145,7 @@ export function BalanceHistoryCard() {
                 formatter={(value) => formatCurrency(Number(value), currency)}
               />
               <Area
+                {...motion}
                 type="monotone"
                 dataKey="value"
                 name={t("bh.balance")}

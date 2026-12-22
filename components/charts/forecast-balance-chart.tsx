@@ -12,6 +12,8 @@ import {
 } from "recharts";
 
 import { formatCurrency } from "@/lib/format";
+import { useAmountsHidden } from "@/components/amounts-toggle";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { axisMoney } from "@/lib/charts/format";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
@@ -20,6 +22,8 @@ import type { ForecastPoint } from "@/types/finance";
 
 export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]; currency?: string }) {
   const { t, locale } = useI18n();
+  const motion = useChartMotion();
+  const hidden = useAmountsHidden();
   return (
     <div className="h-72 w-full sm:h-80" role="img" aria-label={t("chart.aria.forecast")}>
       <ResponsiveContainer width="100%" height="100%">
@@ -33,7 +37,7 @@ export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]
           <CartesianGrid {...chartGridProps} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tick={chartAxisTick} />
           <YAxis
-            tickFormatter={(value) => axisMoney(Number(value), locale)}
+            tickFormatter={(value) => hidden ? "•••" : axisMoney(Number(value), locale)}
             tickLine={false}
             axisLine={false}
             tick={chartAxisTick}
@@ -42,6 +46,7 @@ export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]
           <Tooltip {...chartTooltipProps} formatter={(value) => formatCurrency(Number(value), currency)} />
           <ReferenceLine y={0} stroke={chartTokens.danger} strokeDasharray="4 4" />
           <Area
+            {...motion}
             type="monotone"
             dataKey="balance"
             name={t("chart.series.forecast")}

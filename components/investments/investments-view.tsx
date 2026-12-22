@@ -1,7 +1,7 @@
 "use client";
 
 import { apiClient } from "@/lib/api/client";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { PurchaseHistory } from "./purchase-history";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 
@@ -95,28 +95,12 @@ export function InvestmentsView({ data: initialData }: { data: InvestmentData })
       {/* ── Overview — value, today's move, trend, allocation, holdings ─────── */}
       {activeTab === "overview" ? (
         <OverviewTab
-          historyPanel={data.purchaseDebits?.length ? (
-              <details className="rounded-xl border bg-card px-3 py-1 text-sm" data-testid="purchase-debits">
-                <summary className="cursor-pointer py-3 font-medium text-primary">{t("buy.history")} · {data.purchaseDebits.length}</summary>
-                {data.purchaseDebits.map(row => (
-                  <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm">
-                    <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <strong>{row.ticker} · {formatCurrency(row.amount, "RUB")}</strong>
-                      <p className="text-muted-foreground">{row.accountName} · {formatDate(row.date)}</p>
-                    </div>
-                    {row.reversedOn ? <span>{t("buy.done")} · {formatDate(row.reversedOn)}</span> :
-                      <details className="max-w-md">
-                        <summary className="cursor-pointer py-3 text-primary">{t("buy.undo")}</summary>
-                        <p className="mb-2">{t("buy.warning")}</p>
-                        <Button type="button" onClick={() => void run(
-                          () => apiClient.post("/investments", { action: "reversePurchaseDebit", debitId: row.id }),
-                          { success: t("buy.done"), error: t("inv.toast.positionSaveError"), onSuccess: refresh }
-                        )}>{t("buy.undo")} · {formatCurrency(row.amount, "RUB")}</Button>
-                      </details>}
-                  </div>
-                ))}
-              </details>
-            ) : null}
+          historyPanel={
+            <PurchaseHistory rows={data.purchaseDebits} onUndo={debitId => void run(
+              () => apiClient.post("/investments", { action: "reversePurchaseDebit", debitId }),
+              { success: t("buy.done"), error: t("inv.toast.positionSaveError"), onSuccess: refresh }
+            )} />
+          }
           data={data}
           dayChangeByTicker={dayChangeByTicker}
           expandedTicker={expandedTicker}

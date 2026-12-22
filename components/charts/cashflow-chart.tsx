@@ -3,6 +3,8 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import type { MonthlyCashflowDatum } from "@/types/finance";
+import { useAmountsHidden } from "@/components/amounts-toggle";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { axisMoney, axisMonth, tooltipMonth } from "@/lib/charts/format";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
@@ -11,6 +13,8 @@ import { useI18n } from "@/lib/i18n/context";
 
 export function CashflowChart({ data, currency }: { currency?: string; data: MonthlyCashflowDatum[] }) {
   const { t, locale } = useI18n();
+  const motion = useChartMotion();
+  const hidden = useAmountsHidden();
   return (
     <div className="h-72 w-full sm:h-80" role="img" aria-label={t("chart.aria.cashflow")}>
       <ResponsiveContainer width="100%" height="100%">
@@ -24,7 +28,7 @@ export function CashflowChart({ data, currency }: { currency?: string; data: Mon
             tick={chartAxisTick}
           />
           <YAxis
-            tickFormatter={(value) => axisMoney(Number(value), locale)}
+            tickFormatter={(value) => hidden ? "•••" : axisMoney(Number(value), locale)}
             tickLine={false}
             axisLine={false}
             tick={chartAxisTick}
@@ -36,12 +40,14 @@ export function CashflowChart({ data, currency }: { currency?: string; data: Mon
             formatter={(value) => formatCurrency(Number(value), currency)}
           />
           <Bar
+            {...motion}
             dataKey="income"
             name={t("chart.series.income")}
             fill={chartTokens.income}
             radius={[4, 4, 0, 0]}
           />
           <Bar
+            {...motion}
             dataKey="expense"
             name={t("chart.series.expense")}
             fill={chartTokens.expense}

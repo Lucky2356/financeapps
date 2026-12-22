@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { SyncStatusIndicator } from "@/components/sync/sync-status";
 import { Plus, Search, Settings } from "lucide-react";
 import Link from "next/link";
@@ -38,12 +39,28 @@ export function MobileTopBar() {
   const { t } = useI18n();
   const screenTitle = useScreenTitle(pathname);
   useSafeTop();
+  const bar = useRef<HTMLElement>(null);
+
+  // The actual height includes a safe area and sometimes a wrapped title.
+  useEffect(() => {
+    const node = bar.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--mobile-bar-height", node.offsetHeight + "px");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--mobile-bar-height");
+    };
+  }, []);
 
   return (
-    <header className="sticky top-0 z-40 bg-background/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),var(--fa-safe-top,0px),0.75rem)] backdrop-blur md:hidden">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 truncate text-lg font-semibold">{screenTitle}</h1>
-        <div className="flex shrink-0 gap-0.5">
+    <header ref={bar} className="sticky top-0 z-40 bg-background/95 px-[min(1rem,4vw)] pb-3 pt-[max(env(safe-area-inset-top),var(--fa-safe-top,0px),0.75rem)] backdrop-blur md:hidden">
+      <div className="flex items-center justify-between gap-1">
+        <h1 className="min-w-0 text-[min(1.125rem,5.3vw)] font-semibold leading-tight [overflow-wrap:anywhere]">{screenTitle}</h1>
+        <div className="flex shrink-0 gap-0.5 [&>*]:max-h-[48px] [&>*]:max-w-[44px]">
           {/* Состояние синхронизации — и на телефоне: без него об ошибке
               связи узнавали, только зайдя в настройки. Пустое место, если
               синхронизация выключена и споров нет. */}

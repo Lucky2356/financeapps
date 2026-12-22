@@ -1139,7 +1139,7 @@ export const en: Messages = {
   "ob.sampleError": "Failed to load the example",
   "ob.step0.title": "Welcome to Financial Assistant",
   "ob.step0.descDesktop":
-    "Your data stays on your device; syncing with your other devices is optional and encrypted. Want to explore the app with a ready-made example or start with a clean slate? “Load example” can be cleared anytime in Settings.",
+    "Explore sample spending by category and see what is left after upcoming payments. You can keep your own records on this device without syncing.",
   "ob.step1.title": "1. Add accounts",
   "ob.step1.desc":
     "On the Accounts tab create your accounts (cash, card, savings, brokerage) and set the current balance. Expenses are deducted from these accounts and income is credited to them.",
@@ -1607,7 +1607,7 @@ export const en: Messages = {
   "inv.day": "day",
   "inv.30days": "30 days",
   "inv.loadingQuotes": "Loading quotes…",
-  "inv.noQuotes": "No quote data for the selected period.",
+  "inv.noQuotes": "There are too few quotes for a complete chart. Try another period or refresh prices.",
   "inv.disclaimer":
     "Quotes — Moscow Exchange (MOEX). The data is informational and is not individual investment advice.",
   "inv.searchPlaceholder": "Search by ticker or name (e.g. SBER, OFZ)…",
@@ -2482,9 +2482,9 @@ export const en: Messages = {
   "vault.who.locked": "Password protected",
   "vault.source.title": "Where do we start?",
   "vault.source.lead":
-    "Your records will live on this device. Start them from scratch, bring them back from a backup, or fetch them from a device that already has them.",
+    "Plan your spending and see how much is left until payday. Your records stay on this device.",
   "vault.source.fresh": "Start from scratch",
-  "vault.source.freshHint": "Empty accounts and operations — you fill them in.",
+  "vault.source.freshHint": "Enter your card balance and record your first expense.",
   "vault.source.bank": "Load a bank statement",
   "vault.source.bankHint": "A CSV from your bank — accounts and operations appear by themselves.",
   "vault.source.withPassword": "Want to protect your data with a password right away?",

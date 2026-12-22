@@ -65,7 +65,7 @@ export function StatTile({
             Одно длинное слово («Накопительный») переносу не поддаётся и
             обрезалось посреди слова без многоточия: такие слова переносятся
             по слогам, а в крайнем случае — где угодно. */}
-        <p className={cn("line-clamp-3 min-w-0 text-[13px] leading-[1.3] text-muted-foreground hyphens-auto [overflow-wrap:anywhere]", compact ? "sm:min-h-[2.6em]" : "min-h-[2.6em]")}>
+        <p className={cn("min-w-0 text-[13px] leading-[1.3] text-muted-foreground hyphens-auto [overflow-wrap:anywhere]", compact ? "sm:min-h-[2.6em]" : "min-h-[2.6em]")}>
           {label}
           {hint && !href ? <InfoHint text={hint} className="ml-1" /> : null}
         </p>
@@ -95,7 +95,7 @@ export function StatTile({
           обрезать которую нельзя вовсе, здесь дешевле отдать лишнюю строку:
           ряд всё равно выравнивается по самой высокой плитке. */}
       {caption ? (
-        <p className={cn("mt-0.5 line-clamp-3 text-xs text-muted-foreground", compact && "max-sm:hidden")}>{caption}</p>
+        <p className={cn("mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]", compact && "max-sm:hidden")}>{caption}</p>
       ) : null}
     </>
   );

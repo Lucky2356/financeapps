@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.17.0] — 2026-12-22
+
+A faster ledger, clearer investment history and more legible forms at large text sizes.
+
+### Fixed
+- **Transactions.** The first pages of long histories now load without sorting the entire ledger. Day and period totals still include every matching operation. Transfers between two active accounts preselect the only possible destination for review.
+- **Finance.** The dashboard and analytics share one monthly calculation. Long loans include the partial final payment without walking through every month.
+- **Investments.** The chart waits for prices for every holding. Saved snapshots take priority. Keyboard navigation works in the holdings table and the purchase history loads when expanded.
+- **Interface.** Adjusted small-screen spacing and wrapping, chart animations and reduced motion. The privacy toggle also masks amounts on chart axes and investment tooltips.
+
 ## [2.16.8] — 2026-12-21
 
 Simplified debt payments and sped up searches in large transaction histories.

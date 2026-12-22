@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { categoryBreakdown, topCategories } from "@/lib/categories/breakdown";
+import { categoryBreakdown, categoryLegend, topCategories } from "@/lib/categories/breakdown";
 import { DEFAULT_CATEGORY_COLOR } from "@/lib/categories/palette";
 
 const rows = [
@@ -112,4 +112,15 @@ describe("top categories", () => {
   it("reports zero shares instead of dividing by nothing", () => {
     expect(topCategories([], { type: "INCOME", since: "2026-08", colorOf })).toEqual([]);
   });
+});
+
+it("keeps a non-zero remainder when all its individual shares round to zero", () => {
+  const values = [200, 200, 200, 200, 100, 98, ...Array(10).fill(0.2)];
+  const all = values.map((total, index) => ({
+    total, share: Math.round(total) / 10, category: String(index),
+    categoryId: String(index), color: "#cccccc"
+  }));
+  const shown = categoryLegend(all, "Other");
+  expect(shown.at(-1)).toMatchObject({ category: "Other", total: 2, share: 0.2 });
+  expect(shown.reduce((sum, item) => sum + item.total, 0)).toEqual(1000);
 });

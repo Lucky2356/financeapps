@@ -15,6 +15,9 @@ import {
   YAxis
 } from "recharts";
 
+import { useId } from "react";
+import { useAmountsHidden } from "@/components/amounts-toggle";
+import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
 import { useI18n } from "@/lib/i18n/context";
@@ -37,9 +40,13 @@ export function TwoLinesChart({
   ariaLabel: string;
 }) {
   const { locale } = useI18n();
+  const motion = useChartMotion();
+  const gradient = useId();
+  const hidden = useAmountsHidden();
   const points = data.map((point) => ({
     ...point,
     label: new Date(point.date).toLocaleDateString(locale === "en" ? "en-GB" : "ru-RU", {
+      timeZone: "UTC",
       day: "numeric",
       month: "short"
     })
@@ -49,7 +56,7 @@ export function TwoLinesChart({
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={points} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <defs>
-            <linearGradient id="twoLinesFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={chartTokens.primary} stopOpacity={0.28} />
               <stop offset="100%" stopColor={chartTokens.primary} stopOpacity={0.02} />
             </linearGradient>
@@ -63,25 +70,27 @@ export function TwoLinesChart({
             tick={chartAxisTick}
           />
           <YAxis
-            tickFormatter={(value) => axis(Number(value))}
+            tickFormatter={(value) => hidden ? "•••" : axis(Number(value))}
             tickLine={false}
             axisLine={false}
             tick={chartAxisTick}
             width={52}
             domain={["auto", "auto"]}
           />
-          <Tooltip {...chartTooltipProps} formatter={(value) => format(Number(value))} />
+          <Tooltip {...chartTooltipProps} formatter={(value) => hidden ? "••••" : format(Number(value))} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Area
+            {...motion}
             type="monotone"
             dataKey="a"
             name={nameA}
             stroke={chartTokens.primary}
             strokeWidth={2}
-            fill="url(#twoLinesFill)"
+            fill={`url(#${gradient})`}
             connectNulls
           />
           <Line
+            {...motion}
             type="monotone"
             dataKey="b"
             name={nameB}

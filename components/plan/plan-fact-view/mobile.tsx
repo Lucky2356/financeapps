@@ -105,9 +105,9 @@ export function PlanFactMobile({
     });
 
   return (
-    <div className="space-y-3" data-testid="plan-mobile" data-month={month.month}>
+    <div className="mobile-plan space-y-3" data-testid="plan-mobile" data-month={month.month}>
       <Card>
-        <CardContent className="flex items-center gap-1 p-2">
+        <CardContent className="flex items-center gap-1 p-2 [&>button]:max-w-[44px] [&>button]:max-h-[44px]">
           <Button
             type="button"
             variant="ghost"
@@ -118,7 +118,7 @@ export function PlanFactMobile({
           >
             <ChevronLeft className="size-5" />
           </Button>
-          <p className="min-w-0 flex-1 truncate text-center font-semibold capitalize">
+          <p className="min-w-0 flex-1 text-center text-[min(1rem,5.25vw)] font-semibold leading-tight capitalize [overflow-wrap:anywhere]">
             {monthLabel(month.month)}
           </p>
           <Button
@@ -147,7 +147,7 @@ export function PlanFactMobile({
 
       {/* Итог месяца — первым: чем кончился месяц, спрашивают чаще всего. */}
       <Card>
-        <CardContent className="grid grid-cols-2 gap-3 p-4 text-sm">
+        <CardContent className="plan-figures grid grid-cols-2 gap-3 p-4 text-sm">
           <SummaryFigure
             label={t("plan.income")}
             fact={month.income.fact}
@@ -252,7 +252,7 @@ function SummaryFigure({
   const { t } = useI18n();
   return (
     <div className="min-w-0 space-y-0.5">
-      <p className="truncate text-xs text-muted-foreground">{label}</p>
+      <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground">{label}</p>
       <p className="num text-base font-semibold">{money(fact)}</p>
       <p className="num text-xs text-muted-foreground">
         {t("plan.plan")} {money(plan)}
@@ -286,7 +286,7 @@ function MobileRow({
 }) {
   const { t } = useI18n();
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3">
+    <div className="plan-line grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3">
       <div className="flex min-w-0 items-center gap-2">
         {color ? (
           <span
@@ -296,7 +296,7 @@ function MobileRow({
             <CategoryIcon name={icon} className="size-3" />
           </span>
         ) : null}
-        <span className="truncate text-sm font-medium">{label}</span>
+        <span className="[overflow-wrap:anywhere] text-sm font-medium">{label}</span>
       </div>
       <div className="num text-right text-sm font-semibold">
         {onDrill ? (
@@ -307,7 +307,7 @@ function MobileRow({
       </div>
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <span className="shrink-0">{t("plan.plan")}</span>
-        <div className="w-36">
+        <div className="min-w-0 w-36">
           <PlanCell value={cell.plan} money={money} onSave={onSave} align="left" />
         </div>
       </div>
