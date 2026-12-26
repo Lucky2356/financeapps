@@ -22,12 +22,14 @@ test("главная показывает, сколько можно трати�
       .first()
   ).toBeVisible();
 
-  // Дневной бюджет виден раньше общей сводки.
-  const cardTop = (await card.boundingBox())!.y;
-  const overviewTop = (await page.getByRole("heading", { name: "Обзор" }).first().boundingBox())!.y;
+  // Дневной бюджет загружается независимо от общей сводки. Только когда
+  // пришли данные счетов и расчёт до зарплаты, «Обзор» занимает своё место.
   const payday = page.getByTestId("payday");
-  await expect(payday).toBeInViewport({ ratio: 1 });
+  await expect(payday).toBeInViewport({ ratio: 1, timeout: 20_000 });
+  await expect(payday.getByTestId("payday-when")).toBeVisible();
+  const cardTop = (await card.boundingBox())!.y;
   const paydayBox = (await payday.boundingBox())!;
+  const overviewTop = (await page.getByRole("heading", { name: "Обзор" }).first().boundingBox())!.y;
   expect(cardTop).toBeLessThan(paydayBox.y);
   expect(paydayBox.y + paydayBox.height).toBeLessThanOrEqual(overviewTop);
   // Узкая: одна строка, а не карточка на полэкрана.

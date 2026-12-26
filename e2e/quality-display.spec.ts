@@ -60,6 +60,10 @@ test("the setup checklist stays legible at tablet width without changing the des
   );
   const sidebar = page.locator("aside[data-collapsed]");
   await expect(sidebar).toHaveAttribute("data-collapsed", "true");
+  const options = page.getByTestId("setup-guide").getByRole("button", { name: /Бюджет, цели/ });
+  await expect(options).toHaveAttribute("aria-expanded", "false");
+  await options.click();
+  await expect(options).toHaveAttribute("aria-expanded", "true");
   const hint = page.getByText("По желанию: одни данные на телефоне и компьютере");
   await expect(hint).toBeVisible();
   expect(
