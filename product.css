@@ -750,3 +750,28 @@
     padding-block: 9px;
   }
 }
+
+[data-product] .pitch h1 {
+  font-size: clamp(46px, 6.35vw, 94px);
+}
+@media (max-width: 800px) {
+  [data-product] .pitch h1 {
+    font-size: min(12.8vw, 78px);
+  }
+}
+#demo .math {
+  font-size: 15px;
+  line-height: 1.5;
+}
+#demo .math summary {
+  display: list-item;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 11px;
+}
+#demo .math p {
+  margin: 0 0 12px;
+}
+#pay-average.over {
+  color: var(--alert);
+}

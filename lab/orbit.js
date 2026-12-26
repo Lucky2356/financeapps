@@ -6,7 +6,7 @@ if (document.documentElement.dataset.design === "orbit") {
   }
   const find = (s) => document.querySelector(s);
   const product = document.documentElement.hasAttribute("data-product");
-  const shots = product ? "assets/v290/" : "../assets/";
+  const shots = product ? "assets/v2181/" : "../assets/";
   if (!product) find(".hero").append(find(".switch"));
   const root = document.documentElement,
     theme = find("#theme"),
@@ -154,16 +154,16 @@ if (document.documentElement.dataset.design === "orbit") {
   const scene = find(".space");
   const controls = find(".slide-controls");
   const caption = find("#caption");
-  // These annotations describe the fixed v2.9.0 sample screenshots.
+  // These annotations describe the fixed v2.18.1 sample screenshots.
   const highlights = [
-    ["На сегодня", "8 977 ₽", find(".readout path")?.getAttribute("d")],
+    ["В день до зарплаты", "21 250 ₽", find(".readout path")?.getAttribute("d")],
     ["Расходы за месяц", "103 800 ₽", "M4 5h16v14H4ZM8 10h8M8 14h5"],
     [
-      "Отложено за год",
+      "Осталось за год",
       "228 300 ₽",
       "M4 20v-6h3v6ZM11 20V9h3v11ZM18 20V4h3v16Z",
     ],
-    ["Портфель", "61 090 ₽", "M3 18l7-7 4 4 7-10M14 5h7v7"],
+    ["Портфель", "61 100 ₽", "M3 18l7-7 4 4 7-10M14 5h7v7"],
   ];
   let index = 0;
   function cycle(step, auto = false) {
@@ -175,7 +175,7 @@ if (document.documentElement.dataset.design === "orbit") {
     img.alt =
       name +
       (product
-        ? " · Версия 2.9.0 с демоданными"
+        ? " · Версия 2.18.1 с демоданными"
         : " · Версия 2.16 с демоданными");
     phone.setAttribute("aria-label", "Увеличить снимок «" + name + "»");
     caption.textContent = name;
@@ -381,9 +381,11 @@ if (document.documentElement.dataset.design === "orbit") {
     }
   });
   // Amounts and the plotted running totals are integer kopecks, local to this tab.
-  const plan = product ? 1827700 : 1697100;
-  const opening = 56750000;
-  const initial = 930000;
+  const plan = product ? 350000 : 1697100;
+  const opening = product ? 2500000 : 56750000;
+  const initial = product ? 50000 : 930000;
+  const rent = 1000000;
+  const daysToPayday = 5;
   const purchases = [];
   const amount = find("#sum");
   const message = find("#error");
@@ -403,7 +405,9 @@ if (document.documentElement.dataset.design === "orbit") {
     return Number.isSafeInteger(k) ? k : 0;
   }
   function plot(total) {
-    const values = [0, 68000, 124000, 362000, 439000, 515000, initial];
+    const values = product
+      ? [0, 12000, 28000, initial]
+      : [0, 68000, 124000, 362000, 439000, 515000, initial];
     for (const n of purchases) values.push(values.at(-1) + n);
     const ceiling = Math.max(plan, total);
     const points = values.map((n, i) => [
@@ -484,7 +488,18 @@ if (document.documentElement.dataset.design === "orbit") {
           ? "< 100 % бюджета"
           : currency.format(pct) + " % бюджета";
     find("#fraction").classList.toggle("over", rest < 0);
-    find("#balance").textContent = money(opening - extra);
+    const balance = opening - extra;
+    let forecast = "";
+    if (product && find("#pay-average")) {
+      const free = balance - rent;
+      const label = free < 0 ? "Не хватает на аренду" : "В день до зарплаты";
+      const value = money(free < 0 ? -free : Math.round(free / daysToPayday));
+      find("#pay-label").textContent = label;
+      find("#pay-average").textContent = value;
+      find("#pay-average").classList.toggle("over", free < 0);
+      forecast = ". " + label + " " + value;
+    }
+    find("#balance").textContent = money(balance);
     find("#total").textContent = money(total);
     find("#last").textContent = purchases.length
       ? "Последняя трата −" + money(purchases.at(-1))
@@ -494,7 +509,7 @@ if (document.documentElement.dataset.design === "orbit") {
       (rest < 0 ? "Сверх плана " : "Осталось на сегодня ") +
       money(Math.abs(rest)) +
       ". Баланс " +
-      money(opening - extra);
+      money(balance) + forecast;
     clearError();
   }
   find("#demo form").onsubmit = (e) => {

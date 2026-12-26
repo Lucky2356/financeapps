@@ -35,7 +35,7 @@ for (const el of $$("[data-view]"))
       item.setAttribute("aria-pressed", String(item === el));
     const img = $("#selected img");
     img.src = $("#selected").href =
-      (isProduct ? "assets/v290/" : "../assets/") + el.dataset.view + ".png";
+      (isProduct ? "assets/v2181/" : "../assets/") + el.dataset.view + ".png";
     img.alt = el.querySelector("strong").textContent;
   });
 // The static page is usable without the API. Only promote a stable release
@@ -59,6 +59,13 @@ async function refreshDownloads() {
   )
     return;
   const version = release.tag_name.slice(1);
+  // A stale API response must not roll the published links and checksums back.
+  if (isProduct) {
+    const current = $("#version").textContent.trim().split(".").map(Number);
+    const incoming = version.split(".").map(Number);
+    const diff = incoming.findIndex((v, i) => v !== current[i]);
+    if (diff >= 0 && incoming[diff] < current[diff]) return;
+  }
   const base =
     releases +
     "/download/" +
