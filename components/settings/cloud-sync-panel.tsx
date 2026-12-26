@@ -292,7 +292,7 @@ export function AutoBackupPanel() {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label>{t("backup.frequency")}</Label>
+            <Label htmlFor="backup-frequency">{t("backup.frequency")}</Label>
             <Select
               value={config.frequency}
               onValueChange={(value) => {
@@ -304,7 +304,7 @@ export function AutoBackupPanel() {
                 update({ frequency: value as BackupFrequency });
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger id="backup-frequency" aria-label={t("backup.frequency")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -17,7 +17,7 @@ test("боковая колонка стоит на месте, когда от�
   // список (частота копий) лежит ниже первого экрана.
   await openSettled(page, "/settings?section=data");
 
-  const trigger = page.locator("#set-data").getByRole("combobox").first();
+  const trigger = page.locator("#set-data").getByRole("combobox", { name: "Частота" });
   await trigger.scrollIntoViewIfNeeded();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
 
