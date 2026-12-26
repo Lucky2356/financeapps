@@ -42,7 +42,7 @@ async function october(client: LocalApiClient) {
 }
 
 describe("перевод на вклад двумя выписками", () => {
-  it("связывается при загрузке и считается переводом, а не доходом и тратой", async () => {
+  it("связывается только после подтверждения и считается переводом, а не доходом и тратой", async () => {
     const client = new LocalApiClient(new MemoryStorageAdapter());
     await client.post("/accounts", { name: "Карта", type: "DEBIT_CARD", balance: "100000" });
     await client.post("/accounts", { name: "Вклад", type: "SAVINGS", balance: "0" });
@@ -65,7 +65,15 @@ describe("перевод на вклад двумя выписками", () => {
       }
     ]);
 
-    expect(second.linkedTransfers).toBe(1);
+    expect(second.linkedTransfers).toBe(0);
+    const { pairs } = await client.get("/transfer-pairs?latest=1");
+    expect(pairs).toHaveLength(1);
+    expect((await october(client)).income).toBe(20000);
+    await client.post("/transactions", {
+      action: "linkTransfer",
+      expenseId: pairs[0].expense.id,
+      incomeId: pairs[0].income.id
+    });
     const fact = await october(client);
     expect(fact.income).toBe(0);
     expect(fact.expense).toBe(3000);

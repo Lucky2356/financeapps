@@ -5,7 +5,6 @@ import { LoadingCard } from "@/components/loading-card";
 import { PageHeader } from "@/components/page-header";
 import { LedgerViews } from "@/components/transactions/ledger-views";
 import { TransactionManager } from "@/components/transactions/transaction-manager";
-import { TransferPairsCard } from "@/components/transactions/transfer-pairs-card";
 import { getTransactionsPageData } from "@/lib/data";
 import { ensureFreshServerData } from "@/lib/rendering";
 
@@ -18,7 +17,6 @@ export default async function TransactionsPage() {
       <div className="hidden md:block">
         <PageHeader titleKey="page.transactions.title" />
       </div>
-      <TransferPairsCard />
       <AiQuickAdd />
       <Suspense fallback={<LoadingCard messageKey="loading.transactions" />}>
         <LedgerViews>

@@ -1,0 +1,83 @@
+import type { StorageAdapter } from "./StorageAdapter";
+import { readDraft } from "@/lib/transactions/quick-draft";
+
+// One sealed device-only document per person. Do not copy it to another
+// device, put it into exports or fall back to plaintext on storage errors.
+export const EXTRAS_SLOT = "personal-extras:device";
+export const privateKeys = new Set([
+  "quick-add-draft",
+  "tx-saved-filters",
+  "bank-suggestions",
+  "bank-handled",
+  "bank-recorded",
+  "loli-links"
+]);
+type Session = { owner: string; storage?: StorageAdapter; values: Map<string, string> };
+const sessions = new Map<string, Session>();
+let generation = 0;
+let pending: Promise<void> = Promise.resolve();
+export function closeExtras() {
+  generation++;
+  sessions.clear();
+}
+export function readExtra(owner: string, key: string) {
+  return sessions.get(owner)?.values.get(key) ?? null;
+}
+function enqueue(s: Session) {
+  const values = Object.fromEntries(s.values);
+  const next = pending.then(async () => {
+    if (sessions.get(s.owner) !== s || !s.storage) return;
+    if (Object.keys(values).length) await s.storage.setItem(EXTRAS_SLOT, values);
+    else await s.storage.removeItem(EXTRAS_SLOT);
+  });
+  pending = next.catch(() => undefined);
+  return next;
+}
+export function writeExtra(owner: string, key: string, value: string | null) {
+  let s = sessions.get(owner);
+  if (!s) {
+    s = { owner, values: new Map() };
+    sessions.set(owner, s);
+  }
+  if (value === null) s.values.delete(key);
+  else s.values.set(key, value);
+  void enqueue(s);
+}
+export async function openExtras(
+  owner: string,
+  storage: StorageAdapter,
+  legacyKey: (key: string) => string
+) {
+  const ticket = ++generation;
+  await pending;
+  if (ticket !== generation) return;
+  const stored = await storage.getItem<Record<string, unknown>>(EXTRAS_SLOT);
+  if (ticket !== generation) return;
+  const s: Session = { owner, storage, values: new Map() };
+  const legacy: string[] = [];
+  for (const key of privateKeys) {
+    const original = legacyKey(key);
+    let old: string | null = null;
+    try {
+      old = localStorage.getItem(original);
+    } catch {
+      /* storage unavailable */
+    }
+    if (old !== null) legacy.push(original);
+    const value = stored?.[key] ?? old;
+    if (typeof value === "string") s.values.set(key, value);
+  }
+  const expired =
+    s.values.has("quick-add-draft") && !readDraft(s.values.get("quick-add-draft")!, Date.now());
+  if (expired) s.values.delete("quick-add-draft");
+  sessions.set(owner, s);
+  if (legacy.length || expired) {
+    await enqueue(s);
+    if (ticket === generation) for (const k of legacy) localStorage.removeItem(k);
+  }
+}
+export async function clearExtras(storage: StorageAdapter) {
+  closeExtras();
+  await pending;
+  await storage.removeItem(EXTRAS_SLOT);
+}

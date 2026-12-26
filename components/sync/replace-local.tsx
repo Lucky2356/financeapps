@@ -114,7 +114,7 @@ export function ReplaceLocal({
     try {
       carryOver(await apiClient.get("/backup/profiles"));
       await apiClient.delete("/storage/clear");
-      forgetMyData();
+      await forgetMyData();
       onReplaced();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -136,7 +136,7 @@ export function ReplaceLocal({
         toast.success(t("imp.toast.backupSaved"));
       }
       await apiClient.delete("/storage/clear");
-      forgetMyData();
+      await forgetMyData();
       onReplaced();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));

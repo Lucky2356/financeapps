@@ -75,10 +75,50 @@ object BankNotifications {
   fun looksLikeMoney(text: String): Boolean =
     CURRENCY.containsMatchIn(text) && MOVEMENT.containsMatchIn(text) && !SECRET.containsMatchIn(text)
 
+  // The listener can run before the ledger is unlocked. Protect its inbox
+  // with a non-exportable Android Keystore key, independent of the ledger.
+  private const val SEALED = "items.v2"
+  private const val ALIAS = "financeapps.bank.inbox.v2"
+
+  private fun inboxKey(): javax.crypto.SecretKey {
+    val keys = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (keys.getKey(ALIAS, null) as? javax.crypto.SecretKey)?.let { return it }
+    val generator = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore")
+    generator.init(android.security.keystore.KeyGenParameterSpec.Builder(ALIAS,
+      android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
+      android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+      .setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).build())
+    return generator.generateKey()
+  }
+
+  private fun read(prefs: android.content.SharedPreferences): String {
+    val raw = prefs.getString(SEALED, null) ?: return prefs.getString(KEY, "[]") ?: "[]"
+    val bytes = android.util.Base64.decode(raw, android.util.Base64.NO_WRAP)
+    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(javax.crypto.Cipher.DECRYPT_MODE, inboxKey(),
+      javax.crypto.spec.GCMParameterSpec(128, bytes, 0, 12))
+    return String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8)
+  }
+
+  private fun write(prefs: android.content.SharedPreferences, text: String) {
+    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, inboxKey())
+    require(cipher.iv.size == 12)
+    val packed = cipher.iv + cipher.doFinal(text.toByteArray(Charsets.UTF_8))
+    prefs.edit().remove(KEY).putString(SEALED,
+      android.util.Base64.encodeToString(packed, android.util.Base64.NO_WRAP)).apply()
+  }
+
+  @Synchronized
+  fun migrate(context: Context) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (prefs.contains(KEY)) write(prefs, read(prefs))
+  }
+
   @Synchronized
   fun store(context: Context, pkg: String, app: String, title: String, text: String, at: Long) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val list = try { JSONArray(prefs.getString(KEY, "[]")) } catch (_: Exception) { JSONArray() }
+    val list = JSONArray(read(prefs))
     // Одно и то же уведомление Android присылает повторно при обновлении — с тем
     // же временем. Две одинаковые покупки подряд («Кофе 250 ₽» дважды) — разное
     // время, и вторая не теряется.
@@ -97,15 +137,15 @@ object BankNotifications {
     val trimmed = JSONArray()
     val from = maxOf(0, list.length() - LIMIT)
     for (index in from until list.length()) trimmed.put(list.get(index))
-    prefs.edit().putString(KEY, trimmed.toString()).apply()
+    write(prefs, trimmed.toString())
   }
 
   /** Отдать накопленное странице — и забыть: дальше оно живёт у неё. */
   @Synchronized
   fun take(context: Context): String {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val items = prefs.getString(KEY, "[]") ?: "[]"
-    prefs.edit().remove(KEY).apply()
+    val items = read(prefs)
+    prefs.edit().remove(KEY).remove(SEALED).apply()
     return items
   }
 

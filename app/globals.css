@@ -805,3 +805,23 @@ html [data-sonner-toaster][data-sonner-theme] {
   .ledger-options { flex-wrap: wrap; }
   .ledger-options > div:last-child { min-width: min(100%, 10rem); }
 }
+
+/* Leave the system safe area to the dialog layer. */
+@media (max-width: 767px) {
+  .tx-sheet[role="dialog"] {
+    border-radius: 1.5rem 1.5rem 1rem 1rem;
+    scrollbar-width: thin;
+    padding-top: .75rem;
+  }
+  .tx-sheet[role="dialog"]::before {
+    content: "";
+    width: 2rem;
+    height: .25rem;
+    margin-inline: auto;
+    border-radius: 1rem;
+    background: hsl(var(--muted-foreground) / .4);
+  }
+  .tx-sheet .ledger-options > div:last-child {width: 100%}
+  .tx-sheet button[role="combobox"] {min-height: 2.75rem}
+  .tx-sheet [data-testid="more-filters-panel"] {max-width:100%}
+}

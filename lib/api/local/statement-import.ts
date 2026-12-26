@@ -2,19 +2,13 @@ import { id, toFormObject } from "@/lib/api/local/helpers";
 import { storedTransactionDate } from "@/lib/transactions/date";
 import { isUsableMoney, roundMoney } from "@/lib/utils";
 import { apiCount, apiText } from "@/lib/i18n/api-text";
-import {
-  isTransferCategoryLabel,
-  TRANSFER_CATEGORY_KEY,
-  transferKeyOf
-} from "@/lib/transactions/transfers";
+import { transferKeyOf } from "@/lib/transactions/transfers";
 import { parseImportedAmount, parseImportedDate } from "@/services/import/CsvParsing";
 import { createCategorySuggester, type CategorySuggester } from "@/lib/category-suggest";
-import { findTransferPairs } from "@/lib/transactions/transfer-pairs";
 import { matchRule } from "@/lib/categorization-rules";
 import type { TransactionRow } from "@/types/finance";
 import { type LocalState, DEFAULT_IMPORT_ACCOUNT_KEY } from "@/lib/api/local/state";
 import {
-  saleIds,
   archivedAccountNamed,
   findOrCreateAccount,
   findOrCreateAppAccount,
@@ -22,7 +16,7 @@ import {
   findOrCreateCategory
 } from "@/lib/api/local/money";
 
-import { attachTransfers, upsertTransaction, reverseTransaction } from "@/lib/api/local/ledger";
+import { upsertTransaction, reverseTransaction } from "@/lib/api/local/ledger";
 
 export function importCsvRows(state: LocalState, body: unknown) {
   const input = toFormObject(body);
@@ -204,55 +198,8 @@ export function importCsvRows(state: LocalState, body: unknown) {
       ...(state.importBatches ?? []).slice(0, 9)
     ];
   }
-  const linkedTransfers = linkImportedTransfers(state, new Set(transactionIds));
-  return { imported, skipped, linkedTransfers };
-}
-
-/** Перевод по словам банка: категория «Переводы» или «между своими счетами». */
-const OWN_TRANSFER_TEXT = /между\s+(своими\s+)?сч[её]тами|сво(й|им|ими)\s+сч[её]т|own\s+accounts?/i;
-
-function looksLikeTransfer(row: TransactionRow): boolean {
-  return (
-    isTransferCategoryLabel(row.category.label) || OWN_TRANSFER_TEXT.test(row.description ?? "")
-  );
-}
-
-/**
- * Перевод между своими счетами, пришедший выписками, — две строки: списание с
- * одной карты и поступление на другую. Связанными в перевод они не приходят, и
- * итоги считали их доходом и тратой: план/факт показывал «Переводы» в расходах
- * и доходах, а в «В сбережения» — ноль, хотя деньги ушли на вклад. Пока
- * проверка повторов ошибочно выбрасывала вторую половину (до 2.8.3), это было
- * незаметно; теперь приходят обе.
- *
- * Связываются только уверенные пары: та же сумма и валюта, разные свои счета,
- * не дальше суток друг от друга (findTransferPairs, как в «Это перевод?»), хотя
- * бы одна строка — из этой загрузки, и ОБЕ банк сам назвал переводом.
- * Остальные похожие пары предлагает карточка «Это перевод?» — решает человек.
- */
-function linkImportedTransfers(state: LocalState, fresh: ReadonlySet<string>): number {
-  if (fresh.size === 0) return 0;
-  const currencyOf = new Map(state.accounts.map((account) => [account.id, account.currency]));
-  const sales = saleIds(state);
-  const pairs = findTransferPairs(
-    state.transactions.filter((row) => !sales.has(row.id) && looksLikeTransfer(row)),
-    (accountId) => currencyOf.get(accountId) ?? state.currency
-  ).filter((pair) => fresh.has(pair.expense.id) || fresh.has(pair.income.id));
-  if (!pairs.length) return 0;
-  const active = new Set(state.accounts.filter((a) => !a.isArchived).map((a) => a.id));
-  const rows = new Map(state.transactions.map((row) => [row.id, row]));
-  const valid = pairs.flatMap((pair) => {
-    const expense = rows.get(pair.expense.id);
-    const income = rows.get(pair.income.id);
-    if (!expense || !income || !active.has(expense.account.id) || !active.has(income.account.id))
-      return [];
-    return [{ expense, income, transferId: id("transfer") }];
-  });
-  if (!valid.length) return 0;
-  const out = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "EXPENSE");
-  const into = findOrCreateAppCategory(state, TRANSFER_CATEGORY_KEY, "INCOME");
-  attachTransfers(state, valid, out, into);
-  return valid.length;
+  // Pairing changes reports. Even an explicit bank label is only a suggestion.
+  return { imported, skipped, linkedTransfers: 0 };
 }
 
 export function undoLastImport(state: LocalState) {

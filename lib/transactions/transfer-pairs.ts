@@ -50,7 +50,8 @@ export function pairKey(expenseId: string, incomeId: string): string {
 export function findTransferPairs(
   rows: readonly PairRow[],
   currencyOf: (accountId: string) => string,
-  dismissed: ReadonlySet<string> = new Set()
+  dismissed: ReadonlySet<string> = new Set(),
+  fresh?: ReadonlySet<string>
 ): TransferPair[] {
   // Уже перевод, часть разделённой покупки или платёж по долгу — не кандидаты.
   const free = rows.filter(
@@ -59,35 +60,55 @@ export function findTransferPairs(
   // Поступления — по сумме в копейках: сличать каждую трату с каждым доходом
   // на книге в двадцать тысяч строк — полсекунды на каждое открытие «Учёта».
   const cents = (amount: number) => Math.round(amount * 100);
-  const incomes = new Map<number, PairRow[]>();
-  for (const row of free) {
-    if (row.type !== "INCOME") continue;
-    const bucket = incomes.get(cents(row.amount));
-    if (bucket) bucket.push(row);
-    else incomes.set(cents(row.amount), [row]);
-  }
+  // Search only the three eligible days and the same currency. Preserve
+  // the input order when two neighbouring days are equally close.
+  type Match = { row: PairRow; index: number };
+  const incomes = new Map<string, Set<Match>>();
+  const group = (row: PairRow) => currencyOf(row.account.id) + "|" + cents(row.amount) + "|";
+  free.forEach((row, index) => {
+    if (row.type !== "INCOME") return;
+    const day = dayOf(row.date);
+    if (!Number.isFinite(day)) return;
+    const key = group(row) + day;
+    let bucket = incomes.get(key);
+    if (!bucket) {
+      bucket = new Set();
+      incomes.set(key, bucket);
+    }
+    bucket.add({ row, index });
+  });
   const expenses = free
     .filter((row) => row.type === "EXPENSE")
     .sort((a, b) => b.date.localeCompare(a.date));
-  const used = new Set<string>();
   const pairs: TransferPair[] = [];
-
+  const used = new Set<string>();
   for (const expense of expenses) {
-    let best: PairRow | null = null;
-    let bestGap = Infinity;
-    for (const income of incomes.get(cents(expense.amount)) ?? []) {
-      if (used.has(income.id)) continue;
-      if (income.account.id === expense.account.id) continue;
-      if (Math.abs(income.amount - expense.amount) >= 0.005) continue;
-      if (currencyOf(income.account.id) !== currencyOf(expense.account.id)) continue;
-      if (dismissed.has(pairKey(expense.id, income.id))) continue;
-      const gap = Math.abs(dayOf(income.date) - dayOf(expense.date));
-      if (gap > DAY) continue;
-      if (gap < bestGap) {
-        best = income;
-        bestGap = gap;
+    const day = dayOf(expense.date);
+    if (!Number.isFinite(day)) continue;
+    const prefix = group(expense);
+    let pick: Match | undefined;
+    let source: Set<Match> | undefined;
+    for (const delta of [0, -DAY, DAY]) {
+      const bucket = incomes.get(prefix + (day + delta));
+      if (!bucket) continue;
+      for (const match of bucket) {
+        const income = match.row;
+        if (pick && pick.index < match.index) break;
+        if (used.has(income.id) || income.account.id === expense.account.id) continue;
+        if (fresh && !fresh.has(expense.id) && !fresh.has(income.id)) continue;
+        if (
+          Math.abs(income.amount - expense.amount) >= 0.005 ||
+          dismissed.has(pairKey(expense.id, income.id))
+        )
+          continue;
+        pick = match;
+        source = bucket;
+        break;
       }
+      if (delta === 0 && pick) break;
     }
+    if (pick) source?.delete(pick);
+    const best = pick?.row;
     if (best) {
       used.add(best.id);
       pairs.push({ key: pairKey(expense.id, best.id), expense, income: best });

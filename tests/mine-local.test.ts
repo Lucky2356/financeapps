@@ -4,21 +4,26 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { mineKey, readMine, rememberWho, removeMine, writeMine } from "@/lib/storage/mine";
+import { closeExtras, openExtras } from "@/lib/storage/private-extras";
+import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
 import { PERSON_MARK } from "@/lib/storage/NamespacedStorageAdapter";
 
 const FILTERS = "tx-saved-filters";
 
 describe("мелочи в localStorage — по одному человеку", () => {
   beforeEach(() => {
+    closeExtras();
     localStorage.clear();
     rememberWho("");
   });
 
-  it("первый человек читает там же, где лежало всегда", () => {
+  it("первый человек читает там же, где лежало всегда", async () => {
     // Обещание «переносить нечего» касается и мелочей: сохранённые фильтры
     // человека, который на устройстве один, обязаны найтись после обновления.
     localStorage.setItem(FILTERS, '[{"name":"Еда"}]');
 
+    await openExtras("", new MemoryStorageAdapter(), mineKey);
+    expect(localStorage.getItem(FILTERS)).toBeNull();
     expect(readMine(FILTERS)).toBe('[{"name":"Еда"}]');
     expect(mineKey(FILTERS)).toBe(FILTERS);
   });
@@ -27,7 +32,8 @@ describe("мелочи в localStorage — по одному человеку", 
     rememberWho("маша");
     writeMine(FILTERS, '[{"name":"Её еда"}]');
 
-    expect(localStorage.getItem(`${PERSON_MARK}маша/${FILTERS}`)).toBe('[{"name":"Её еда"}]');
+    expect(localStorage.getItem(`${PERSON_MARK}маша/${FILTERS}`)).toBeNull();
+    expect(readMine(FILTERS)).toBe('[{"name":"Её еда"}]');
     expect(localStorage.getItem(FILTERS)).toBeNull();
   });
 

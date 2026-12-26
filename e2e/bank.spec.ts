@@ -30,23 +30,29 @@ test("незнакомое место — окно с суммой; знаком
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedExampleData(page);
 
-  await suggest(page, [{ id: "n1", amount: 777, merchant: "Лавка-проверки" }]);
+  // Эмулируем старую очередь при обновлении. После миграции WebView
+  // больше не подмешивает открытые данные в зашифрованную очередь.
+  await suggest(page, [
+    { id: "n1", amount: 777, merchant: "Лавка-проверки" },
+    { id: "n2", amount: 333, merchant: "Лавка-проверки" }
+  ]);
   await openSettled(page, "/");
   const card = page.getByTestId("bank-suggestions");
   await expect(card).toContainText("Лавка-проверки");
   await expect(card).toContainText("777");
 
   // Категорию не угадать — открывается быстрое добавление, всё уже вписано.
-  await card.getByTestId("bank-record").click();
+  expect(await page.evaluate(() => localStorage.getItem("bank-suggestions"))).toBeNull();
+  await card.getByTestId("bank-record").first().click();
   const form = page.getByRole("dialog");
   await expect(form.locator("#fab-amount")).toHaveValue(/777/);
   await expect(form.locator("#fab-description")).toHaveValue("Лавка-проверки");
   await form.getByRole("button", { name: "Добавить", exact: true }).click();
   await expect(form).toBeHidden();
-  await expect(card).toBeHidden();
+  await expect(card.getByTestId("bank-suggestion")).toHaveCount(1);
 
   // То же место ещё раз — категория уже известна, записывается сразу.
-  await suggest(page, [{ id: "n2", amount: 333, merchant: "Лавка-проверки" }]);
+
   await openSettled(page, "/");
   await page.getByTestId("bank-suggestions").getByTestId("bank-record").click();
   await expect(page.getByText(/Записано: 333/)).toBeVisible();

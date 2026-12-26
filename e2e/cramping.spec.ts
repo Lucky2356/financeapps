@@ -127,7 +127,8 @@ test("телефон: подписи плиток не обрезаны", async 
 
   for (const route of ["/", "/forecast", "/transactions", "/investments"]) {
     await openSettled(page, route);
-    if (route === "/transactions") await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
+    if (route === "/transactions")
+      await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
     const cut = await page.evaluate(() => {
       const bad: string[] = [];
       for (const grid of Array.from(document.querySelectorAll('[data-testid="stat-grid"]'))) {
@@ -194,8 +195,12 @@ test.describe("пара дат", () => {
       await seedExampleData(page);
       await openSettled(page, "/transactions");
 
-      if (size.width < 768) await page.locator(".ledger-toggle").click();
-      else await page.getByTestId("tx-period-toggle").click();
+      if (size.width < 768) {
+        await page.locator(".ledger-toggle").click();
+        await page.getByTestId("mobile-filters").evaluate(async (panel) => {
+          await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+        });
+      } else await page.getByTestId("tx-period-toggle").click();
       const from = await page.getByLabel("С", { exact: true }).first().boundingBox();
       const to = await page.getByLabel("По", { exact: true }).first().boundingBox();
       expect(from, "поля «с» нет на экране").not.toBeNull();

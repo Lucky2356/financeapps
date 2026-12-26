@@ -110,8 +110,8 @@ for (const width of [360, 390, 430, 1265]) {
       await expect(panel).toBeVisible();
       await expect(panel.getByTestId("tx-sort")).toBeVisible();
       // Compare coordinates after the dialog finishes scaling in.
-      await panel.evaluate(async el => {
-        await Promise.all(el.getAnimations().map(animation => animation.finished));
+      await panel.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((animation) => animation.finished));
       });
       const bounds = await panel.boundingBox();
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -135,12 +135,12 @@ for (const width of [360, 390, 430, 1265]) {
       await category.click();
       await expect(panel.getByTestId("category-filter-menu")).toBeVisible();
       await category.click();
-      await panel.getByRole("button", { name: /^Период/ }).click();
+      await panel.getByRole("button", { name: /^Сумма, тег/ }).click();
       await expect(panel.getByTestId("more-filters-panel")).toBeVisible();
       await panel.getByRole("button", { name: "Всё время", exact: true }).click();
-      await panel.getByRole("button", { name: "Готово" }).click();
+      await panel.getByRole("button", { name: /^Показать · \d+/ }).click();
       await expect(panel).toBeHidden();
-      await expect(filters.locator(".ledger-toggle")).toContainText("Всё время");
+      await expect(filters.getByRole("button", { name: "Всё время", exact: true })).toBeVisible();
       await expect(page.getByTestId("day-header").first()).toBeInViewport();
       return;
     } else await filters.getByTestId("tx-period-toggle").click();
@@ -213,3 +213,38 @@ for (const width of [360, 390, 430, 1265]) {
     await expect(panel).toBeHidden();
   });
 }
+
+test("смена месяца, типа и предварительный подсчёт без изменения списка до применения", async ({
+  page
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seedExampleData(page);
+  await openSettled(page, "/transactions");
+  const filters = page.getByTestId("tx-filters");
+  const button = (name: string) => filters.getByRole("button", { name, exact: true });
+  await expect(page.getByTestId("transfer-pairs")).toHaveCount(0);
+  await expect(page).toHaveURL(/from=/);
+  const month = new URL(page.url()).searchParams.get("from");
+  await button("Предыдущий месяц").click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("from")).not.toBe(month);
+  await button("Следующий месяц").click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("from")).toBe(month);
+  await button("Расходы").click();
+  await expect(page).toHaveURL(/type=EXPENSE/);
+  const initial = page.url();
+  await filters.locator(".ledger-toggle").click();
+  const panel = page.getByTestId("mobile-filters");
+  await panel.getByRole("button", { name: /^Сумма, тег/ }).click();
+  await panel.locator("#flt-min").fill("99999999");
+  const apply = panel.getByRole("button", { name: "Показать · 0", exact: true });
+  await expect(apply).toBeVisible();
+  expect(page.url()).toBe(initial);
+  await apply.click();
+  await expect(page).toHaveURL(/minAmount=99999999/);
+  await page.getByTestId("mobile-active-filters").getByRole("button").first().click();
+  await expect(page).not.toHaveURL(/minAmount/);
+  await expect(page).toHaveURL(/type=EXPENSE/);
+  await button("Поиск").click();
+  await expect(page.locator("#tx-search")).toBeFocused();
+});

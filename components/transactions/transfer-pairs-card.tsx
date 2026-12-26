@@ -1,12 +1,13 @@
 "use client";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
-// «Это перевод?» на экране «Учёт»: пары операций, похожие на перевод между
+// «Это перевод?» после импорта и в «Данных»: пары операций, похожие на перевод между
 // своими счетами (lib/transactions/transfer-pairs.ts). Связать — и они перестают
 // считаться доходом и тратой; «Нет» — и пара больше не предлагается на этом
 // устройстве.
 
 import { ArrowRightLeft, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -33,21 +34,37 @@ function readDismissed(): string[] {
   }
 }
 
-/**
- * `planHint` — на экране план/факта: там важнее сказать, ЧТО меняется, когда
- * пары связаны, — они перестают быть доходом и тратой и уходят в «В сбережения».
- */
-export function TransferPairsCard({ planHint = false }: { planHint?: boolean } = {}) {
+export function TransferPairsCard({ latest = false }: { latest?: boolean }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [dismissed, setDismissed] = useState<string[]>(readDismissed);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const { data, reload } = useApiPageData(
+  const { data, reload, ready, failed } = useApiPageData(
     { pairs: [], currencies: {} },
-    `/transfer-pairs?dismissed=${encodeURIComponent(dismissed.join(","))}`
+    `/transfer-pairs?latest=${latest ? 1 : 0}&dismissed=${encodeURIComponent(dismissed.join(","))}`
   );
+  const [limit, setLimit] = useState(20);
   const pairs = data.pairs ?? [];
-  if (pairs.length === 0) return null;
+  const shown = useRef(false);
+  useEffect(() => {
+    if (latest && ready && pairs.length && !shown.current) {
+      shown.current = true;
+      document.getElementById("review-transfers")?.scrollIntoView({ block: "start" });
+    }
+  }, [latest, ready, pairs.length]);
+  if (failed)
+    return (
+      <Button variant="outline" onClick={() => void reload()}>
+        {t("error.retry")}
+      </Button>
+    );
+  if (pairs.length === 0)
+    return latest ? null : (
+      <p className="p-3 text-sm text-muted-foreground" role="status">
+        {t(ready ? "pairs.empty" : "loading.generic")}
+      </p>
+    );
 
   function dismiss(key: string) {
     const next = [...dismissed.filter((item) => item !== key), key].slice(-DISMISSED_LIMIT);
@@ -57,6 +74,14 @@ export function TransferPairsCard({ planHint = false }: { planHint?: boolean } =
 
   /** Все пары разом: по одной их связывали десятками нажатий. */
   async function linkAll() {
+    if (
+      !(await confirm({
+        title: t("tp.linkAll"),
+        description: t("tp.hint"),
+        confirmLabel: t("tp.linkAll")
+      }))
+    )
+      return;
     setBusy("all");
     let linked = 0;
     try {
@@ -107,14 +132,14 @@ export function TransferPairsCard({ planHint = false }: { planHint?: boolean } =
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{t("tp.title", { count: pairs.length })}</span>
             <span className="block text-sm text-muted-foreground">
-              {t(planHint ? "tp.planHint" : "tp.hint")}
+              {t(latest ? "pairs.import" : "tp.hint")}
             </span>
           </span>
           <ChevronDown
             className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")}
           />
         </button>
-        {open && pairs.length > 1 ? (
+        {open && pairs.length > 1 && pairs.length <= limit ? (
           <Button
             type="button"
             size="sm"
@@ -127,18 +152,21 @@ export function TransferPairsCard({ planHint = false }: { planHint?: boolean } =
         ) : null}
         {open ? (
           <ul className="stagger divide-y rounded-lg border">
-            {pairs.map((pair) => (
+            {pairs.slice(0, limit).map((pair) => (
               <li
                 key={pair.key}
                 className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2"
                 data-testid="transfer-pair"
               >
-                <div className="min-w-0 flex-1 text-sm">
+                <div className="min-w-0 flex-1 basis-44 text-sm [overflow-wrap:anywhere]">
                   <p className="font-medium tabular-nums">
-                    {formatCurrency(pair.expense.amount, data.currencies?.[pair.expense.account.id])} · {pair.expense.account.label} →{" "}
-                    {pair.income.account.label}
+                    {formatCurrency(
+                      pair.expense.amount,
+                      data.currencies?.[pair.expense.account.id]
+                    )}{" "}
+                    · {pair.expense.account.label} → {pair.income.account.label}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {formatDate(pair.expense.date)}
                     {pair.expense.description ? ` · ${pair.expense.description}` : ""}
                     {pair.income.description && pair.income.description !== pair.expense.description
@@ -170,6 +198,11 @@ export function TransferPairsCard({ planHint = false }: { planHint?: boolean } =
             ))}
           </ul>
         ) : null}
+        {open && limit < pairs.length && (
+          <Button variant="outline" onClick={() => setLimit(limit + 20)}>
+            {t("tx.preview", { n: Math.min(20, pairs.length - limit) })}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

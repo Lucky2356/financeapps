@@ -70,9 +70,13 @@ function monthRecap({ state, searchParams }: ReadRequest) {
   const month = /^\d{4}-\d{2}$/.test(searchParams.get("month") ?? "")
     ? String(searchParams.get("month"))
     : previousMonth(today.slice(0, 7));
-  const asOf = month === today.slice(0, 7)
-    ? { ...counted, transactions: counted.transactions.filter(row => row.date.slice(0, 10) <= today) }
-    : counted;
+  const asOf =
+    month === today.slice(0, 7)
+      ? {
+          ...counted,
+          transactions: counted.transactions.filter((row) => row.date.slice(0, 10) <= today)
+        }
+      : counted;
   return buildMonthRecap({
     month,
     // Идущий месяц — на сегодня, и прошлый для сравнения — к тому же числу.
@@ -85,7 +89,7 @@ function monthRecap({ state, searchParams }: ReadRequest) {
       category: row.category.label,
       color: row.category.color
     })),
-    budgets: budgetsPage(asOf, month).budgets.map(budget => ({
+    budgets: budgetsPage(asOf, month).budgets.map((budget) => ({
       ...budget,
       limitAmount: effectiveLimit(budget.limitAmount, budget.rolloverAmount ?? 0)
     }))
@@ -241,10 +245,11 @@ function yearRecap({ state, searchParams }: ReadRequest) {
   const asked = Number(searchParams.get("year"));
   const year = Number.isInteger(asked) && asked >= 1000 && asked <= current ? asked : current;
   const counted = countingState(inBase(state), searchParams.get("transfers") === "1");
-  const history = balanceHistoryPage(state, [
-    `${year - 1}-12`,
-    today.startsWith(String(year)) ? today.slice(0, 7) : `${year}-12`
-  ], today);
+  const history = balanceHistoryPage(
+    state,
+    [`${year - 1}-12`, today.startsWith(String(year)) ? today.slice(0, 7) : `${year}-12`],
+    today
+  );
   return buildYearRecap({
     year,
     today,
@@ -271,9 +276,16 @@ function transferPairs({ state, searchParams }: ReadRequest) {
   const active = new Map(
     state.accounts.filter((a) => !a.isArchived).map((account) => [account.id, account.currency])
   );
+  const fresh =
+    searchParams.get("latest") === "1"
+      ? new Set(state.importBatches?.[0]?.transactionIds ?? [])
+      : undefined;
   const sales = saleIds(state);
   const rows = state.transactions.filter((row) => active.has(row.account.id) && !sales.has(row.id));
-  return { currencies: Object.fromEntries(active), pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed) };
+  return {
+    currencies: Object.fromEntries(active),
+    pairs: findTransferPairs(rows, (id) => active.get(id) ?? state.currency, dismissed, fresh)
+  };
 }
 
 function watchdog({ state }: ReadRequest) {
@@ -345,7 +357,10 @@ function trips({ state }: ReadRequest) {
         .filter((row) => row.type === "EXPENSE" && row.tags?.length)
         .map((row) => ({
           date: row.date,
-          amount: row.original?.currency === tripCurrency ? row.original.amount : convert(row.amount, state.currency, tripCurrency, rates),
+          amount:
+            row.original?.currency === tripCurrency
+              ? row.original.amount
+              : convert(row.amount, state.currency, tripCurrency, rates),
           categoryId: row.category.id,
           category: row.category.label,
           color: row.category.color,
@@ -410,7 +425,10 @@ export const STATE_READS = {
   "/month-recap": monthRecap,
   "/allowance": ({ state }: ReadRequest) => allowancePage(countingState(inBase(state), false)),
   "/dashboard": ({ state, searchParams }: ReadRequest) =>
-    dashboardPage(countingState(inBase(state), searchParams.get("transfers") === "1"), state.transactions.length > 0),
+    dashboardPage(
+      countingState(inBase(state), searchParams.get("transfers") === "1"),
+      state.transactions.length > 0
+    ),
   "/settings": ({ state }: ReadRequest) => settingsPage(state),
   "/import": ({ state }: ReadRequest) => importReferences(state),
   "/investments/payouts": ({ state }: ReadRequest) => payoutsPage(state),

@@ -19,7 +19,15 @@ const LAST_RUN_KEY = "auto-backup-last-run";
 export function loadAutoBackupConfig(): AutoBackupConfig {
   try {
     const raw = readMine(CONFIG_KEY);
-    if (raw) return { ...DEFAULT_AUTO_BACKUP, ...(JSON.parse(raw) as Partial<AutoBackupConfig>) };
+    if (raw) {
+      const previous = JSON.parse(raw) as Partial<AutoBackupConfig>;
+      // Preserve scheduled backups from before encryption was added.
+      return {
+        ...DEFAULT_AUTO_BACKUP,
+        ...previous,
+        encrypt: previous.encrypt ?? (!previous.frequency || previous.frequency === "off")
+      };
+    }
   } catch {
     /* ignore */
   }

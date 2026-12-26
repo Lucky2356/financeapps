@@ -218,6 +218,7 @@ export function UnlockScreen({ onDone }: { onDone: () => void }) {
               destructive: true
             });
             if (!sure) return;
+            await (await import("@/lib/storage/mine")).forgetMyData();
             await accountService.forgetEverything();
             onDone();
           }}

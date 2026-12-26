@@ -296,7 +296,7 @@ export const en: Messages = {
   "api.server.primary_only": "Other devices can only be removed from the primary one.",
   "api.server.primary_assign_only": "Only the current primary device can assign a new one.",
   "api.server.bad_address": "Invalid address.",
-  "api.server.request_too_large": "The request is too large.",
+  "api.server.request_too_large": "The book exceeds the sync limit. Your data remains on this device. Save a backup and check attachment sizes.",
   "api.server.body_not_json": "The request body isn't JSON.",
   "api.server.body_too_deep": "The request is nested too deeply.",
   "api.server.busy": "The server is busy. Try again later.",

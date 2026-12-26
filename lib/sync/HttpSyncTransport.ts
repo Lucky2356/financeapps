@@ -152,6 +152,16 @@ async function ask(
   });
 
   const exchange = async (): Promise<{ status: number; text: string }> => {
+    const body = init.body === undefined ? undefined : JSON.stringify(init.body);
+    // JSON containing Base64 uses one byte per character. Check UTF-8 too
+    // near the boundary for other request types.
+    if (
+      body &&
+      body.length > 10 * 1024 * 1024 &&
+      (body.length > 32 * 1024 * 1024 || new Blob([body]).size > 32 * 1024 * 1024)
+    ) {
+      throw new ServerRefused(413, apiText("api.server.request_too_large"));
+    }
     let response: Response;
     try {
       response = await shellFetch(`${credentials.base.replace(/\/+$/, "")}${path}`, {
@@ -160,7 +170,7 @@ async function ask(
           authorization: `Bearer ${credentials.token}`,
           ...(init.body === undefined ? {} : { "content-type": "application/json" })
         },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body,
         signal: control.signal
       });
     } catch (cause) {

@@ -238,3 +238,52 @@ test("из файла: экран просит копию и не принима
     timeout: 30_000
   });
 });
+
+test("Черновик зашифрован и не возвращается после полной очистки", async ({ page }) => {
+  test.setTimeout(135000);
+  page.setDefaultTimeout(18000);
+  const b = (name: string) => page.getByRole("button", { name, exact: true }).first();
+  const words = await firstRun(page);
+  await answerVerification(page, words);
+  await b("Готово").click();
+  await page.getByTestId("setup-guide").getByRole("button", { name: "Настроить" }).click();
+  const setup = page.getByTestId("accounts-quick-setup");
+  await setup.getByLabel("Сколько сейчас на счёте «Карта»").fill("5000");
+  await setup.getByLabel("Сколько сейчас на счёте «Наличные»").fill("300");
+  await setup.getByRole("button", { name: "Создать (2)" }).click();
+  await expect(setup).toBeHidden();
+  await b("Быстрое добавление операции").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Сумма").fill("1985");
+  await dialog.getByLabel(/Описание/).fill("DEMO-MARKER-219");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const marker = () =>
+    page.evaluate(() =>
+      Object.values(localStorage).some((v: string) => v.includes("DEMO-MARKER-219"))
+    );
+  expect(await marker()).toBe(false);
+  const unlock = async () => {
+    await expect(page.getByRole("heading", { name: "Данные заперты" })).toBeVisible({
+      timeout: 20000
+    });
+    expect(await marker()).toBe(false);
+    await page.getByLabel("Пароль", { exact: true }).fill(PASSWORD);
+    await b("Открыть").click();
+  };
+  await page.goto("/settings?section=data");
+  await unlock();
+  await b("Быстрое добавление операции").click();
+  await expect(dialog.getByLabel(/Описание/)).toHaveValue("DEMO-MARKER-219");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await b("Очистить").click();
+  const go = page.waitForEvent("load");
+  await b("Да, удалить всё").click();
+  await go;
+  expect(await marker()).toBe(false);
+  await unlock();
+  await b("Быстрое добавление операции").click();
+  await dialog.getByLabel("Сумма").waitFor();
+  await expect(dialog.getByLabel(/Описание/)).toHaveValue("");
+});

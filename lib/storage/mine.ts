@@ -1,3 +1,4 @@
+import { privateKeys, readExtra, writeExtra, clearExtras } from "./private-extras";
 import { PERSON_MARK } from "@/lib/storage/NamespacedStorageAdapter";
 
 /**
@@ -59,6 +60,7 @@ export function mineKey(key: string): string {
  * забывало приставку.
  */
 export function readMine(key: string): string | null {
+  if (privateKeys.has(key)) return readExtra(who, key);
   try {
     return localStorage.getItem(mineKey(key));
   } catch {
@@ -67,6 +69,7 @@ export function readMine(key: string): string | null {
 }
 
 export function writeMine(key: string, value: string): void {
+  if (privateKeys.has(key)) return writeExtra(who, key, value);
   try {
     localStorage.setItem(mineKey(key), value);
   } catch {
@@ -75,6 +78,7 @@ export function writeMine(key: string, value: string): void {
 }
 
 export function removeMine(key: string): void {
+  if (privateKeys.has(key)) return writeExtra(who, key, null);
   try {
     localStorage.removeItem(mineKey(key));
   } catch {
@@ -122,6 +126,13 @@ export const KNOWN_DEVICES_KEY = "sync-known-devices";
  * копии и какая папка для обмена — не трогаются: это «куда», а не «что», и
  * человек, очистивший данные, ведёт их дальше в тех же местах.
  */
-export function forgetMyData(): void {
-  for (const key of [SAVED_FILTERS_KEY, LAST_ACCOUNT_KEY, NOTIFY_KEY]) removeMine(key);
+export async function forgetMyData(): Promise<void> {
+  const { vaultStorage } = await import("@/lib/vault/runtime");
+  const { takeBankNotifications } = await import("@/lib/platform/android-bank");
+  const bankEnabled = readMine("bank-notifications") === "1";
+  for (const key of [...privateKeys, LAST_ACCOUNT_KEY, NOTIFY_KEY, "transfer-pairs-dismissed"]) {
+    localStorage.removeItem(mineKey(key));
+  }
+  await clearExtras(vaultStorage);
+  if (bankEnabled) await takeBankNotifications();
 }

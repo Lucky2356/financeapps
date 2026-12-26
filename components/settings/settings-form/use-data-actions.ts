@@ -34,7 +34,7 @@ export function useDataActions() {
     try {
       setClearing(true);
       await apiClient.delete("/storage/clear");
-      forgetMyData();
+      await forgetMyData();
       toast.success(t("set.toast.cleared"));
       await new Promise((r) => setTimeout(r, 600));
       window.location.reload();

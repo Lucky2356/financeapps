@@ -301,7 +301,7 @@ export const ru: Messages = {
   "api.server.primary_only": "Выкидывать другие устройства можно только с главного.",
   "api.server.primary_assign_only": "Главным назначает только нынешнее главное устройство.",
   "api.server.bad_address": "Неверный адрес.",
-  "api.server.request_too_large": "Слишком большой запрос.",
+  "api.server.request_too_large": "Книга превышает лимит синхронизации. Данные остаются на устройстве. Сохраните резервную копию и проверьте размер вложений.",
   "api.server.body_not_json": "Тело запроса — не JSON.",
   "api.server.body_too_deep": "Слишком глубокая вложенность в запросе.",
   "api.server.busy": "Служба занята. Попробуйте позже.",

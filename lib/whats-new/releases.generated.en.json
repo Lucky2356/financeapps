@@ -1,5 +1,42 @@
 [
   {
+    "version": "2.19.0",
+    "date": "2026-12-26",
+    "summary": "Data protection, transfer review and transaction filters.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Transfers.",
+            "text": "Review possible matches after import or under Data → Review transfers. Imported entries stay separate until confirmed."
+          },
+          {
+            "lead": "Filters.",
+            "text": "Switch months and transaction types above the list on mobile. Check the matching count before applying filters."
+          },
+          {
+            "lead": "Privacy.",
+            "text": "Drafts, saved filters and bank suggestions use the book key. Clearing data also removes drafts. The Android notification inbox uses Android Keystore."
+          },
+          {
+            "lead": "Automatic backups.",
+            "text": "Encryption is the default for new configurations. Check existing settings. Existing files are unchanged."
+          },
+          {
+            "lead": "Large books.",
+            "text": "Oversized records are compressed before encryption. The server still limits requests to 32 MiB. Save an encrypted backup and update all devices before syncing."
+          },
+          {
+            "lead": "Build.",
+            "text": "Updated dependencies and required npm and RustSec checks before releases."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.18.1",
     "date": "2026-12-26",
     "summary": "How much can you spend until payday? Enter your card balance and pick a payday. The first forecast no longer needs an income history.",
@@ -334,27 +371,6 @@
           {
             "lead": "Currencies.",
             "text": "Existing accounts keep their currency. Transfer the balance to a new account for conversion. Long amounts get their own line on mobile."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.1",
-    "date": "2026-12-18",
-    "summary": "Fixed account merging when pairing devices by QR code.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Sync.",
-            "text": "The app reads the newly received data before merging. Previously, only one set of accounts could remain in the main profile."
-          },
-          {
-            "lead": "First launch.",
-            "text": "Joining another device no longer prompts you to start from scratch again."
           }
         ]
       }

@@ -165,12 +165,13 @@ export function CloudSyncPanel({ embedded = false }: { embedded?: boolean }) {
 // app start, with rotation. Папка часто облачная, поэтому файлы можно запереть
 // паролем; пароль хранится только на этом устройстве (см. AutoBackupService).
 export function AutoBackupPanel() {
+  const confirm = useConfirm();
   const { t } = useI18n();
   const [config, setConfig] = useState<AutoBackupConfig>({
     frequency: "off",
     folder: null,
     keep: 7,
-    encrypt: false
+    encrypt: true
   });
   const [busy, setBusy] = useState(false);
   /** Есть ли пароль к копиям на этом устройстве. null — ещё не знаем. */
@@ -208,6 +209,16 @@ export function AutoBackupPanel() {
       setEditingPassword(true);
       return;
     }
+    if (
+      config.encrypt &&
+      !(await confirm({
+        title: t("backup.title"),
+        description: t("backup.disableWarning"),
+        confirmLabel: t("backup.disable"),
+        destructive: true
+      }))
+    )
+      return;
     closePasswordForm();
     if (!config.encrypt) return;
     update({ encrypt: false });
@@ -248,6 +259,10 @@ export function AutoBackupPanel() {
 
   async function runNow() {
     if (!config.folder) return toast.error(t("sync.err.noFolder"));
+    if (config.encrypt && !passwordKept) {
+      setEditingPassword(true);
+      return;
+    }
     setBusy(true);
     try {
       await runAutoBackup({
@@ -273,13 +288,21 @@ export function AutoBackupPanel() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">{t("backup.desc")}</p>
+        {!config.encrypt && <p className="text-sm text-destructive">{t("backup.plainWarning")}</p>}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">
             <Label>{t("backup.frequency")}</Label>
             <Select
               value={config.frequency}
-              onValueChange={(value) => update({ frequency: value as BackupFrequency })}
+              onValueChange={(value) => {
+                if (value !== "off" && config.encrypt && !passwordKept) {
+                  setEditingPassword(true);
+                  toast.info(t("backup.pw.set"));
+                  return;
+                }
+                update({ frequency: value as BackupFrequency });
+              }}
             >
               <SelectTrigger>
                 <SelectValue />

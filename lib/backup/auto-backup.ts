@@ -26,7 +26,7 @@ export const DEFAULT_AUTO_BACKUP: AutoBackupConfig = {
   frequency: "off",
   folder: null,
   keep: 7,
-  encrypt: false
+  encrypt: true
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

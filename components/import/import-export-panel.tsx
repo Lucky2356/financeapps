@@ -1,4 +1,5 @@
 "use client";
+import { TransferPairsCard } from "@/components/transactions/transfer-pairs-card";
 
 import {
   AlertTriangle,
@@ -166,6 +167,8 @@ export function ImportExportPanel({
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [undoPending, setUndoPending] = useState(false);
+  const [batch, setBatch] = useState(0);
+  const [review, setReview] = useState<"all" | "latest" | null>(null);
   const [importStep, setImportStep] = useState<1 | 2 | 3>(1);
   const fileSystem = useMemo(() => createFileSystemAdapter(), []);
   const mapper = useMemo(() => new CsvImportMapper(), []);
@@ -386,8 +389,10 @@ export function ImportExportPanel({
       toast.success(
         t("imp.toast.imported", { imported: result.imported, skipped: result.skipped })
       );
-      if (result.linkedTransfers > 0)
-        toast.success(t("imp.toast.linkedTransfers", { count: result.linkedTransfers }));
+      if (result.imported > 0) {
+        setBatch((n) => n + 1);
+        setReview("latest");
+      }
       setImportStep(1);
       setFields([]);
       setRows([]);
@@ -403,6 +408,7 @@ export function ImportExportPanel({
     try {
       setUndoPending(true);
       const result = await apiClient.post("/import/undo", {});
+      setReview(null);
       if (result.removed > 0) {
         toast.success(t("imp.toast.undone", { removed: result.removed }));
       } else {
@@ -627,6 +633,18 @@ export function ImportExportPanel({
       </Card>
 
       {afterBackup}
+      <div className="space-y-2 scroll-mt-24" id="review-transfers">
+        <Button
+          type="button"
+          className="min-h-11"
+          variant="outline"
+          aria-expanded={review === "all"}
+          onClick={() => setReview(review === "all" ? null : "all")}
+        >
+          {t("pairs.check")}
+        </Button>
+        {review && <TransferPairsCard key={review + batch} latest={review === "latest"} />}
+      </div>
 
       {/* ── Import Wizard ────────────────────────────────────── */}
       <Card>

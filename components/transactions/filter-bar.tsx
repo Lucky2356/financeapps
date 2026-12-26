@@ -1,17 +1,11 @@
 "use client";
 
-import { CalendarDays, Search, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, Search, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger
-} from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -27,6 +21,7 @@ import type { CategoryOption } from "@/lib/data/demo-seed";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import {
+  applyPeriodPreset,
   activeFilterCount,
   describeFilters,
   periodIsUnset,
@@ -40,6 +35,7 @@ import { parseSort, type TxSort } from "@/lib/transactions/sort";
 import { parseCategoryIds } from "@/lib/transactions/filter";
 import { cn } from "@/lib/utils";
 
+import { PeriodTools, Shortcuts, PreviewCount } from "./period-tools";
 import { CategoryFilter, MoreFilters, useDebouncedParam } from "./filter-panels";
 
 /**
@@ -71,6 +67,7 @@ export function TransactionFilterBar({
   mobileSort?: (selected: string, change: (value: TxSort) => void) => ReactNode;
 }) {
   const { t } = useI18n();
+  const [searchOpen, setSearchOpen] = useState(false);
   const router = useRouter();
   const url = useSearchParams();
   const [draft, setDraft] = useState<string | null>(null);
@@ -126,7 +123,7 @@ export function TransactionFilterBar({
 
   const controls = (
     <>
-      <div className="ledger-options flex min-h-9 min-w-0 flex-col gap-2 md:flex-row md:items-center">
+      <div className="ledger-options max-md:order-2 flex min-h-9 min-w-0 flex-col gap-2 md:flex-row md:items-center">
         {title ? <div className="sr-only">{title}</div> : null}
 
         {!mobileSort && (
@@ -155,6 +152,7 @@ export function TransactionFilterBar({
           onSetParam={setParam}
         />
 
+        {toolsOpen && <span className="text-sm font-medium">{t("common.category")}</span>}
         <CategoryFilter
           className="min-w-0 md:flex-1"
           categories={categories}
@@ -173,7 +171,8 @@ export function TransactionFilterBar({
       <div
         className={cn(
           "ledger-range order-2 col-span-full grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]",
-          expanded || mobileSort ? "grid" : "hidden"
+          expanded || mobileSort ? "grid" : "hidden",
+          toolsOpen && "order-none"
         )}
       >
         {/* The period as the two dates it actually is. A named period fills
@@ -202,6 +201,12 @@ export function TransactionFilterBar({
           />
         </div>
 
+        {toolsOpen && (
+          <div className="col-span-2 grid grid-cols-2 gap-2 text-sm font-medium">
+            <span>{t("tx.account")}</span>
+            <span>{t("tx.type")}</span>
+          </div>
+        )}
         <Select
           value={accountId}
           onValueChange={(value) => setParam("accountId", value === ALL_OPTION ? "" : value)}
@@ -237,7 +242,7 @@ export function TransactionFilterBar({
         </Select>
       </div>
 
-      {chips.length > 0 || count > 0 ? (
+      {!mobileSort && (chips.length > 0 || count > 0) ? (
         // Крестик чипа на телефоне — 44 px (tap-target), и чип раздувался в
         // таблетку той же высоты. Отрицательные поля по вертикали оставляют
         // зону нажатия прежней, а сам чип — в строку текста.
@@ -320,31 +325,38 @@ export function TransactionFilterBar({
       className="ledger-tools grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
     >
       {!mobileSort && controls}
-      <div className="ledger-search flex min-w-0 gap-1.5">
+      {mobileSort && (
+        <PeriodTools
+          params={new URLSearchParams(url.toString())}
+          go={go}
+          show={() => setDraft(url.toString())}
+          search={() => {
+            setSearchOpen(true);
+            requestAnimationFrame(() => document.getElementById("tx-search")?.focus());
+          }}
+          count={monthOnly ? 0 : chips.filter((c) => c.id !== "period" && c.id !== "type").length}
+          label={chips.find((c) => c.id === "period")?.label ?? t("tx.period." + preset)}
+        />
+      )}
+      <div className={cn("min-w-0 gap-1.5", mobileSort ? "grid" : "ledger-search flex")}>
         {mobileSort && (
           <Dialog open={toolsOpen} onOpenChange={(open) => setDraft(open ? url.toString() : null)}>
-            <DialogTrigger asChild>
-              <button
-                type="button"
-                aria-label={t("ux.tools")}
-                className="ledger-toggle inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium text-primary"
-              >
-                <SlidersHorizontal className="size-4" />
-                <span className="flex max-w-[30vw] flex-col items-start">
-                  <span>{t("tx.filters")}</span>
-                  <span className="max-w-full truncate text-[11px] font-normal text-muted-foreground">
-                    {chips.find((chip) => chip.id === "period")?.label ?? t("tx.period." + preset)}
-                  </span>
-                </span>
-                {!monthOnly && count > 0 && <span className="num font-semibold">{count}</span>}
-              </button>
-            </DialogTrigger>
             <DialogContent
               data-testid="mobile-filters"
               aria-describedby={undefined}
-              className="min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-4"
+              className="tx-sheet min-w-0 self-end grid-cols-[minmax(0,1fr)] gap-3 p-4"
             >
-              <DialogTitle>{t("tx.filters")}</DialogTitle>
+              <div className="flex min-h-10 items-center justify-between pr-9">
+                <DialogTitle>{t("tx.filters")}</DialogTitle>
+                <button
+                  type="button"
+                  onClick={() => go(applyPeriodPreset(new URLSearchParams(), "thisMonth"))}
+                  className="min-h-10 px-2 text-sm font-medium text-primary"
+                >
+                  {t("tx.quickReset")}
+                </button>
+              </div>
+              <Shortcuts params={searchParams} go={go} />
               {controls}
               <div className="order-3 grid gap-1 text-sm">
                 <span>{t("tx.sort.label")}</span>
@@ -354,19 +366,43 @@ export function TransactionFilterBar({
               </div>
               <DialogClose asChild>
                 <Button
-                  className="order-5 h-11"
+                  className="order-5 sticky bottom-0 z-10 h-12 shadow-lg"
                   onClick={() => {
                     if (paramsString !== url.toString())
                       router.push(paramsString ? `/transactions?${paramsString}` : "/transactions");
                   }}
                 >
-                  {t("recon.done")}
+                  <PreviewCount query={paramsString} />
                 </Button>
               </DialogClose>
             </DialogContent>
           </Dialog>
         )}
-        <div className="ledger-query relative min-w-0 flex-1">
+        {mobileSort && !toolsOpen && (
+          <div
+            className="flex flex-wrap items-center gap-1 empty:hidden"
+            data-testid="mobile-active-filters"
+          >
+            {chips
+              .filter((c) => !["type", "period", "q"].includes(c.id))
+              .map((c) => (
+                <button
+                  type="button"
+                  key={c.id}
+                  onClick={() => go(c.next)}
+                  className="max-w-full truncate rounded-full bg-primary/10 px-3 py-1.5 text-xs text-primary"
+                >
+                  {c.label} ×
+                </button>
+              ))}
+          </div>
+        )}
+        <div
+          className={cn(
+            "ledger-query relative min-w-0 flex-1",
+            mobileSort && !searchOpen && !query && "hidden"
+          )}
+        >
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="tx-search"
@@ -374,8 +410,22 @@ export function TransactionFilterBar({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("tx.search.placeholder")}
-            className="h-11 md:h-9 pl-9 pr-1 md:pr-3"
+            className="h-11 md:h-9 pl-9 pr-10 md:pr-3"
           />
+          {mobileSort && (query || searchOpen) && (
+            <button
+              type="button"
+              className="absolute right-0 top-0 grid size-11 place-items-center"
+              aria-label={t("tx.quickReset")}
+              onClick={() => {
+                setSearchOpen(false);
+                setQuery("");
+                setParam("q", "");
+              }}
+            >
+              <X className="size-4" />
+            </button>
+          )}
           {!query ? (
             <span
               aria-hidden

@@ -6,6 +6,18 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.0] — 2026-12-26
+
+Data protection, transfer review and transaction filters.
+
+### Changed
+- **Transfers.** Review possible matches after import or under Data → Review transfers. Imported entries stay separate until confirmed.
+- **Filters.** Switch months and transaction types above the list on mobile. Check the matching count before applying filters.
+- **Privacy.** Drafts, saved filters and bank suggestions use the book key. Clearing data also removes drafts. The Android notification inbox uses Android Keystore.
+- **Automatic backups.** Encryption is the default for new configurations. Check existing settings. Existing files are unchanged.
+- **Large books.** Oversized records are compressed before encryption. The server still limits requests to 32 MiB. Save an encrypted backup and update all devices before syncing.
+- **Build.** Updated dependencies and required npm and RustSec checks before releases.
+
 ## [2.18.1] — 2026-12-26
 
 How much can you spend until payday? Enter your card balance and pick a payday. The first forecast no longer needs an income history.

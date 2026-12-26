@@ -1,3 +1,4 @@
+import { packBook, unpackBook } from "./book-payload";
 // Ключ книги и два замка на нём.
 //
 // Книга шифруется на устройстве и уезжает на сервер уже нечитаемой: сервер
@@ -328,7 +329,7 @@ export async function sealBook(plaintext: string, bookKey: CryptoKey): Promise<S
   const ct = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     bookKey,
-    encoder.encode(plaintext)
+    await packBook(encoder.encode(plaintext))
   );
   return { v: 1, alg: "AES-GCM", iv: toBase64(iv), ct: toBase64(new Uint8Array(ct)) };
 }
@@ -348,7 +349,7 @@ export async function openBook(sealed: SealedBook, bookKey: CryptoKey): Promise<
       bookKey,
       fromBase64(sealed.ct)
     );
-    return new TextDecoder().decode(plaintext);
+    return await unpackBook(plaintext);
   } catch {
     throw new Error(apiText("api.vault.cantDecrypt"));
   }

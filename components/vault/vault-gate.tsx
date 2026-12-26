@@ -12,13 +12,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { VaultChangeWatch } from "@/components/sync/vault-change-watch";
 import { FirstRun } from "@/components/vault/first-run";
 import { ONBOARDING_STORAGE_KEY } from "@/lib/onboarding";
-import { writeMine } from "@/lib/storage/mine";
+import { openExtras, closeExtras } from "@/lib/storage/private-extras";
+import { writeMine, currentWho, mineKey } from "@/lib/storage/mine";
 import { APP_VERSION } from "@/lib/constants";
 import { WHATS_NEW_KEY } from "@/lib/whats-new/seen";
 import { UnlockScreen } from "@/components/vault/unlock-screen";
 import { useI18n } from "@/lib/i18n/context";
 import { WhoIsIt } from "@/components/vault/who-is-it";
 import {
+  vaultStorage,
   accountService,
   listPeople,
   peopleReady,
@@ -28,7 +30,7 @@ import {
   type PersonCard
 } from "@/lib/vault/runtime";
 
-type Phase = "checking" | "who" | "fresh" | "locked" | "open";
+type Phase = "error" | "checking" | "who" | "fresh" | "locked" | "open";
 
 export function VaultGate({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
@@ -40,7 +42,9 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
   // выбору, хотя он никуда не уходил.
   const asked = useRef(false);
 
+  const revision = useRef(0);
   const refresh = useCallback(async () => {
+    const ticket = ++revision.current;
     try {
       // Сперва — чьи данные открываем, и только потом — заперты ли они.
       //
@@ -72,6 +76,11 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
       // добавленный человек попадает сюда, минуя выбор, — и без этого списка
       // уйти обратно к себе ему было бы некуда.
       if (status === "fresh") setPeople(await listPeople());
+      if (ticket !== revision.current) return;
+      if (status === "unlocked") {
+        await openExtras(currentWho(), vaultStorage, mineKey).catch(() => closeExtras());
+      } else closeExtras();
+      if (ticket !== revision.current) return;
       setPhase(status === "unlocked" ? "open" : status);
 
       // Синхронизация поднимается ТОЛЬКО на отпертой книге, и это не порядок
@@ -98,9 +107,11 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // Хранилище не открылось вовсе (приватный режим, запрет на запись).
-      // Замка в таком окне нет и быть не может — пускаем дальше, приложение
-      // само скажет о неработающем хранилище на своём языке.
-      setPhase("open");
+      // До проверки замка содержимое книги не показываем.
+      if (ticket === revision.current) {
+        closeExtras();
+        setPhase("error");
+      }
     }
   }, []);
 
@@ -117,6 +128,15 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
   // Пока неизвестно — пусто. Не «приложение», не «замок»: показать приложение и
   // через миг сменить его на замок значит мигнуть человеку в лицо, а показать
   // замок тому, у кого его нет, — напугать на ровном месте.
+  if (phase === "error")
+    return (
+      <div role="alert" className="p-6">
+        <p>{t("vault.storageUnavailable")}</p>
+        <button className="min-h-11 text-primary" onClick={refresh}>
+          {t("error.retry")}
+        </button>
+      </div>
+    );
   if (phase === "checking") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/30" aria-busy="true">

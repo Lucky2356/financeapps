@@ -207,16 +207,14 @@ export function MoreFilters({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label={
-          draft ? [t("tx.period"), t("common.amount"), t("tx.tag")].join(" · ") : t("tx.filters")
-        }
+        aria-label={draft ? t("tx.advanced") : t("tx.filters")}
         className={cn(TRIGGER, "min-w-11 md:min-w-9 justify-center px-2.5 max-md:w-full")}
       >
         <SlidersHorizontal className="hidden size-4 md:block" />
         <span className="md:hidden" aria-hidden>
-          {t("tx.period")} · {t("common.amount")} · {t("tx.tag")}
+          {t("tx.advanced")}
         </span>
-        {count > 0 ? (
+        {count > 0 && !draft ? (
           <span className="num inline-flex min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 text-xs font-semibold text-primary">
             {count}
           </span>
@@ -232,19 +230,21 @@ export function MoreFilters({
           <div className="space-y-1.5">
             <Label className="text-xs">{t("tx.period")}</Label>
             <div className="flex flex-wrap gap-1.5">
-              {PERIOD_PRESETS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onGo(applyPeriodPreset(new URLSearchParams(params), id))}
-                  className={cn(
-                    "rounded-md border px-2 py-1 text-xs transition-colors hover:bg-muted",
-                    periodPresetOf(params) === id && "border-primary bg-primary/10 text-primary"
-                  )}
-                >
-                  {t(`tx.period.${id}`)}
-                </button>
-              ))}
+              {PERIOD_PRESETS.filter((id) => !draft || !["all", "thisMonth"].includes(id)).map(
+                (id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onGo(applyPeriodPreset(new URLSearchParams(params), id))}
+                    className={cn(
+                      "rounded-md border px-2 py-1 text-xs transition-colors hover:bg-muted",
+                      periodPresetOf(params) === id && "border-primary bg-primary/10 text-primary"
+                    )}
+                  >
+                    {t(`tx.period.${id}`)}
+                  </button>
+                )
+              )}
             </div>
           </div>
 
@@ -330,7 +330,7 @@ export function MoreFilters({
             }}
           />
 
-          {count > 0 ? (
+          {count > 0 && !draft ? (
             <Button
               type="button"
               variant="outline"
@@ -405,7 +405,12 @@ export function CategoryFilter({
         aria-label={t("common.category")}
         className={cn(TRIGGER, "h-auto min-h-11 w-full justify-between py-1 md:h-auto md:min-h-9")}
       >
-        <span className={cn("min-w-0 text-left [overflow-wrap:anywhere]", selected.length === 0 && "text-muted-foreground")}>
+        <span
+          className={cn(
+            "min-w-0 text-left [overflow-wrap:anywhere]",
+            selected.length === 0 && "text-muted-foreground"
+          )}
+        >
           {label}
         </span>
         <ChevronDown
