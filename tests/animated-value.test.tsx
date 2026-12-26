@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { AnimatedValue, parseShownNumber } from "@/components/ui/animated-value";
 import { Expand } from "@/components/ui/expand";
@@ -19,12 +19,22 @@ describe("число из готовой строки", () => {
     expect(parseShownNumber("•••• ₽")).toBeNull();
   });
 
-  it("доезжает до исходной строки до последнего знака", async () => {
-    const { container } = render(<AnimatedValue text={"45\u00a0000\u00a0₽"} />);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-    });
-    expect(container.textContent).toBe("45\u00a0000\u00a0₽");
+  it("доезжает до исходной строки до последнего знака", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    try {
+      const expected = "45\u00a0000\u00a0₽";
+      const { container } = render(<AnimatedValue text={expected} />);
+      act(() => {
+        vi.advanceTimersByTime(128);
+      });
+      expect(container.textContent).not.toBe(expected);
+      act(() => {
+        vi.advanceTimersByTime(672);
+      });
+      expect(container.textContent).toBe(expected);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("спрятанная сумма показывается как есть", () => {

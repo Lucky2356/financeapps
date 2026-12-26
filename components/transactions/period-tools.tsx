@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, Search } from "lucide-react";
 import { addMonths, format, subDays } from "date-fns";
+import { useDataVersion } from "@/hooks/use-data-version";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/context";
 import { applyPeriodPreset, periodRange } from "@/lib/transactions/filter-chips";
@@ -140,7 +141,10 @@ export function Shortcuts({ params, go }: Props) {
 
 export function PreviewCount({ query }: { query: string }) {
   const { t } = useI18n();
-  const [preview, setPreview] = useState<{ query: string; n?: number } | null>(null);
+  const revision = useDataVersion();
+  const [preview, setPreview] = useState<{ query: string; revision: number; n?: number } | null>(
+    null
+  );
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
@@ -150,20 +154,20 @@ export function PreviewCount({ query }: { query: string }) {
       void apiClient
         .get(`/transactions?${params}`)
         .then((page) => {
-          if (live) setPreview({ query, n: page.pagination.total });
+          if (live) setPreview({ query, revision, n: page.pagination.total });
         })
         .catch(() => {
-          if (live) setPreview({ query });
+          if (live) setPreview({ query, revision });
         });
     }, 160);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, revision]);
   return (
     <span aria-live="polite">
-      {preview?.query !== query
+      {preview?.query !== query || preview.revision !== revision
         ? t("loading.generic")
         : preview.n === undefined
           ? t("recon.done")
