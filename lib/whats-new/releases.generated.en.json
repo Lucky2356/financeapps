@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.17.2",
+    "date": "2026-12-26",
+    "summary": "Changes on both devices are checked before accounts, transactions, savings goals and loans are merged.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "First sync counts both purchases when two separate payments have the same amount. Choosing an account name during conflict resolution keeps the current balance and account order."
+          },
+          {
+            "lead": "Archives and reconciliation.",
+            "text": "The app checks balance changes from edited, moved or deleted entries and securities debits or reversals on the other device. If the changes conflict, the merge pauses and keeps both versions."
+          },
+          {
+            "lead": "Transactions and backups.",
+            "text": "Deleting entries or undoing an import can no longer change archived balances. The app warns when copies disagree on a transaction amount or a securities debit reversal."
+          },
+          {
+            "lead": "Goals and loans.",
+            "text": "First sync includes independent withdrawals and loan payments. Overpayments cannot reduce principal below zero. Deleting a loan on one device while recording a payment on the other pauses the merge."
+          },
+          {
+            "lead": "Before updating.",
+            "text": "Back up each device and update both. Check any existing discrepancies against your statements. This update does not automatically repair earlier discrepancies."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.17.1",
     "date": "2026-12-26",
     "summary": "More reliable balances during sync, clearer payment forecasts and precise purchase confirmations.",
@@ -314,35 +347,6 @@
           {
             "lead": "Interface.",
             "text": "Open all tabs in Ledger and Plans, expand account totals by type, and keep quick entry actions clear of form fields."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.15.0",
-    "date": "2026-12-18",
-    "summary": "Year in review, monthly comparisons and more accurate balances.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Reports.",
-            "text": "Select a month in the chart or open a spending category to see its transactions. Compare cash and savings at the start and end of the period."
-          },
-          {
-            "lead": "Calculations.",
-            "text": "Year-to-date reports exclude future entries and compare matching dates. Period totals use the full ledger. Monthly limits include rollover and reserve estimates use months with data."
-          },
-          {
-            "lead": "Navigation.",
-            "text": "Open the year from Home. Account actions fit in a row and single-page lists no longer show disabled navigation."
-          },
-          {
-            "lead": "Investments.",
-            "text": "The dividend tracker and portfolio convert payments to the same currency and use the same twelve-month period."
           }
         ]
       }

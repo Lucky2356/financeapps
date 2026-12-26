@@ -523,10 +523,12 @@ export class LocalApiClient implements ApiClient {
 
     const holder = state as unknown as Record<string, unknown>;
     const rows = Array.isArray(holder[collection]) ? (holder[collection] as unknown[]) : [];
-    const kept = rows.filter((row) => {
-      if (typeof row !== "object" || row === null) return true;
-      return identify(row as Record<string, unknown>) !== key;
-    });
+    const index = rows.findIndex((row) =>
+      typeof row === "object" && row !== null && identify(row as Record<string, unknown>) === key
+    );
+    const kept = [...rows];
+    if (index >= 0) kept.splice(index, 1);
+    if (collection === "accounts" && !input.row) throw new Error(apiText("api.edit.stale"));
 
     // Пустой строки нет — значит, выбрали «здесь её удалили»: строка просто не
     // возвращается, а след удаления поставит сохранение, как и всегда.
@@ -535,7 +537,24 @@ export class LocalApiClient implements ApiClient {
     // сохранения верному времени учит сама и отметке, пришедшей вместе со
     // строкой, не доверяет вовсе (см. row-stamps, decide).
     if (input.row && typeof input.row === "object") {
-      kept.push({ ...(input.row as Record<string, unknown>) });
+      const chosen = { ...(input.row as Record<string, unknown>) };
+      if (collection === "accounts" || collection === "goals" || collection === "liabilities") {
+        // Only descriptive details are disputed. Cash, savings and principal
+        // were reconciled and may have changed again since the dialog opened.
+        const current = state[collection].find((item) => item.id === key);
+        if (!current || chosen.id !== key) throw new Error(apiText("api.edit.stale"));
+        if ("currentAmount" in current) chosen.currentAmount = current.currentAmount;
+        else {
+          if (chosen.currency !== current.currency) throw new Error(apiText("api.edit.stale"));
+          chosen.balance = current.balance;
+          if (collection === "accounts")
+            chosen.isArchived = "isArchived" in current ? current.isArchived : undefined;
+          if (collection === "liabilities")
+            chosen.lastPaidMonth = "lastPaidMonth" in current ? current.lastPaidMonth : undefined;
+        }
+      }
+      // Preserve list order, including the default account for quick entry.
+      kept.splice(index < 0 ? kept.length : index, 0, chosen);
     }
 
     holder[collection] = kept;

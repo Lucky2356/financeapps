@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.17.2] — 2026-12-26
+
+Changes on both devices are checked before accounts, transactions, savings goals and loans are merged.
+
+### Fixed
+- **Sync.** First sync counts both purchases when two separate payments have the same amount. Choosing an account name during conflict resolution keeps the current balance and account order.
+- **Archives and reconciliation.** The app checks balance changes from edited, moved or deleted entries and securities debits or reversals on the other device. If the changes conflict, the merge pauses and keeps both versions.
+- **Transactions and backups.** Deleting entries or undoing an import can no longer change archived balances. The app warns when copies disagree on a transaction amount or a securities debit reversal.
+- **Goals and loans.** First sync includes independent withdrawals and loan payments. Overpayments cannot reduce principal below zero. Deleting a loan on one device while recording a payment on the other pauses the merge.
+- **Before updating.** Back up each device and update both. Check any existing discrepancies against your statements. This update does not automatically repair earlier discrepancies.
+
 ## [2.17.1] — 2026-12-26
 
 More reliable balances during sync, clearer payment forecasts and precise purchase confirmations.

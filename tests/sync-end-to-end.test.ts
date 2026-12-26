@@ -90,6 +90,35 @@ describe("две машины через сервер", () => {
     await desktop.sync.flush();
   });
 
+  it("повторная синхронизация после конфликта не теряет ни одну версию", async () => {
+    const { id } = (await phone.app.get("/accounts")).accounts[0];
+    const dest = await phone.app.post("/accounts", { name: "Запас", balance: 0 });
+    await addExpense(phone, "Обед", 1000);
+    await phone.sync.flush();
+    await desktop.sync.flush();
+    const tx = (await phone.app.get("/transactions?period=all")).transactions[0];
+    server.online = false;
+    await phone.app.delete(`/transactions?id=${tx.id}`);
+    await desktop.app.post("/accounts", {
+      action: "archive", id, expectedBalance: 49000, destination: dest.id
+    });
+    const read = async (device: Device) => {
+      const book = await device.app.get("/backup");
+      return { accounts: book.accounts, transactions: book.transactions };
+    };
+    const devices = [phone, desktop];
+    await phone.sync.flush();
+    await desktop.sync.flush();
+    const original = await Promise.all(devices.map(read));
+    server.online = true;
+    for (let retry = 0; retry < 3; retry++) {
+      await phone.sync.flush();
+      await desktop.sync.flush();
+      expect(devices.some((device) => device.sync.mergeProblem)).toBe(true);
+      expect(await Promise.all(devices.map(read))).toEqual(original);
+    }
+  });
+
   for (const consecutive of [true, false]) {
     it(
       consecutive

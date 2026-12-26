@@ -52,6 +52,9 @@ export function upsertAccount(state: LocalState, body: unknown, method: "POST" |
   // Даже у пустого сейчас счёта могут остаться операции в корзине.
   if (previous && requestedCurrency && requestedCurrency !== previous.currency)
     throw new Error(apiText("api.account.fixedCurrency"));
+  const balance = previous && input.balance === undefined ? previous.balance : accountBalance(input.balance);
+  if (previous?.isArchived && balance !== previous.balance)
+    throw new Error(apiText("api.account.archived"));
   const account = {
     ...previous,
     id: method === "PUT" && input.id ? input.id : id("account"),
@@ -59,7 +62,7 @@ export function upsertAccount(state: LocalState, body: unknown, method: "POST" |
     // при следующем запуске. Обрезаем.
     name: (input.name?.trim() || previous?.name || dataText("data.account.new")).slice(0, 100),
     type: input.type || previous?.type || "DEBIT_CARD",
-    balance: previous && input.balance === undefined ? previous.balance : accountBalance(input.balance),
+    balance,
     // Honour an explicitly chosen supported currency; fall back to the base.
     currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : previous?.currency ?? state.currency,
     // Savings terms. A blank rate means "no interest", so the fields are

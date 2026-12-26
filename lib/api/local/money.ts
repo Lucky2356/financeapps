@@ -1,3 +1,4 @@
+import { apiText } from "@/lib/i18n/api-text";
 import { instalment } from "@/lib/debts/instalment";
 // Деньги в базовой валюте: таблица курсов, суммы по счетам, пересчёт операций
 // на чтение и движение баланса. На этом стоят все остальные разделы.
@@ -26,11 +27,11 @@ import {
 } from "@/lib/api/local/state";
 
 export function applyBalance(state: LocalState, accountId: string, delta: number) {
-  state.accounts = state.accounts.map((account) =>
-    account.id === accountId
-      ? { ...account, balance: roundMoney(account.balance + delta) }
-      : account
-  );
+  state.accounts = state.accounts.map((account) => {
+    if (account.id !== accountId) return account;
+    if (account.isArchived) throw new Error(apiText("api.account.archived"));
+    return { ...account, balance: roundMoney(account.balance + delta) };
+  });
 }
 
 /** Имя счёта из файла — так, как его запишет findOrCreateAccount. */

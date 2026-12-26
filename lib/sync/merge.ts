@@ -301,6 +301,20 @@ function mergeCollection(
       continue;
     }
 
+    // A rename and a posting are independent. Compare the descriptive
+    // fields separately so a later name cannot reopen a closed account.
+    if (collection === "accounts" && rowHere && rowThere && was) {
+      const details = (row: Row) => ({ ...row, balance: undefined, isArchived: undefined });
+      const here = details(rowHere),
+        there = details(rowThere),
+        before = details(was);
+      if (!sameRow(here, there) && (sameRow(here, before) || sameRow(there, before))) {
+        const renamed = sameRow(here, before) ? rowThere : rowHere;
+        merged.set(key, renamed);
+        continue;
+      }
+    }
+
     // Тронуто с обеих, и вся разница — в накопленном. Складываем приращения:
     // это не спор, а две настоящие траты, каждая из которых обязана вычесться.
     if (rowHere && rowThere && was) {
@@ -359,7 +373,8 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book, conflicts: Row
     // Производное берём с сервера целиком, а свои списки сливаем.
     const next: Row = { ...theirsParent };
     for (const [field, identify] of fields) {
-      if (field === "purchaseDebits" && !(field in mineParent) && !(field in theirsParent)) continue;
+      if (field === "purchaseDebits" && !(field in mineParent) && !(field in theirsParent))
+        continue;
       next[field] = mergeCollection(
         field,
         identify,
@@ -389,7 +404,7 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book, conflicts: Row
 export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeReport {
   const conflicts: RowConflict[] = [];
   if (!base) checkUnbasedSales(mine, theirs);
-  checkMoneyMerge(base, mine, theirs);
+  const inputs = checkMoneyMerge(base, mine, theirs);
   const mineMarks = tombstones(mine);
   const theirsMarks = tombstones(theirs);
 
@@ -421,8 +436,8 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
       const row = conflicts[i];
       if (row.collection === "portfolio" && replayed.has(row.key)) conflicts.splice(i, 1);
     }
-    reconcileBalances(base, mine, theirs, state);
   }
+  reconcileBalances(base ?? {}, mine, theirs, state, inputs);
 
   for (const field of UNIONS) {
     if (!(field in mine) && !(field in theirs)) continue;

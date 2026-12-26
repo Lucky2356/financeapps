@@ -1,7 +1,7 @@
 // Два устройства могут получить один остаток как после одной общей покупки,
 // так и после двух разных. Список операций уже слит по id. Сверяем с ним
 // только те изменения, которые полностью объясняются движениями обеих сторон.
-// Ручные остатки, неизвестный курс и старые книги оставляем обычному слиянию.
+// Неоднозначные ручные правки отсекает checkMoneyMerge до изменения книги.
 import { byId, indexRows, sameRow } from "@/lib/sync/row-stamps";
 
 type Book = Record<string, unknown>;
@@ -11,7 +11,15 @@ function cents(amount: unknown): number {
   return typeof amount === "number" ? Math.round(amount * 100) : NaN;
 }
 
-function changes(base: Book, book: Book) {
+type Field = "transactions" | "purchaseDebits" | "goalMovements";
+type Inspect = (
+  field: Field,
+  previous: Row | undefined,
+  current: Row | undefined,
+  peer: Row | undefined
+) => void;
+
+export function movementChanges(base: Book, book: Book, other?: Book, inspect?: Inspect) {
   const accounts = new Map<string, number>();
   const goals = new Map<string, number>();
   const liabilities = new Map<string, number>();
@@ -21,18 +29,28 @@ function changes(base: Book, book: Book) {
 
   // Считаем только разницу. Так старый платёж без debtApplied или валютное
   // пополнение до последнего обмена не мешают сверить новые движения.
-  function compare(field: string, post: (row: Row, sign: number) => void, nested = false) {
+  function compare(field: Field, post: (row: Row, sign: number) => void, nested = false) {
     const get = (source: Book) =>
       nested ? (source.investments as Row | undefined)?.[field] : source[field];
     const earlier = indexRows(get(base), byId);
     const later = indexRows(get(book), byId);
+    let peers: Map<string, Row> | undefined;
+    function peer(id: string) {
+      if (other) peers ??= indexRows(get(other), byId);
+      return peers?.get(id);
+    }
     for (const [id, row] of earlier) {
       const current = later.get(id);
       if (current && sameRow(row, current)) continue;
+      inspect?.(field, row, current, peer(id));
       post(row, -1);
       if (current) post(current, 1);
     }
-    for (const [id, row] of later) if (!earlier.has(id)) post(row, 1);
+    for (const [id, row] of later) {
+      if (earlier.has(id)) continue;
+      inspect?.(field, undefined, row, peer(id));
+      post(row, 1);
+    }
   }
 
   compare(
@@ -99,9 +117,16 @@ function trimExcess(base: Book, merged: Book, id: string, excess: number) {
   return true;
 }
 
-export function reconcileBalances(base: Book, mine: Book, theirs: Book, merged: Book) {
+type Flows = ReturnType<typeof movementChanges>;
+export function reconcileBalances(
+  base: Book,
+  mine: Book,
+  theirs: Book,
+  merged: Book,
+  inputs?: Flows[]
+) {
   const books = [base, mine, theirs, merged];
-  let flows: ReturnType<typeof changes>[] | undefined;
+  let flows: Flows[] | undefined;
 
   for (const name of ["accounts", "goals", "liabilities"] as const) {
     const rows = merged[name];
@@ -114,19 +139,36 @@ export function reconcileBalances(base: Book, mine: Book, theirs: Book, merged: 
       const start = before.get(id);
       const here = local.get(id);
       const there = remote.get(id);
-      if (!start || !here || !there) return row;
+      if (!here || !there) return row;
+      if (name === "accounts" && (here.isArchived || there.isArchived) && !row.isArchived)
+        row = { ...row, isArchived: true };
       // An unchanged balance does not mean unchanged activity. Both devices
       // may have posted the same scheduled payment while one also recorded
       // an equal income. Reconcile the merged movements even for a net zero.
-      if (start.currency !== here.currency || start.currency !== there.currency) return row;
-      if (name === "goals" && books.some((book) => book.currency !== base.currency)) return row;
-
-      flows ??= [mine, theirs, merged].map((book) => changes(base, book));
-      const [left, right, result] = flows.map((flow) => flow[name].get(id) ?? 0);
-      const opening = cents(start[field]);
-      if (opening + left !== cents(here[field]) || opening + right !== cents(there[field])) {
+      if (here.currency !== there.currency || (start && start.currency !== here.currency))
         return row;
-      }
+      if (
+        name === "goals" &&
+        (start ? books : books.slice(1)).some((book) => book.currency !== mine.currency)
+      )
+        return row;
+
+      flows ??= [
+        ...(inputs ?? [movementChanges(base, mine), movementChanges(base, theirs)]),
+        movementChanges(base, merged)
+      ];
+      const [left, right, result] = flows.map((flow) => flow[name].get(id) ?? 0);
+      const localOpening = cents(here[field]) - left;
+      const remoteOpening = cents(there[field]) - right;
+      let opening = cents(start?.[field]);
+      if (name === "accounts" || name === "liabilities" || !start) {
+        // On first contact two matching implied openings are enough. With
+        // a baseline, checkMoneyMerge has ruled out competing adjustments.
+        if (localOpening === remoteOpening) opening = localOpening;
+        else if (localOpening === opening) opening = remoteOpening;
+        else if (remoteOpening === opening) opening = localOpening;
+        else return row;
+      } else if (localOpening !== opening || remoteOpening !== opening) return row;
       const value = opening + result;
       if (!Number.isSafeInteger(value)) return row;
       if (value < 0 && name !== "accounts") {
