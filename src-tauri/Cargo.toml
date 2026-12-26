@@ -29,7 +29,8 @@ serde_json = "1"
 # must not be linked into the mobile build.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-window-state = "2"
-tauri-plugin-updater = "2"
+# Ship signed raw NSIS executables only. No archive unpacking in the update path.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 
 # Mobile-only: the camera. Gated the same way and for the same reason, only
 # mirrored — the scanner has no desktop implementation, and linking it into the

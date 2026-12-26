@@ -15,7 +15,12 @@ permissions:
   contents: write
 
 jobs:
+  security:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security.yml
   build-windows:
+    needs: security
     name: Build Windows installer
     # Same WebView2 / driver pairing as desktop-seams.yml. Test the actual
     # executable that went into NSIS before exposing any files on GitHub.
