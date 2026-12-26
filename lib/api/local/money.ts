@@ -161,6 +161,7 @@ type LiabilityInBase = {
   id: string;
   lastPaidMonth?: string;
   remainingDue?: number;
+  futureDue?: Record<string, number>;
   balance: number;
   originalAmount: number;
   minPayment: number;
@@ -187,6 +188,9 @@ export function debtInBase<T extends LiabilityInBase>(state: LocalState, liabili
     balance: inBase(liability.balance),
     originalAmount: inBase(liability.originalAmount),
     minPayment: inBase(liability.minPayment),
+    ...(liability.futureDue ? { futureDue: Object.fromEntries(
+      Object.entries(liability.futureDue).map(([month, amount]) => [month, inBase(amount)])
+    ) } : {}),
     ...(liability.remainingDue ? { remainingDue: inBase(liability.remainingDue) } : {}),
     currency: state.currency
   };

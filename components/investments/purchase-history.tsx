@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { paymentCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
 import type { InvestmentData } from "@/types/finance";
@@ -33,7 +33,7 @@ export function PurchaseHistory({
           >
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <strong>
-                {row.ticker} · {formatCurrency(row.amount, "RUB")}
+                {row.ticker} · {paymentCurrency(row.amount, "RUB")}
               </strong>
               <p className="text-muted-foreground">
                 {row.accountName} · {formatDate(row.date)}
@@ -48,7 +48,7 @@ export function PurchaseHistory({
                 <summary className="cursor-pointer py-3 text-primary">{t("buy.undo")}</summary>
                 <p className="mb-2">{t("buy.warning")}</p>
                 <Button type="button" onClick={() => onUndo(row.id)}>
-                  {t("buy.undo")} · {formatCurrency(row.amount, "RUB")}
+                  {t("buy.undo")} · {paymentCurrency(row.amount, "RUB")}
                 </Button>
               </details>
             )}

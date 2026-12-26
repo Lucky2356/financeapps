@@ -15,7 +15,12 @@
 //     reported as due (overdue payments must not silently jump a month).
 
 import { roundMoney } from "@/lib/utils";
-import { paymentAmount, effectiveDueDay, monthKey, type AutoPayLiability } from "@/lib/debts/auto-pay";
+import {
+  unpaidForMonth,
+  effectiveDueDay,
+  monthKey,
+  type AutoPayLiability
+} from "@/lib/debts/auto-pay";
 import { isSettledDebt } from "@/lib/debts/settled";
 
 export type PlannedDebtLiability = AutoPayLiability;
@@ -49,12 +54,24 @@ export function nextDueDate(
   if (!liability.dueDay) return null;
   if (liability.minPayment <= 0 || liability.balance <= 0) return null;
 
-  const paidThisMonth = liability.lastPaidMonth === monthKey(today);
-  const anchor = paidThisMonth
-    ? new Date(today.getFullYear(), today.getMonth() + 1, 1)
-    : new Date(today.getFullYear(), today.getMonth(), 1);
+  const current = monthKey(today);
+  // Only months already present in the book can be skipped.
+  const limit = 1 + Object.keys(liability.futureDue ?? {}).length;
+  for (let offset = 0; offset <= limit; offset++) {
+    const anchor = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    if (unpaidForMonth(liability, monthKey(anchor), current) > 0)
+      return utcDay(
+        anchor.getFullYear(),
+        anchor.getMonth(),
+        effectiveDueDay(liability.dueDay, anchor)
+      );
+  }
+  return null;
+}
 
-  return utcDay(anchor.getFullYear(), anchor.getMonth(), effectiveDueDay(liability.dueDay, anchor));
+export function dueAmount(debt: PlannedDebtLiability, due: Date, today: Date) {
+  const key = due.toISOString().slice(0, 7);
+  return roundMoney(Math.min(debt.balance, unpaidForMonth(debt, key, monthKey(today))));
 }
 
 /** Upcoming debt payments, soonest first. */
@@ -73,7 +90,7 @@ export function plannedDebtPayments(
       return {
         id: liability.id,
         name: liability.name,
-        amount: paymentAmount(liability, liability.lastPaidMonth !== monthKey(today)),
+        amount: dueAmount(liability, dueDate, today),
         dueDate: dueDate.toISOString(),
         daysUntilNext: Math.max(0, daysUntilNext),
         isDue: daysUntilNext <= 0,

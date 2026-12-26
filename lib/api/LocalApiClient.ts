@@ -1,5 +1,7 @@
 "use client";
 
+import { bookWriter } from "@/lib/api/local/book-writer";
+import { resolveTransaction } from "@/lib/api/local/resolve-transaction";
 import type { ApiClient } from "@/lib/api/ApiClient";
 import type {
   DeletePath,
@@ -95,6 +97,7 @@ class StaleLoad extends Error {}
 
 export class LocalApiClient implements ApiClient {
   constructor(private readonly storage: StorageAdapter = createStorageAdapter()) {
+    this.serialize = bookWriter(storage, () => this.invalidateStateCache());
     this.ctx = {
       storage,
       state: (mutable) => this.state(mutable),
@@ -158,17 +161,7 @@ export class LocalApiClient implements ApiClient {
    * loading the example or adding an operation. Losing the example that way is
    * how it was found.
    */
-  private pending: Promise<unknown> = Promise.resolve();
-
-  private serialize<T>(operation: () => Promise<T>): Promise<T> {
-    // The queue must survive a failed operation, so both paths continue it.
-    const next = this.pending.then(operation, operation);
-    this.pending = next.then(
-      () => undefined,
-      () => undefined
-    );
-    return next;
-  }
+  private readonly serialize: ReturnType<typeof bookWriter>;
 
   /**
    * Чтения, которым мало документа: копии, корзина, профили и фото лежат в
@@ -518,6 +511,12 @@ export class LocalApiClient implements ApiClient {
     const input = body as { collection?: unknown; key?: unknown; row?: unknown };
     const collection = typeof input.collection === "string" ? input.collection : "";
     const key = typeof input.key === "string" ? input.key : "";
+
+    if (collection === "transactions") {
+      resolveTransaction(state, key, input.row);
+      await this.save(state);
+      return { resolved: true };
+    }
 
     const identify = STAMPED.find(([name]) => name === collection)?.[1];
     if (!identify) throw new Error(apiText("api.data.noCollection", { name: collection }));

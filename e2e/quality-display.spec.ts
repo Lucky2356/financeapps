@@ -7,9 +7,9 @@ test("large text keeps dates, categories and the amount legible", async ({ page 
   await seedExampleData(page);
   for (const route of ["/transactions", "/plan", "/analytics"]) {
     await openSettled(page, route);
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty("font-size", "150%", "important");
-    });
+    // Density sync removes legacy inline sizing during startup. Simulate
+    // enlarged text with a stylesheet so later preference reads keep it.
+    await page.addStyleTag({ content: "html { font-size: 150% !important }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "24px");
     const content = page.locator(
       route === "/transactions"

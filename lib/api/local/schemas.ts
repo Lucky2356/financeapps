@@ -87,6 +87,7 @@ export const transactionRowSchema = z.object({
     rate: z.number().finite().positive()
   }).optional(),
   transferRate: z.number().finite().positive().optional(),
+  origin: z.enum(["statement", "reconciliation"]).optional(),
   updatedAt,
   id: z.string().min(1),
   amount: z.coerce.number().finite().positive(),

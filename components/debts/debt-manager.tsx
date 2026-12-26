@@ -10,8 +10,8 @@ import { useEffect, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
 import type { LiabilitiesPageData } from "@/lib/data";
-import { monthKey, paymentAmount } from "@/lib/debts/auto-pay";
-import { nextDueDate } from "@/lib/debts/planned";
+import { paymentAmount } from "@/lib/debts/auto-pay";
+import { nextDueDate, dueAmount } from "@/lib/debts/planned";
 import { formatDate, formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { useApiMutation } from "@/hooks/use-api-mutation";
@@ -76,12 +76,11 @@ function NextPayment({ debt }: { debt: LiabilitiesPageData["liabilities"][number
   const { t } = useI18n();
   const today = new Date();
   const due = nextDueDate(debt, today);
-  const paid = debt.lastPaidMonth === monthKey(today);
   if (debt.settledAt || debt.balance <= 0 || (!due && !debt.remainingDue)) return null;
   return (
     <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
       <span>{due ? t("debt.pay.due", { date: formatDate(due.toISOString()) }) : t("debt.pay.left")}</span>
-      <span className="font-semibold tabular-nums">{formatCurrency(paymentAmount(debt, !paid), debt.currency)}</span>
+      <span className="font-semibold tabular-nums">{formatCurrency(due ? dueAmount(debt, due, today) : paymentAmount(debt, true), debt.currency)}</span>
     </div>
   );
 }

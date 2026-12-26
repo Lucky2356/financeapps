@@ -3,6 +3,7 @@
 // (mergeBackup, mergeProfiles), здесь только сличение и склейка строк.
 // Вынесено из LocalApiClient.
 
+import { checkMoneyMerge } from "@/lib/sync/check-money-merge";
 import { id } from "@/lib/api/local/helpers";
 import { applyDebtPayment } from "@/lib/api/local/ledger";
 import { applyBalance, ratesOf } from "@/lib/api/local/money";
@@ -93,6 +94,7 @@ function addRows<T>(
  * тех данных, к которым подключились.
  */
 export function mergeRecords(state: LocalState, incoming: LocalState): number {
+  checkMoneyMerge(null, state, incoming);
   const tally: Tally = { added: 0 };
   const here = whatIsHere(state);
 

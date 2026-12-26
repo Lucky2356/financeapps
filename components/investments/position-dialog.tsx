@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
-import { formatCurrency, formatInputDate } from "@/lib/format";
+import { paymentCurrency, formatInputDate } from "@/lib/format";
 import { isUsableLot, summarizeLots } from "@/lib/investments/lots";
 import { MARKET_SECTORS, sectorLabel } from "@/lib/market/sectors";
 import { useI18n } from "@/lib/i18n/context";
@@ -238,8 +238,8 @@ export function PositionDialog({
                 <span className="font-medium tabular-nums">
                   {t("inv.lots.summary", {
                     n: summary.quantity,
-                    avg: formatCurrency(summary.averageBuyPrice, currency),
-                    total: formatCurrency(summary.totalCost, currency)
+                    avg: paymentCurrency(summary.averageBuyPrice, currency),
+                    total: paymentCurrency(summary.totalCost, currency)
                   })}
                 </span>
               )}
@@ -313,7 +313,7 @@ export function PositionDialog({
               value={source} onChange={event => setSource(event.target.value)}>
               <option value="">{t("buy.skip")}</option>
               {source && !account && <option value={source} disabled>{t("buy.unavailable")}</option>}
-              {accounts.map(a => <option key={a.id} value={a.id}>{a.name} · {formatCurrency(a.balance, "RUB")}</option>)}
+              {accounts.map(a => <option key={a.id} value={a.id}>{a.name} · {paymentCurrency(a.balance, "RUB")}</option>)}
             </select>
             <p className="text-xs text-muted-foreground">{t("buy.help")}</p>
             {debit && cost > 0 && (
@@ -322,10 +322,10 @@ export function PositionDialog({
                 <input type="hidden" name="expectedBalance" value={account.balance} />
                 <input type="hidden" name="confirmTicker" value={ticker ?? ""} />
                 {cost > account.balance ? <p className="text-destructive">{t("buy.short")}</p> : <>
-                  <p className="num font-semibold">{t("buy.left", { sum: formatCurrency(account.balance - cost, "RUB") })}</p>
+                  <p className="num font-semibold">{t("buy.left", { sum: paymentCurrency(account.balance - cost, "RUB") })}</p>
                   <label className="flex min-h-11 items-center gap-2">
                     <input type="checkbox" className="size-5 shrink-0 accent-primary" required name="confirmedCost" value={cost} />
-                    {t("buy.confirm", { sum: formatCurrency(cost, "RUB") })}
+                    {t("buy.confirm", { sum: paymentCurrency(cost, "RUB") })}
                   </label>
                 </>}
               </div>

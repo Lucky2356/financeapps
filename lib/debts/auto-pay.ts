@@ -24,12 +24,21 @@ export type AutoPayLiability = {
   autoPay?: boolean;
   paymentAccountId?: string;
   paymentCategoryId?: string;
-  /** YYYY-MM of the last auto-posted payment. */
+  /** Derived, in debt currency before conversion for the forecast. */
   remainingDue?: number;
+  futureDue?: Record<string, number>;
+  /** YYYY-MM of the last posted payment. */
   lastPaidMonth?: string;
   /** ISO date the owner marked the debt as repaid — nothing is posted after that. */
   settledAt?: string;
 };
+
+export function unpaidForMonth(debt: AutoPayLiability, key: string, current: string) {
+  if (key === debt.lastPaidMonth) return 0;
+  return key === current
+    ? (debt.remainingDue ?? debt.minPayment)
+    : (debt.futureDue?.[key] ?? debt.minPayment);
+}
 
 export function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -43,7 +52,10 @@ export function effectiveDueDay(dueDay: number, date: Date): number {
 
 /** The amount to post — never more than what is still owed. */
 export function paymentAmount(liability: AutoPayLiability, current = false): number {
-  const amount = Math.min(current ? liability.remainingDue ?? liability.minPayment : liability.minPayment, liability.balance);
+  const amount = Math.min(
+    current ? (liability.remainingDue ?? liability.minPayment) : liability.minPayment,
+    liability.balance
+  );
   return roundMoney(amount);
 }
 

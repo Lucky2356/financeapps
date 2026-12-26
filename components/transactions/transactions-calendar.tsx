@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useApiPageData } from "@/hooks/use-api-page-data";
 import { plannedExpenseByDay, plannedOnDay } from "@/lib/calendar/planned";
 import type { TransactionsPageData } from "@/lib/data";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { formatCurrency } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/catalog";
 import { useI18n } from "@/lib/i18n/context";
@@ -44,6 +45,7 @@ const EMPTY_TX = { transactions: [] } as unknown as TransactionsPageData;
 const EMPTY_FORECAST = { events: [] } as unknown as ForecastData;
 
 export function TransactionsCalendar() {
+  const hidden = useAmountsHidden();
   const { t, locale } = useI18n();
   const now = new Date();
   const todayKey = dayKey(now.getFullYear(), now.getMonth(), now.getDate());
@@ -148,7 +150,7 @@ export function TransactionsCalendar() {
             const key = dayKey(cursor.year, cursor.month, day);
             const cell = byDay.get(key);
             const plan = planned.get(key);
-            const heat = cell ? Math.min(cell.expense / maxExpense, 1) : 0;
+            const heat = cell && !hidden ? Math.min(cell.expense / maxExpense, 1) : 0;
             return (
               <button
                 key={key}
@@ -172,11 +174,11 @@ export function TransactionsCalendar() {
                 <span>{day}</span>
                 {cell && cell.expense > 0 ? (
                   <span className="mt-0.5 text-[10px] leading-none tabular-nums text-foreground">
-                    {compact(cell.expense, locale, t)}
+                    {hidden ? "••••" : compact(cell.expense, locale, t)}
                   </span>
                 ) : plan ? (
                   <span className="mt-0.5 text-[10px] leading-none tabular-nums text-muted-foreground/70">
-                    {compact(plan, locale, t)}
+                    {hidden ? "••••" : compact(plan, locale, t)}
                   </span>
                 ) : null}
                 {cell && cell.income > 0 ? (

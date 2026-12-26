@@ -26,6 +26,7 @@
 // удалили, слияние оставляет строку и заносит случай в спорные. Лишняя строка
 // видна, и её удалят второй раз за секунду; пропавшая правка не видна никак.
 
+import { checkMoneyMerge } from "@/lib/sync/check-money-merge";
 import { combinePurchases } from "@/lib/sync/portfolio-merge";
 import { checkUnbasedSales, reconcileSales } from "@/lib/sync/reconcile-sales";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
@@ -388,6 +389,7 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book, conflicts: Row
 export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeReport {
   const conflicts: RowConflict[] = [];
   if (!base) checkUnbasedSales(mine, theirs);
+  checkMoneyMerge(base, mine, theirs);
   const mineMarks = tombstones(mine);
   const theirsMarks = tombstones(theirs);
 

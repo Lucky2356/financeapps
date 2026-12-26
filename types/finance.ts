@@ -214,6 +214,7 @@ export type TransactionRow = {
    * оплачен иначе, и автоплатёж его повторять не должен (см. reopenPaidMonth).
    */
   autoPaid?: boolean;
+  origin?: "statement" | "reconciliation";
   /**
    * На сколько этот платёж уменьшил долг, в валюте долга. Долг не уходит ниже
    * нуля, и переплата снимает с него только остаток — удаление платежа
@@ -298,8 +299,10 @@ export type LiabilityRow = {
   paymentCategoryId?: string;
   /** Derived for the debt list only. */
   paymentCategoryName?: string;
-  /** YYYY-MM of the last auto-posted payment — keeps posting idempotent. */
+  /** Derived, in debt currency before conversion for the forecast. */
   remainingDue?: number;
+  futureDue?: Record<string, number>;
+  /** YYYY-MM of the last posted payment. */
   lastPaidMonth?: string;
   /**
    * ISO date the owner marked the debt as repaid. A settled debt keeps its

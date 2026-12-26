@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.17.1",
+    "date": "2026-12-26",
+    "summary": "More reliable balances during sync, clearer payment forecasts and precise purchase confirmations.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "If two devices independently archive the same account, import overlapping statements, reconcile the same balance or withdraw more than a goal holds, merging pauses. Both versions are kept and the app explains why."
+          },
+          {
+            "lead": "Transactions.",
+            "text": "Choosing a different expense during conflict resolution updates the balance. A second window takes the first window’s saved changes into account."
+          },
+          {
+            "lead": "Loans.",
+            "text": "Reducing an automatic payment leaves the difference in the forecast. Payments dated next month count toward that month without a second debit."
+          },
+          {
+            "lead": "Calendar and investments.",
+            "text": "Privacy mode now masks daily spending. Purchase and reversal confirmations show the exact debit including cents."
+          },
+          {
+            "lead": "Before updating.",
+            "text": "Save a backup on each device. If existing balances disagree, check them against your statement. Updating does not automatically rewrite earlier transactions."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.17.0",
     "date": "2026-12-22",
     "summary": "A faster ledger, clearer investment history and more legible forms at large text sizes.",
@@ -310,35 +343,6 @@
           {
             "lead": "Investments.",
             "text": "The dividend tracker and portfolio convert payments to the same currency and use the same twelve-month period."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.14.0",
-    "date": "2026-12-17",
-    "summary": "Faster navigation, account transfers and more accurate financial reports.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Home.",
-            "text": "Jump to categories, compare shares and open the monthly ledger."
-          },
-          {
-            "lead": "Accounts.",
-            "text": "Find and sort accounts or start a transfer. Swipe a transaction left to edit it."
-          },
-          {
-            "lead": "Investments.",
-            "text": "Sort positions on mobile. Daily change uses the previous close. Sale proceeds credit the account without inflating monthly income."
-          },
-          {
-            "lead": "Currencies.",
-            "text": "Reports respect the entered amount in the reporting currency. Future transactions are converted before adding them up."
           }
         ]
       }

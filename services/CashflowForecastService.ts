@@ -1,3 +1,4 @@
+import { unpaidForMonth } from "@/lib/debts/auto-pay";
 import type { TransactionType } from "@/types/enums";
 import { addDays, differenceInCalendarDays, format, isAfter, isBefore, startOfDay } from "date-fns";
 import { enUS, ru } from "date-fns/locale";
@@ -199,10 +200,9 @@ export class CashflowForecastService {
         // в сам день срока) — второй раз он деньги не забирает. Раньше
         // «Можно тратить» и «До зарплаты» вычитали его снова: внёс кредит
         // заранее — и на сегодня «перерасход».
-        if (liability.lastPaidMonth === format(date, "yyyy-MM")) continue;
-
-        const amount = roundMoney(Math.min(month === 0 ? liability.remainingDue ?? liability.minPayment : liability.minPayment, outstanding));
-        if (amount <= 0) break;
+        const remaining = unpaidForMonth(liability, format(candidate,"yyyy-MM"),format(today,"yyyy-MM"));
+        const amount = roundMoney(Math.min(remaining, outstanding));
+        if (amount <= 0) continue;
         outstanding = roundMoney(outstanding - amount);
 
         events.push({

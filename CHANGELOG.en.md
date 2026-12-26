@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.17.1] — 2026-12-26
+
+More reliable balances during sync, clearer payment forecasts and precise purchase confirmations.
+
+### Fixed
+- **Sync.** If two devices independently archive the same account, import overlapping statements, reconcile the same balance or withdraw more than a goal holds, merging pauses. Both versions are kept and the app explains why.
+- **Transactions.** Choosing a different expense during conflict resolution updates the balance. A second window takes the first window’s saved changes into account.
+- **Loans.** Reducing an automatic payment leaves the difference in the forecast. Payments dated next month count toward that month without a second debit.
+- **Calendar and investments.** Privacy mode now masks daily spending. Purchase and reversal confirmations show the exact debit including cents.
+- **Before updating.** Save a backup on each device. If existing balances disagree, check them against your statement. Updating does not automatically rewrite earlier transactions.
+
 ## [2.17.0] — 2026-12-22
 
 A faster ledger, clearer investment history and more legible forms at large text sizes.

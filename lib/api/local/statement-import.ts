@@ -189,6 +189,7 @@ export function importCsvRows(state: LocalState, body: unknown) {
         },
         "POST"
       );
+      created.origin = "statement";
       added.push(created);
       suggester?.prepend(created);
       transactionIds.push(created.id);

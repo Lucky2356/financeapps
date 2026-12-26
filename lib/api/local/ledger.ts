@@ -200,6 +200,7 @@ export function upsertTransaction(
     id: method === "PUT" && input.id ? input.id : occurrence ?? id("tx"),
     amount,
     ...(original ? { original } : {}),
+    ...(previous?.origin ? { origin: previous.origin } : {}),
     ...(previous?.transferRate ? { transferRate: previous.transferRate } : {}),
     type,
     // The calendar day, always stored the same way — see storedTransactionDate.
@@ -306,7 +307,7 @@ function checkTransferEdit(
  * одну трату — перевод в итоги не входит. Теперь вторая половина получает ту
  * же сумму (между валютами — по тому же курсу, что был у пары) и ту же дату.
  */
-function keepTransferInStep(state: LocalState, previous: TransactionRow, edited: TransactionRow) {
+export function keepTransferInStep(state: LocalState, previous: TransactionRow, edited: TransactionRow) {
   const key = transferKeyOf(previous);
   if (!key) return;
   const partner = state.transactions.find(
@@ -463,6 +464,7 @@ export function reconcileAccount(state: LocalState, body: unknown) {
     },
     "POST"
   );
+  tx.origin = "reconciliation";
   return { recorded: true, id: tx.id, difference };
 }
 
