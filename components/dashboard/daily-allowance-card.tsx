@@ -115,7 +115,7 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
             </span>
           </div>
           <p className="text-xs font-medium text-muted-foreground">{t("allow.how")}</p>
-          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+          <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,45%)] gap-x-2 gap-y-1 text-sm tabular-nums [overflow-wrap:anywhere]">
             <dt className="text-muted-foreground">
               {data.incomeSource === "average" ? t("allow.incomeAverage") : t("allow.income")}
             </dt>
@@ -140,7 +140,14 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
             <dd className="text-right font-medium">{money(data.budget)}</dd>
             <dt className="text-muted-foreground">{t("allow.days")}</dt>
             <dd className="text-right">{data.daysLeft}</dd>
+            <dt className="text-muted-foreground">{t("allow.share")}</dt>
+            <dd className="text-right">{money(data.perDay)}</dd>
+            <dt className="text-muted-foreground">{t("allow.deduct")}</dt>
+            <dd className="text-right">{minus(data.spentToday)}</dd>
+            <dt className="border-t pt-2 font-medium">{t(data.leftToday < 0 ? "allow.excess" : "allow.remaining")}</dt>
+            <dd className="border-t pt-2 text-right font-semibold">{money(Math.abs(data.leftToday))}</dd>
           </dl>
+          <p className="text-xs text-muted-foreground">{t("allow.distinction")}</p>
           {data.incomeSource === "average" ? (
             <p className="text-xs text-muted-foreground">{t("allow.byAverage")}</p>
           ) : null}

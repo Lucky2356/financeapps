@@ -133,9 +133,9 @@ export function DashboardClient({
   const spending = useMemo(() => (
     <div className="grid items-start gap-2 lg:grid-cols-2 lg:gap-3 [&>*:only-child]:col-span-full">
       <DailyAllowanceCard currency={data.currency} />
-      <PaydayCard currency={data.currency} />
+      {data.hasAccounts && <PaydayCard currency={data.currency} />}
     </div>
-  ), [data.currency]);
+  ), [data.currency, data.hasAccounts]);
   // Each widget's rendered content; null when its own precondition isn't met.
   const widgets = useMemo<Record<DashboardWidget, ReactNode>>(
     () => ({
@@ -228,8 +228,14 @@ export function DashboardClient({
     [data, forecast, ready, forecastReady, t, inlineAllowance, includeTransfers, spending, reportLinks, recaps]
   );
 
+  const starting = ready && data.hasAccounts === false && data.hasEntries === false;
+  const setup = ready && (
+    <SetupChecklist hasAccounts={!!data.hasAccounts} hasEntries={!!data.hasEntries} />
+  );
+
   return (
     <>
+      {starting && setup}
       <BankSuggestionsCard currency={data.currency} />
       {isHidden(layout, "overview") && reportLinks}
       {layout.order.map((widget) => {
@@ -244,9 +250,7 @@ export function DashboardClient({
         <DistributeCashflow freeCashflowLabel={freeCash.value} />
       ) : null}
 
-      {/* Setup hints and layout controls sit after the content: the top of the
-          screen belongs to the money, not to a checklist. */}
-      <SetupChecklist />
+      {!starting && setup}
 
       <div className="flex justify-end">
         <CustomizeDialog layout={layout} onChange={persist} />

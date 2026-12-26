@@ -83,7 +83,7 @@ export function PaydayPicker({
 }) {
   const { t, locale } = useI18n();
   const id = useId();
-  const [mode, setMode] = useState<Mode>(value?.kind ?? "auto");
+  const [mode, setMode] = useState<Mode>(value?.kind ?? (detected ? "auto" : "monthly"));
   const [days, setDays] = useState<PaydayDay[]>(
     value?.kind === "monthly" ? value.days : (detected ?? [])
   );

@@ -1,5 +1,43 @@
 [
   {
+    "version": "2.18.0",
+    "date": "2026-12-26",
+    "summary": "How much can you spend until payday? Enter your card balance and pick a payday. The first forecast no longer needs an income history.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "First launch.",
+            "text": "An empty home screen starts with account setup. Set up budgets, goals, security and sync later. Selected accounts are saved together."
+          },
+          {
+            "lead": "Quick entry.",
+            "text": "Pick a category with one tap below the category field. Recent categories come first. Check the amount, account and category before saving."
+          },
+          {
+            "lead": "Home.",
+            "text": "Tap net worth for a breakdown. Expand the daily budget or payday forecast to check the calculation. The monthly budget and the amount available until payday may differ."
+          }
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Updating from 2.9.0.",
+            "text": "This release includes fixes for sync, transfers, loans, goals and investments from the preview builds. Merging pauses if a conflict cannot be safely resolved."
+          },
+          {
+            "lead": "Before updating.",
+            "text": "Back up each device. Update all devices before syncing. Check existing discrepancies against your bank statement."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.17.2",
     "date": "2026-12-26",
     "summary": "Changes on both devices are checked before accounts, transactions, savings goals and loans are merged.",
@@ -313,40 +351,6 @@
           {
             "lead": "First launch.",
             "text": "Joining another device no longer prompts you to start from scratch again."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.0",
-    "date": "2026-12-18",
-    "summary": "Improved calculations and mobile navigation.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Sync.",
-            "text": "Purchases of the same security on two devices are combined. Scheduled debt payments count once per month."
-          },
-          {
-            "lead": "Debts and currencies.",
-            "text": "Forecasts reserve the unpaid part of an instalment. Frequent transactions respect account currency. Corrected subscription totals, deductions and dividends."
-          },
-          {
-            "lead": "Investments.",
-            "text": "Undo a sale and its cash credit together in the investment log."
-          }
-        ]
-      },
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Interface.",
-            "text": "Open all tabs in Ledger and Plans, expand account totals by type, and keep quick entry actions clear of form fields."
           }
         ]
       }

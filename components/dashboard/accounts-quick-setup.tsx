@@ -52,17 +52,17 @@ export function AccountsQuickSetup({
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
-    if (picked.length === 0) return;
+    if (busy || picked.length === 0) return;
     setBusy(true);
     try {
-      // По одному, а не разом: порядок в списке счетов — тот, что на экране.
-      for (const row of picked) {
-        await apiClient.post("/accounts", {
+      await apiClient.post("/accounts", {
+        action: "setup",
+        rows: picked.map((row) => ({
           name: row.name.trim(),
           type: row.type,
           balance: row.balance.replace(",", ".").replace(/\s/g, "") || "0"
-        });
-      }
+        }))
+      });
       toast.success(t("aqs.done", { count: picked.length }));
       onOpenChange(false);
     } catch (error) {
@@ -100,6 +100,7 @@ export function AccountsQuickSetup({
               />
               <span />
               <Input
+                autoFocus={index === 0}
                 inputMode="decimal"
                 placeholder={t("aqs.balance")}
                 value={row.balance}

@@ -1,11 +1,14 @@
 "use client";
 
-import { PiggyBank, TrendingDown, TrendingUp, WalletCards, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, PiggyBank, TrendingDown, TrendingUp, WalletCards, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { HealthGauge } from "@/components/charts/health-gauge";
 import { metricDetail, metricTitle } from "@/components/metric-text";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NetWorthBreakdownCard } from "@/components/dashboard/net-worth-breakdown";
+import { Expand } from "@/components/ui/expand";
 import { HeroCard } from "@/components/ui/hero-card";
 import { StatGrid } from "@/components/ui/stat-grid";
 import { StatTile, type StatTone } from "@/components/ui/stat-tile";
@@ -63,6 +66,7 @@ export function DashboardOverview({
   includeTransfers?: boolean;
 }) {
   const { t } = useI18n();
+  const [explain, setExplain] = useState(false);
   const healthTone =
     data.health.score >= 75 ? "good" : data.health.score >= 50 ? "warning" : "critical";
 
@@ -112,16 +116,30 @@ export function DashboardOverview({
   return (
     <section className="space-y-2 sm:space-y-3">
       {/* The one painted card in the app — the home screen's privilege. */}
+      <div className="relative">
       <HeroCard
         variant="accent"
         label={t("dash.netWorth")}
         value={formatCurrency(data.netWorth, data.currency)}
         caption={t("dash.netWorthDesc")}
+        action={!loading && (
+          <button type="button" className="inline-flex min-h-9 items-center gap-1 text-sm font-medium after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring" aria-expanded={explain}
+            onClick={()=>setExplain(!explain)}>
+            {t("dash.explain")} <ChevronDown aria-hidden className={explain ? "size-4 rotate-180" : "size-4"}/>
+          </button>
+        )}
         changePercent={changePercent}
         trend={trend}
         loading={loading}
       />
 
+      <Expand open={explain && !loading}>
+        <div className="rounded-b-xl bg-card px-3 pb-3 pt-px text-sm" data-testid="capital-details">
+          <NetWorthBreakdownCard breakdown={data.netWorthBreakdown} currency={data.currency} showZero />
+          <p className="mt-3 text-xs text-muted-foreground">{t("dash.formula")}</p>
+        </div>
+      </Expand>
+      </div>
       {afterCapital}
       <StatGrid title={t("dash.widget.overview")} actions={reportLinks}>
         {tiles.map((tile) => (

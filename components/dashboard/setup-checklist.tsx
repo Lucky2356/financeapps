@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, Plus, Sparkles, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Plus, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/client";
@@ -15,8 +15,6 @@ import { accountService, serverAccount } from "@/lib/vault/runtime";
 const STORAGE_KEY = "setup-checklist-dismissed-v1";
 
 type Counts = {
-  accounts: number;
-  transactions: number;
   budgets: number;
   goals: number;
   password: boolean;
@@ -24,13 +22,20 @@ type Counts = {
 };
 
 // Tracks the first-setup progress from real data and guides the next action.
-// Auto-hides once every step is done (or when dismissed).
+// Secondary setup options stay collapsed until requested.
 //
 // Резервной копии здесь нет. Полоса «копии нет» над главной тоже убрана — по
 // просьбе владельца: предупреждение без крестика, висящее над каждым запуском,
 // мешало больше, чем помогало. Копия живёт в настройках, там же — копии по
 // расписанию.
-export function SetupChecklist() {
+export function SetupChecklist({
+  hasAccounts,
+  hasEntries
+}: {
+  hasAccounts: boolean;
+  hasEntries: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
   const dataVersion = useDataVersion();
   const { t } = useI18n();
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -45,37 +50,29 @@ export function SetupChecklist() {
     }
   });
 
-  const loadCounts = useCallback(async () => {
-    const [accounts, transactions, budgets, goals, password, link] = await Promise.all([
-      apiClient.get("/accounts").catch(() => null),
-      apiClient.get("/transactions").catch(() => null),
+  // The next step only needs the dashboard data. Defer the four
+  // optional checks until the user actually opens the list.
+  useEffect(() => {
+    if (dismissed || !expanded) return;
+    let cancelled = false;
+    void Promise.all([
       apiClient.get("/budgets").catch(() => null),
       apiClient.get("/goals").catch(() => null),
       accountService.hasPassword().catch(() => false),
       serverAccount.link().catch(() => null)
-    ]);
-    setCounts({
-      accounts: accounts?.accounts.length ?? 0,
-      transactions: transactions?.pagination.total ?? transactions?.transactions.length ?? 0,
-      budgets: budgets?.budgets.filter((b) => b.limitAmount > 0).length ?? 0,
-      goals: goals?.goals.length ?? 0,
-      password,
-      synced: link !== null
+    ]).then(([budgets, goals, password, link]) => {
+      if (!cancelled)
+        setCounts({
+          budgets: budgets?.budgets.filter((b) => b.limitAmount > 0).length ?? 0,
+          goals: goals?.goals.length ?? 0,
+          password,
+          synced: link !== null
+        });
     });
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      if (!cancelled) await loadCounts();
-    })();
     return () => {
       cancelled = true;
     };
-    // Книга меняется и без нашего участия: её приносит синхронизация с другого
-    // устройства. Без этой зависимости счётчики остаются теми, что прочитаны при
-    // открытии, — и спорят с соседним экраном, читающим ту же книгу.
-  }, [loadCounts, dataVersion]);
+  }, [expanded, dismissed, dataVersion]);
 
   async function loadSampleData() {
     setLoadingSample(true);
@@ -94,56 +91,36 @@ export function SetupChecklist() {
     }
   }
 
-  if (dismissed || !counts) return null;
+  if (dismissed) return null;
 
   const steps = [
     {
-      // Не в раздел «Счета» с формой на один счёт, а сразу — галочками.
-      done: counts.accounts > 0,
-      title: t("sc.s1.title"),
-      desc: t("sc.s1.desc"),
-      action: "accounts" as const
-    },
-    {
-      done: counts.transactions > 0,
-      title: t("sc.s2.title"),
-      desc: t("sc.s2.desc"),
-      action: "quick-add" as const
-    },
-    {
-      done: counts.budgets > 0,
+      done: !!counts?.budgets,
       title: t("sc.s3.title"),
       desc: t("sc.s3.desc"),
-      cta: t("sc.s3.cta"),
       href: "/budgets" as const
     },
     {
-      done: counts.goals > 0,
+      done: !!counts?.goals,
       title: t("sc.s4.title"),
       desc: t("sc.s4.desc"),
-      cta: t("sc.s4.cta"),
       href: "/goals" as const
     },
     // Пароль и второе устройство — по желанию, и поэтому здесь, а не на первом
     // экране: первый запуск больше не спрашивает о пароле, но напомнить стоит.
     {
-      done: counts.password,
+      done: counts?.password,
       title: t("sc.s5.title"),
       desc: t("sc.s5.desc"),
-      cta: t("sc.s5.cta"),
       href: "/settings?section=security" as const
     },
     {
-      done: counts.synced,
+      done: counts?.synced,
       title: t("sc.s6.title"),
       desc: t("sc.s6.desc"),
-      cta: t("sc.s6.cta"),
       href: "/settings?section=sync" as const
     }
   ];
-  const doneCount = steps.filter((s) => s.done).length;
-  if (doneCount === steps.length) return null;
-
   function dismiss() {
     try {
       localStorage.setItem(STORAGE_KEY, "true");
@@ -153,85 +130,89 @@ export function SetupChecklist() {
     setDismissed(true);
   }
 
+  const first = !hasAccounts;
   return (
-    <div className="rounded-lg border border-primary/30 bg-primary/[0.06] p-5">
-      {/* Wraps on a narrow screen: "Загрузить демо-данные" does not fit next to
-          the heading on a phone and would otherwise push the page sideways. */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">{t("sc.title")}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("sc.progress", { done: doneCount, total: steps.length })}
-          </p>
-        </div>
-        {/* ml-auto keeps the actions on the right when they wrap under the heading. */}
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          {counts.accounts === 0 && counts.transactions === 0 ? (
+    <section data-testid="setup-guide" className="rounded-2xl border bg-card p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-muted-foreground">{t("sc.title")}</h3>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-my-1"
+          onClick={dismiss}
+          aria-label={t("sc.dismiss")}
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
+      {(first || !hasEntries) && (
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="min-w-0 flex-1 basis-52">
+            <h4 className="text-lg font-semibold">{t(first ? "sc.s1.title" : "sc.s2.title")}</h4>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t(first ? "sc.firstHint" : "sc.entryHint")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void loadSampleData()}
-              disabled={loadingSample}
+              className="min-h-11"
+              onClick={() =>
+                first ? setSettingUp(true) : window.dispatchEvent(new Event("quick-add-open"))
+              }
             >
-              <Sparkles className="size-3.5" />
-              {loadingSample ? t("set.data.loading") : t("set.data.loadSample")}
+              <Plus className="size-4" />
+              {t(first ? "sc.s1.quick" : "common.add")}
             </Button>
-          ) : null}
-          <Button variant="ghost" size="icon" onClick={dismiss} aria-label={t("sc.dismiss")}>
-            <X className="size-4" />
-          </Button>
+            {first && !hasEntries && (
+              <Button
+                variant="ghost"
+                onClick={() => void loadSampleData()}
+                disabled={loadingSample}
+              >
+                {loadingSample ? t("set.data.loading") : t("set.data.loadSample")}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
-      {/* Only what is still open is listed: a finished step has nothing left to
-          do, and five rows of mostly struck-through text used to fill the whole
-          phone screen ahead of the balance. The count above keeps the progress. */}
-      <div className="mt-4 grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,max(16rem,48%)),1fr))]">
-        {steps.map((step, index) =>
-          step.done ? null : (
-            <div
-              key={index}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card p-3 text-sm"
-            >
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                {index + 1}
-              </span>
-              <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                <p className="font-medium">{step.title}</p>
-                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{step.desc}</p>
+      )}
+      {!first && (
+        <>
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-medium text-primary"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {t("sc.optional")}
+            <ChevronDown className={expanded ? "size-4 rotate-180" : "size-4"} />
+          </button>
+          {expanded &&
+            (!counts ? (
+              <p role="status">{t("loading.generic")}</p>
+            ) : steps.every((step) => step.done) ? (
+              <p className="text-sm">{t("sc.finished")}</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {steps
+                  .filter((step) => !step.done)
+                  .map((step) => (
+                    <Link
+                      key={step.href}
+                      href={step.href}
+                      className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-3 text-sm hover:bg-muted"
+                    >
+                      <div>
+                        <p className="font-medium">{step.title}</p>
+                        <p className="text-xs text-muted-foreground">{step.desc}</p>
+                      </div>
+                      <ArrowRight className="size-4 shrink-0" />
+                    </Link>
+                  ))}
               </div>
-              {step.action === "accounts" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="ml-auto shrink-0"
-                  onClick={() => setSettingUp(true)}
-                >
-                  <Plus className="size-3.5" />
-                  {t("sc.s1.quick")}
-                </Button>
-              ) : step.action === "quick-add" ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="ml-auto shrink-0"
-                  onClick={() => window.dispatchEvent(new Event("quick-add-open"))}
-                >
-                  <Plus className="size-3.5" />
-                  {t("common.add")}
-                </Button>
-              ) : (
-                <Button asChild size="sm" variant="outline" className="ml-auto shrink-0">
-                  <Link href={step.href ?? "/"}>
-                    {step.cta}
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                </Button>
-              )}
-            </div>
-          )
-        )}
-      </div>
+            ))}
+        </>
+      )}
       <AccountsQuickSetup open={settingUp} onOpenChange={setSettingUp} />
-    </div>
+    </section>
   );
 }

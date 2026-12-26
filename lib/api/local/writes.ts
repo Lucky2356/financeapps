@@ -226,6 +226,20 @@ export const STATE_WRITES = {
   "/transactions/delete": ({ state, body }: WriteRequest) => deleteRows(state, body),
   "/accounts": byAction(
     {
+      // One working copy and one save. An invalid second balance or a failed
+      // write must not create the first account again on the next attempt.
+      setup: ({ state, body }: WriteRequest) => {
+        const rows = (body as { rows?: unknown }).rows;
+        if (!Array.isArray(rows) || !rows.length || rows.length > 3)
+          throw new Error(apiText("api.edit.stale"));
+        for (const row of rows) {
+          if (!row || typeof row.name !== "string" || !row.name.trim() ||
+              !["DEBIT_CARD", "CASH", "SAVINGS"].includes(row.type))
+            throw new Error(apiText("api.edit.stale"));
+          upsertAccount(state, { name: row.name, type: row.type, balance: row.balance }, "POST");
+        }
+        return { created: rows.length };
+      },
       reconcile: ({ state, body }: WriteRequest) => reconcileAccount(state, body),
       archive: ({ state, body }: WriteRequest) => archiveAccount(state, body)
     },

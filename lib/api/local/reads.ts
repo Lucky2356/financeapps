@@ -410,7 +410,7 @@ export const STATE_READS = {
   "/month-recap": monthRecap,
   "/allowance": ({ state }: ReadRequest) => allowancePage(countingState(inBase(state), false)),
   "/dashboard": ({ state, searchParams }: ReadRequest) =>
-    dashboardPage(countingState(inBase(state), searchParams.get("transfers") === "1")),
+    dashboardPage(countingState(inBase(state), searchParams.get("transfers") === "1"), state.transactions.length > 0),
   "/settings": ({ state }: ReadRequest) => settingsPage(state),
   "/import": ({ state }: ReadRequest) => importReferences(state),
   "/investments/payouts": ({ state }: ReadRequest) => payoutsPage(state),

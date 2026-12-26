@@ -18,6 +18,7 @@ export function HeroCard({
   label,
   value,
   caption,
+  action,
   changePercent,
   changeLabel,
   trend,
@@ -30,6 +31,7 @@ export function HeroCard({
   label: string;
   value: string;
   caption?: string;
+  action?: React.ReactNode;
   /** Change against the start of the trend window; omitted when unknown. */
   changePercent?: number | null;
   /** Text shown in the badge instead of a percentage (e.g. "69%"). */
@@ -121,6 +123,8 @@ export function HeroCard({
           {caption}
         </p>
       ) : null}
+
+      {action}
 
       {!loading && typeof progress === "number" ? (
         <div

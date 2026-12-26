@@ -186,7 +186,7 @@ export function allowancePage(state: LocalState): Allowance {
   });
 }
 
-export async function dashboardPage(state: LocalState): Promise<DashboardData> {
+export async function dashboardPage(state: LocalState, hasEntries = state.transactions.length > 0): Promise<DashboardData> {
   // Every figure on this screen is expressed in the app's currency, so the
   // sign printed beside it is that one — not the rouble the module-level
   // constant assumes.
@@ -219,6 +219,8 @@ export async function dashboardPage(state: LocalState): Promise<DashboardData> {
   return {
     source: "database",
     currency: state.currency,
+    hasAccounts: state.accounts.some((account) => !account.isArchived),
+    hasEntries,
     metrics: [
       {
         key: "totalBalance",

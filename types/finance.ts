@@ -89,6 +89,8 @@ export type NetWorthPoint = {
 };
 
 export type DashboardData = {
+  hasAccounts?: boolean;
+  hasEntries?: boolean;
   source: DataSource;
   currency: string;
   metrics: MetricCard[];

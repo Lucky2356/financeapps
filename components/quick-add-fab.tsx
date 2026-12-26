@@ -43,7 +43,7 @@ import { Input } from "@/components/ui/input";
 import { FieldLabel } from "@/components/ui/field-label";
 import { Label } from "@/components/ui/label";
 
-import type { AccountOption, CategoryOption } from "@/components/quick-add-fab/helpers";
+import { categoryShortcuts, type AccountOption, type CategoryOption } from "@/components/quick-add-fab/helpers";
 import {
   CashbackHint,
   CleanedDescriptionNote,
@@ -120,6 +120,7 @@ export function QuickAddFab({
     changeType,
     pickCategory
   } = form;
+  const shortcuts = open && !splitParts.length ? categoryShortcuts(filteredCategories, form.ledger, type) : [];
   const sourceCurrency = activeAccounts.find(a => a.id === accountId)?.currency;
   const { openDialog, scanReceipt } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
@@ -227,6 +228,18 @@ export function QuickAddFab({
                     ))}
                   </SelectContent>
                 </Select>
+                {shortcuts.length > 0 && (
+                  <div className="flex min-w-0 gap-1.5" role="group" aria-label={t("qa.shortcut")} data-testid="quick-categories">
+                    {shortcuts.map(c => (
+                      <button key={c.id} type="button" aria-pressed={categoryId === c.id} title={c.label}
+                        onClick={() => pickCategory(c.id)}
+                        className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-lg bg-muted/60 px-2 text-xs font-medium transition-colors hover:bg-muted aria-pressed:bg-primary/15 aria-pressed:text-primary focus-visible:ring-2 focus-visible:ring-ring">
+                        <span className="size-2 shrink-0 rounded-full" aria-hidden style={{backgroundColor:c.color}}/>
+                        <span className="truncate">{c.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {autoSuggested ? (
                   <p className="text-xs text-primary">{t("tx.dialog.autoSuggested")}</p>
                 ) : null}

@@ -10,10 +10,12 @@ import type { NetWorthBreakdown } from "@/types/finance";
 // user see what their capital is actually made of, not just the headline number.
 export function NetWorthBreakdownCard({
   breakdown,
-  currency
+  currency,
+  showZero = false
 }: {
   breakdown: NetWorthBreakdown;
   currency: string;
+  showZero?: boolean;
 }) {
   const { t } = useI18n();
   const items = [
@@ -39,14 +41,14 @@ export function NetWorthBreakdownCard({
       negative: false
     },
     { key: "debts", label: t("nav.debts"), value: breakdown.debts, icon: Landmark, negative: true }
-  ].filter((item) => item.value !== 0);
+  ].filter((item) => showZero || item.value !== 0);
 
   if (items.length === 0) return null;
 
   return (
     <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
       {items.map((item) => (
-        <div key={item.key} className="rounded-lg border bg-muted/20 p-3">
+        <div key={item.key} className="min-w-0 rounded-lg border bg-muted/20 p-2.5 [overflow-wrap:anywhere]">
           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <item.icon className="size-3.5" />
             {item.label}
@@ -58,7 +60,7 @@ export function NetWorthBreakdownCard({
                 : "mt-1 text-sm font-semibold"
             }
           >
-            {item.negative ? "−" : ""}
+            {item.negative && item.value ? "−" : ""}
             {formatCurrency(item.value, currency)}
           </dd>
         </div>
