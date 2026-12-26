@@ -6,7 +6,7 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
-## [2.18.0] — 2026-12-26
+## [2.18.1] — 2026-12-26
 
 How much can you spend until payday? Enter your card balance and pick a payday. The first forecast no longer needs an income history.
 
@@ -16,6 +16,7 @@ How much can you spend until payday? Enter your card balance and pick a payday. 
 - **Home.** Tap net worth for a breakdown. Expand the daily budget or payday forecast to check the calculation. The monthly budget and the amount available until payday may differ.
 
 ### Fixed
+- **Imports and charts.** Updated CSV and chart dependencies to address two security advisories.
 - **Updating from 2.9.0.** This release includes fixes for sync, transfers, loans, goals and investments from the preview builds. Merging pauses if a conflict cannot be safely resolved.
 - **Before updating.** Back up each device. Update all devices before syncing. Check existing discrepancies against your bank statement.
 

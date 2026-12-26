@@ -1,6 +1,6 @@
 [
   {
-    "version": "2.18.0",
+    "version": "2.18.1",
     "date": "2026-12-26",
     "summary": "How much can you spend until payday? Enter your card balance and pick a payday. The first forecast no longer needs an income history.",
     "kind": "features",
@@ -25,6 +25,10 @@
       {
         "title": "Fixed",
         "items": [
+          {
+            "lead": "Imports and charts.",
+            "text": "Updated CSV and chart dependencies to address two security advisories."
+          },
           {
             "lead": "Updating from 2.9.0.",
             "text": "This release includes fixes for sync, transfers, loans, goals and investments from the preview builds. Merging pauses if a conflict cannot be safely resolved."
