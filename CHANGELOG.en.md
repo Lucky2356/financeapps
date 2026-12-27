@@ -6,14 +6,14 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
-## [2.19.1] — 2026-12-27
+## [2.19.2] — 2026-12-27
 
 Transaction filters, notifications and larger text.
 
 ### Fixed
 - **Transactions.** Selecting 20, 50 or 100 rows takes effect immediately on desktop. The category menu follows the field and wraps long names. On phones the Apply button no longer covers the controls.
 - **Notifications.** A 48 × 48 close target sits inside the card below the phone status bar.
-- **Larger text.** Improved budget inputs, account and category actions, comparison dates and backup settings on narrow screens.
+- **Larger text.** Improved budget inputs, account and category actions, comparison dates, forecast filters and backup settings on narrow screens.
 
 ## [2.19.0] — 2026-12-26
 

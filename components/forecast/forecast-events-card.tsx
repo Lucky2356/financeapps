@@ -40,16 +40,16 @@ export function ForecastEventsCard({
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-col gap-3">
         <CardTitle>{t("fc.events")}</CardTitle>
-        <div className="flex min-w-0 flex-wrap gap-2">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
           <Select
             value={filter.account || ALL_OPTION}
             onValueChange={(value) =>
               setFilter({ ...filter, account: value === ALL_OPTION ? "" : value })
             }
           >
-            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-52 [&>span]:truncate" aria-label={t("fc.filterAccount")}>
+            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 [&>span]:truncate" aria-label={t("fc.filterAccount")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -67,7 +67,7 @@ export function ForecastEventsCard({
               setFilter({ ...filter, category: value === ALL_OPTION ? "" : value })
             }
           >
-            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-52 [&>span]:truncate" aria-label={t("fc.filterCategory")}>
+            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 [&>span]:truncate" aria-label={t("fc.filterCategory")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

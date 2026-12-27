@@ -107,3 +107,30 @@ test("меню категорий не прыгает после первого 
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
 });
+
+test("фильтры прогноза при крупном шрифте не сжимают заголовок", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await seedExampleData(page);
+  await openSettled(page, "/forecast");
+  const heading = page.getByText("Плановые события", { exact: true }).first();
+  await expect(heading).toBeVisible();
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("font-size", "20px", "important")
+  );
+  const filter = page.getByRole("combobox", { name: "Фильтр по категории", exact: true });
+  await expect(filter).toBeVisible();
+  await expect
+    .poll(async () =>
+      heading.evaluate(
+        (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)
+      )
+    )
+    .toBeLessThan(1.1);
+  const clipped = await filter
+    .locator("span")
+    .first()
+    .evaluate((span) => span.scrollWidth > span.clientWidth + 1);
+  expect(clipped).toBe(false);
+  await filter.click();
+  await expect(page.getByRole("option", { name: "Все категории", exact: true })).toBeVisible();
+});

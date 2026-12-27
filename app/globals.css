@@ -882,3 +882,8 @@ html [data-sonner-toaster][data-sonner-theme] {
     height: 20px;
   }
 }
+
+.forecast-panel { container-type: inline-size; }
+@container (max-width: 46rem) {
+  .forecast-panel .forecast-pair { grid-template-columns: minmax(0, 1fr); }
+}

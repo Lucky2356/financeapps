@@ -1,6 +1,6 @@
 [
   {
-    "version": "2.19.1",
+    "version": "2.19.2",
     "date": "2026-12-27",
     "summary": "Transaction filters, notifications and larger text.",
     "kind": "fixes",
@@ -18,7 +18,7 @@
           },
           {
             "lead": "Larger text.",
-            "text": "Improved budget inputs, account and category actions, comparison dates and backup settings on narrow screens."
+            "text": "Improved budget inputs, account and category actions, comparison dates, forecast filters and backup settings on narrow screens."
           }
         ]
       }
