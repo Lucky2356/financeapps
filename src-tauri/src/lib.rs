@@ -2,16 +2,27 @@ mod folder_files;
 #[cfg(desktop)]
 mod window_fit;
 
+// This fallback takes no URL, path, executable or other argument from the webview.
+// On Android updates always stay in the native installer flow.
+#[tauri::command]
+fn open_release_page() -> Result<(), String> {
+  #[cfg(desktop)]
+  {
+    open::that("https://github.com/Lucky2356/financeapps/releases/latest")
+      .map_err(|error| error.to_string())
+  }
+  #[cfg(mobile)]
+  {
+    Err("Desktop only".into())
+  }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_process::init())
-    // Opens the GitHub releases page in the system browser when auto-update
-    // can't proceed (the webview CSP blocks navigating to external URLs, so
-    // window.open does nothing on desktop).
-    .plugin(tauri_plugin_opener::init())
     // Reads public company fundamentals from smart-lab.ru for the investment
     // alert flags. Runs in Rust so the site's missing CORS headers don't block
     // it; the allowed URLs are restricted in capabilities/default.json.
@@ -49,6 +60,7 @@ pub fn run() {
     // Файлы приложения в выбранной человеком папке — копии и синхронизация
     // (folder_files.rs): вместо прав странице на всю домашнюю папку.
     .invoke_handler(tauri::generate_handler![
+      open_release_page,
       folder_files::backup_write,
       folder_files::backup_list,
       folder_files::backup_remove,

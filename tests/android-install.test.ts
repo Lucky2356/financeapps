@@ -4,19 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Главное обещание — человека не отправляют в браузер НИ ПРИ КАКОМ исходе. В
 // 2.0.0 любая заминка сети молча открывала страницу GitHub.
 
-const { core, opener, toast } = vi.hoisted(() => {
+const { core, toast } = vi.hoisted(() => {
   class FakeChannel<T> {
     onmessage: (message: T) => void = () => {};
   }
   return {
     core: { invoke: vi.fn(), Channel: FakeChannel },
-    opener: { openUrl: vi.fn() },
     toast: { loading: vi.fn(() => "t1"), success: vi.fn(), error: vi.fn() }
   };
 });
 
 vi.mock("@tauri-apps/api/core", () => core);
-vi.mock("@tauri-apps/plugin-opener", () => opener);
 vi.mock("sonner", () => ({ toast }));
 
 import { installAndroidUpdate, startAndroidUpdate } from "@/lib/updates/android";
@@ -55,7 +53,7 @@ describe("обновление на телефоне", () => {
 
     await installAndroidUpdate(update, words);
 
-    expect(opener.openUrl).not.toHaveBeenCalled();
+    expect(core.invoke.mock.calls.map(([command]) => command)).not.toContain("open_release_page");
     const [title, options] = toast.error.mock.calls[0] as [string, Record<string, unknown>];
     expect(title).toBe(words.failed);
     expect(options.description).toBe("Нет соединения с интернетом.");

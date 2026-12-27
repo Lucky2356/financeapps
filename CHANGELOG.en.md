@@ -6,7 +6,7 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
-## [2.19.4] — 2026-12-27
+## [2.19.5] — 2026-12-27
 
 Desktop filters and financial accuracy.
 
@@ -16,6 +16,7 @@ Desktop filters and financial accuracy.
 - **Desktop ledger.** Dates, categories, accounts, transaction type, search and the gear share one row. On narrow windows the gear holds any fields that do not fit, period presets, amounts, tags, page size and saved filters.
 
 ### Fixed
+- **Updates.** Removed a dependency flagged by RustSec. The fallback on desktop can only open the project’s latest stable release page.
 - **Currency payments.** Editing a payment now reflects changes to the amount in the debt currency even when the account debit stays the same. The future transaction notice values balance changes at current rates.
 - **Totals and search.** Prevented rounding drift in large ledgers, balance histories, budgets and analytics. Search now respects the exact boundaries of amounts entered in fractional thousands.
 

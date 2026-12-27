@@ -1,6 +1,6 @@
 [package]
 name = "financial-assistant"
-version = "2.19.4"
+version = "2.19.5"
 description = "Financial Assistant MVP desktop shell"
 authors = ["Financial Assistant"]
 edition = "2021"
@@ -17,7 +17,6 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-process = "2"
-tauri-plugin-opener = "2"
 # HTTP from the Rust side (no browser CORS) — used only to read public
 # smart-lab.ru fundamentals pages; the URL scope is locked down in
 # capabilities/default.json.
@@ -28,6 +27,7 @@ serde_json = "1"
 # Desktop-only plugins: neither ships an Android/iOS implementation, so they
 # must not be linked into the mobile build.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+open = "5"
 tauri-plugin-window-state = "2"
 # Ship signed raw NSIS executables only. No archive unpacking in the update path.
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }

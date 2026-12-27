@@ -64,8 +64,6 @@ export type Translate = ReturnType<typeof useI18n>["t"];
 /** Подписка-пустышка: платформа за время жизни страницы не меняется. */
 export const noSubscribe = () => () => undefined;
 
-export const RELEASES_URL = "https://github.com/Lucky2356/financeapps/releases/latest";
-
 export type Section = {
   id: string;
   label: string;

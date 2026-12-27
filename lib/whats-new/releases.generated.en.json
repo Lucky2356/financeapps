@@ -1,6 +1,6 @@
 [
   {
-    "version": "2.19.4",
+    "version": "2.19.5",
     "date": "2026-12-27",
     "summary": "Desktop filters and financial accuracy.",
     "kind": "features",
@@ -25,6 +25,10 @@
       {
         "title": "Fixed",
         "items": [
+          {
+            "lead": "Updates.",
+            "text": "Removed a dependency flagged by RustSec. The fallback on desktop can only open the project’s latest stable release page."
+          },
           {
             "lead": "Currency payments.",
             "text": "Editing a payment now reflects changes to the amount in the debt currency even when the account debit stays the same. The future transaction notice values balance changes at current rates."

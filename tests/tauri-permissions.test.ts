@@ -27,6 +27,7 @@ describe("права оболочки", () => {
     "src-tauri/capabilities/mobile.json"
   ]) {
     it(`${file}: странице нельзя удалять файлы и читать папки`, () => {
+      expect(ids(file).some(id => id.startsWith("opener:"))).toBe(false);
       expect(ids(file)).not.toContain("fs:allow-remove");
       expect(ids(file)).not.toContain("fs:allow-read-dir");
       expect(ids(file)).not.toContain("fs:allow-read-text-file");

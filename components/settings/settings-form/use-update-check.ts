@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { RELEASES_URL, withTeaser } from "@/components/settings/settings-form/model";
+import { withTeaser } from "@/components/settings/settings-form/model";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useI18n } from "@/lib/i18n/context";
 import { isAndroidShell } from "@/lib/platform/device";
@@ -91,10 +91,10 @@ export function useUpdateCheck() {
         duration: 12_000
       });
       try {
-        const { openUrl } = await import("@tauri-apps/plugin-opener");
-        await openUrl(RELEASES_URL);
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("open_release_page");
       } catch {
-        /* opener unavailable (e.g. plain local build) — nothing more to do */
+        /* native shell unavailable (e.g. plain local build) — nothing more to do */
       }
     } finally {
       setCheckingUpdate(false);
