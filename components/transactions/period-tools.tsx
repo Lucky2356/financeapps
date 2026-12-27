@@ -38,14 +38,14 @@ export function PeriodTools({
     "flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-muted active:scale-95";
   return (
     <div className="min-w-0 space-y-1">
-      <div className="flex items-center gap-1">
+      <div className="ledger-month flex items-center gap-1">
         <button className={cls} type="button" onClick={() => shift(-1)} aria-label={t("tx.prev")}>
           <ChevronLeft className="size-5" />
         </button>
         <button
           type="button"
           onClick={show}
-          className="min-h-11 min-w-0 flex-1 truncate text-sm font-semibold first-letter:uppercase"
+          className="min-h-11 min-w-0 flex-1 text-sm leading-tight [overflow-wrap:anywhere] font-semibold first-letter:uppercase"
         >
           {title}
         </button>

@@ -50,7 +50,7 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
     });
   const picker = (value: string, onChange: (next: string) => void, label: string) => (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="min-w-0 flex-1 capitalize sm:w-44 sm:flex-none" aria-label={label}>
+      <SelectTrigger className="min-w-0 capitalize sm:w-44 sm:flex-none" aria-label={label}>
         <SelectValue>
           <span className="sm:hidden">
             {new Date(`${value}-01T12:00:00`).toLocaleDateString(
@@ -77,7 +77,7 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
       {/* На телефоне заголовок — своим рядом, месяцы — следующим, поровну:
           у заголовка с flex-1 min-w-0 ряд не переносился, и выбор месяца
           ложился поверх «Сравнения месяцев». */}
-      <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0">
+      <CardHeader className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 space-y-0">
         <CardTitle className="flex w-full items-center gap-2 text-base sm:w-auto sm:min-w-0 sm:flex-1">
           <GitCompareArrows className="size-4 shrink-0" />
           {t("cmp.title")}

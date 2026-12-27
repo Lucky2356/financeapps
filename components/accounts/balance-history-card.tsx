@@ -76,7 +76,7 @@ export function BalanceHistoryCard() {
           {t("bh.title")}
         </CardTitle>
         <Select value={pick} onValueChange={setPick}>
-          <SelectTrigger className="min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label={t("bh.what")}>
+          <SelectTrigger className="min-w-0 flex-[1_1_9rem] sm:w-44 sm:flex-none" aria-label={t("bh.what")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -90,7 +90,7 @@ export function BalanceHistoryCard() {
           </SelectContent>
         </Select>
         <Select value={months} onValueChange={setMonths}>
-          <SelectTrigger className="w-32 shrink-0" aria-label={t("bh.period")}>
+          <SelectTrigger className="w-full sm:w-32 flex-[1_1_7rem] sm:flex-none" aria-label={t("bh.period")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

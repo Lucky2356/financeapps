@@ -152,7 +152,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
             />
           </Dialog>
         </CardHeader>
-        <CardContent>
+        <CardContent className="account-panel min-w-0">
           {pageData.accounts.length === 0 ? (
             <EmptyState
               icon={WalletCards}
@@ -181,7 +181,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                 </div>
               )}
               {!visible.length && <p role="status" className="my-4 text-center text-sm text-muted-foreground">{t("rev.noAccounts")}</p>}
-              <div className="hidden lg:block">
+              <div className="account-table hidden lg:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -244,7 +244,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                 </Table>
               </div>
 
-              <div className="stagger grid gap-3 lg:hidden">
+              <div className="account-cards stagger grid gap-3 lg:hidden">
                 {visible.map((account) => (
                   <div key={account.id} className="reveal rounded-xl bg-muted/40 p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -263,16 +263,16 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       {pageData.accounts.length > 1 && (
-                        <Button size="sm" className="min-h-11 flex-1 px-2" aria-label={t("rev.from", { name: account.name })}
+                        <Button size="sm" className="min-h-11 flex-[1_1_7rem] px-2" aria-label={t("rev.from", { name: account.name })}
                           onClick={() => transfer(account.id)}><ArrowRightLeft />{t("rev.send")}</Button>
                       )}
-                      <Button asChild variant="outline" size="sm" className="min-h-11 flex-1 px-2">
+                      <Button asChild variant="outline" size="sm" className="min-h-11 flex-[1_1_7rem] px-2">
                         <Link href={`/transactions?accountId=${encodeURIComponent(account.id)}`}>
                           <ReceiptText className="size-4" />
                           {t("common.transactions")}
                         </Link>
                       </Button>
-                      <div className="grid w-full grid-cols-3 items-center gap-1">
+                      <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] items-center gap-1">
                       <Button variant="ghost" size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm" onClick={() => setReconciling(account)}>
                         <Scale className="size-4" />
                         {t("recon.short")}

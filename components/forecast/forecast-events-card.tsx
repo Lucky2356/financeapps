@@ -49,7 +49,7 @@ export function ForecastEventsCard({
               setFilter({ ...filter, account: value === ALL_OPTION ? "" : value })
             }
           >
-            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-44 [&>span]:truncate" aria-label={t("fc.filterAccount")}>
+            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-52 [&>span]:truncate" aria-label={t("fc.filterAccount")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -67,7 +67,7 @@ export function ForecastEventsCard({
               setFilter({ ...filter, category: value === ALL_OPTION ? "" : value })
             }
           >
-            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-44 [&>span]:truncate" aria-label={t("fc.filterCategory")}>
+            <SelectTrigger className="h-11 w-full min-w-0 sm:h-9 sm:w-52 [&>span]:truncate" aria-label={t("fc.filterCategory")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -212,7 +212,7 @@ export function WhatsNewDialog({
       >
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
+            <span className="hidden min-[380px]:flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
               {newest.kind === "fixes" ? (
                 <Wrench className="size-5" />
               ) : (
@@ -220,7 +220,7 @@ export function WhatsNewDialog({
               )}
             </span>
             <div className="min-w-0">
-              <DialogTitle>{title}</DialogTitle>
+              <DialogTitle className="max-[380px]:text-base">{title}</DialogTitle>
               <p className="text-xs text-muted-foreground tabular-nums">
                 {formatDate(newest.date, locale)}
               </p>

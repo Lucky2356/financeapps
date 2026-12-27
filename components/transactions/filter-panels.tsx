@@ -73,10 +73,20 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
       // An inline section in the phone dialog must not move the pressed
       // control between pointerdown and click.
       if (ref.current?.closest('[data-testid="mobile-filters"]')) return;
+      // The page-size list is portalled to body. Dismissing its parent at
+      // pointerdown unmounts the option before Radix can process pointerup.
+      if (event.target instanceof Element && event.target.closest("[data-ledger-page-sizes]"))
+        return;
       if (!ref.current?.contains(event.target as Node)) close();
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest("[data-ledger-page-sizes]"))
+        return;
+      if (ref.current?.contains(event.target as Node)) {
+        ref.current.querySelector("button")?.focus({ preventScroll: true });
+      }
+      close();
     }
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -101,10 +111,24 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
  * срабатывает, как только панель появилась, ДО отрисовки, — иначе панель на
  * кадр мелькнула бы за краем.
  */
-function usePlacement(anchor: RefObject<HTMLElement | null>, align: "start" | "end" = "end") {
+function usePlacement(anchor: RefObject<HTMLElement | null>, category = false) {
   return useCallback(
     (node: HTMLDivElement | null) => {
-      if (!node || node.closest('[data-testid="mobile-filters"]')) return;
+      if (!node) return;
+      const scroll = node.closest<HTMLElement>("[data-filter-scroll]");
+      if (scroll) {
+        // Reveal the expanded controls above the fixed Apply row, keeping
+        // their trigger in view. Do not scroll the underlying ledger.
+        const frame = requestAnimationFrame(() => {
+          const field = anchor.current;
+          if (!field) return;
+          const area = scroll.getBoundingClientRect();
+          const box = field.getBoundingClientRect();
+          const delta = Math.min(box.top - area.top - 4, box.bottom - area.bottom + 4);
+          if (delta > 0) scroll.scrollTop += delta;
+        });
+        return () => cancelAnimationFrame(frame);
+      }
       const place = () => {
         const box = anchor.current?.getBoundingClientRect();
         if (!box) return;
@@ -115,10 +139,10 @@ function usePlacement(anchor: RefObject<HTMLElement | null>, align: "start" | "e
         // меню перехватывало нажатия, и галочки в панели было не нажать.
         const content = anchor.current?.closest("main")?.getBoundingClientRect().left ?? 0;
         const start = Math.max(gap, content + gap);
-        const width = Math.min(node.offsetWidth, screen - gap - start);
-        // «end» — правым краем к правому краю кнопки (кнопка у правого края
-        // ряда); «start» — левым краем к левому (кнопка в начале ряда).
-        let left = align === "start" ? 0 : box.width - width;
+        const available = Math.max(0, screen - gap - start);
+        const width = Math.min(category ? Math.max(box.width, 320) : node.offsetWidth, available);
+        if (category) node.style.width = width + "px";
+        let left = 0;
         left = Math.min(left, screen - gap - width - box.left);
         left = Math.max(left, start - box.left);
         node.style.left = `${left}px`;
@@ -131,19 +155,27 @@ function usePlacement(anchor: RefObject<HTMLElement | null>, align: "start" | "e
         // Кнопка у нижнего края экрана (долистали до фильтров и нажали):
         // вниз панели места нет, и она уходила под нижнюю панель навигации.
         // Тогда она раскрывается вверх, если там места больше.
-        const wanted = Math.min(node.scrollHeight, 360);
+        const cap = category ? Math.min(520, window.innerHeight * 0.6) : window.innerHeight;
+        const wanted = Math.min(node.scrollHeight, cap);
         const upward = roomBelow < wanted && roomAbove > roomBelow;
         node.style.top = upward ? "auto" : "";
         node.style.bottom = upward ? `${box.height + 4}px` : "";
         node.style.marginTop = upward ? "0" : "";
-        node.style.maxHeight = `${upward ? roomAbove : Math.max(220, roomBelow)}px`;
+        node.style.maxHeight = Math.max(0, Math.min(cap, upward ? roomAbove : roomBelow)) + "px";
         node.style.overflowY = "auto";
       };
       place();
+      const observer = new ResizeObserver(place);
+      if (anchor.current) observer.observe(anchor.current);
       window.addEventListener("resize", place);
-      return () => window.removeEventListener("resize", place);
+      window.addEventListener("scroll", place, { passive: true });
+      return () => {
+        observer.disconnect();
+        window.removeEventListener("resize", place);
+        window.removeEventListener("scroll", place);
+      };
     },
-    [anchor, align]
+    [anchor, category]
   );
 }
 
@@ -173,7 +205,7 @@ export function MoreFilters({
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(ref, open, close);
-  const panel = usePlacement(ref, "start");
+  const panel = usePlacement(ref);
 
   const params = new URLSearchParams(paramsString);
   const [minAmount, setMinAmount] = useDebouncedParam(
@@ -208,14 +240,14 @@ export function MoreFilters({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={draft ? t("tx.advanced") : t("tx.filters")}
-        className={cn(TRIGGER, "min-w-11 md:min-w-9 justify-center px-2.5 max-md:w-full")}
+        className={cn(TRIGGER, "relative min-w-11 md:min-w-9 justify-center px-2.5 max-md:w-full")}
       >
         <SlidersHorizontal className="hidden size-4 md:block" />
         <span className="md:hidden" aria-hidden>
           {t("tx.advanced")}
         </span>
         {count > 0 && !draft ? (
-          <span className="num inline-flex min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 text-xs font-semibold text-primary">
+          <span className="num absolute -right-2 -top-2 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground">
             {count}
           </span>
         ) : null}
@@ -311,7 +343,7 @@ export function MoreFilters({
                 <SelectTrigger id="flt-limit" className="h-9">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent data-ledger-page-sizes="">
                   {pageSizes.map((size) => (
                     <SelectItem key={size} value={size}>
                       {size}
@@ -369,7 +401,7 @@ export function CategoryFilter({
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(ref, open, close);
-  const panel = usePlacement(ref);
+  const panel = usePlacement(ref, true);
 
   function toggle(categoryId: string) {
     onChange(
@@ -427,7 +459,7 @@ export function CategoryFilter({
             <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("tx.allCategories")}</p>
           ) : (
             <>
-              <div className="mb-1 flex gap-1 border-b px-1 pb-1.5">
+              <div className="sticky -top-1 z-10 mb-1 flex flex-wrap gap-1 border-b bg-popover px-1 py-1">
                 <BulkButton onClick={() => onChange(allIds)}>{t("tx.checkAll")}</BulkButton>
                 <BulkButton onClick={() => onChange([])}>{t("tx.uncheckAll")}</BulkButton>
               </div>
@@ -452,37 +484,41 @@ export function CategoryFilter({
                         {allPicked ? t("tx.uncheckAll") : t("tx.checkAll")}
                       </BulkButton>
                     </div>
-                    {group.items.map((category) => {
-                      const active = selected.includes(category.id);
-                      return (
-                        <button
-                          key={category.id}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          onClick={() => toggle(category.id)}
-                          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-primary/10"
-                        >
-                          <span
-                            className={cn(
-                              "flex size-4 shrink-0 items-center justify-center rounded border",
-                              active
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-input"
-                            )}
+                    <div role="listbox" aria-label={group.title} aria-multiselectable="true">
+                      {group.items.map((category) => {
+                        const active = selected.includes(category.id);
+                        return (
+                          <button
+                            key={category.id}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onClick={() => toggle(category.id)}
+                            className="flex w-full scroll-mt-14 items-center gap-2 rounded-sm px-2 py-1.5 max-md:min-h-11 text-left text-sm hover:bg-primary/10"
                           >
-                            {active ? <Check className="size-3" /> : null}
-                          </span>
-                          <span
-                            className="flex size-5 shrink-0 items-center justify-center rounded-full text-white"
-                            style={{ backgroundColor: category.color }}
-                          >
-                            <CategoryIcon name={category.icon} className="size-3" />
-                          </span>
-                          <span className="truncate">{category.label}</span>
-                        </button>
-                      );
-                    })}
+                            <span
+                              className={cn(
+                                "flex size-4 shrink-0 items-center justify-center rounded border",
+                                active
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-input"
+                              )}
+                            >
+                              {active ? <Check className="size-3" /> : null}
+                            </span>
+                            <span
+                              className="flex size-5 shrink-0 items-center justify-center rounded-full text-white"
+                              style={{ backgroundColor: category.color }}
+                            >
+                              <CategoryIcon name={category.icon} className="size-3" />
+                            </span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              {category.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })}
@@ -564,7 +600,7 @@ function SavedFilters({
       {saved.map((filter) => (
         <span
           key={filter.name}
-          className="inline-flex items-center gap-1 rounded-full border bg-background px-2.5 py-1 text-xs"
+          className="inline-flex max-w-full items-center gap-1 rounded-full border bg-background px-2.5 py-1 text-xs [overflow-wrap:anywhere]"
         >
           <button
             type="button"
@@ -584,18 +620,31 @@ function SavedFilters({
         </span>
       ))}
       {naming ? (
-        <form onSubmit={confirmSave} className="flex items-center gap-1">
+        <form onSubmit={confirmSave} className="flex w-full min-w-0 flex-wrap gap-2">
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder={t("tx.saved.namePlaceholder")}
-            className="h-8 w-32"
+            className="h-10 w-full min-w-0"
+            aria-label={t("tx.saved.namePlaceholder")}
+            onFocus={(event) => event.currentTarget.form?.scrollIntoView({ block: "nearest" })}
             autoFocus
           />
-          <Button type="submit" size="sm">
+          <Button
+            type="submit"
+            size="sm"
+            className="min-h-10 flex-[1_1_5rem] px-2"
+            disabled={!name.trim()}
+          >
             {t("tx.dialog.create")}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setNaming(false)}>
+          <Button
+            type="button"
+            size="sm"
+            className="min-h-10 flex-[1_1_5rem] px-2"
+            variant="ghost"
+            onClick={() => setNaming(false)}
+          >
             {t("tx.dialog.cancel")}
           </Button>
         </form>

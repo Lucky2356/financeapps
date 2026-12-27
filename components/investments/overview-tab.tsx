@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LineChart, Plus, RefreshCw } from "lucide-react";
 
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -41,7 +41,18 @@ export function OverviewTab({
   const { t } = useI18n();
   const [sort, setSort] = useState("value");
   const [query, setQuery] = useState("");
-  const narrow = useMediaQuery("(max-width: 1023px)");
+  const holdings = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const narrow = useMediaQuery("(max-width: 1023px)") || compact;
+  useEffect(() => {
+    const panel = holdings.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setCompact(entry.contentRect.width < 37 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [data.portfolio.length]);
   const term = query.trim().toLowerCase();
   const found = !term ? data.portfolio : data.portfolio.filter(item =>
     (item.ticker + " " + item.name).toLowerCase().includes(term));
@@ -96,7 +107,7 @@ export function OverviewTab({
           <RefreshCw className="size-4" /><span className="hidden sm:inline">{t("inv.refreshMarket")}</span>
         </Button>
       </div>
-      <Card id="portfolio-holdings">
+      <Card id="portfolio-holdings" ref={holdings}>
         <CardHeader className="flex flex-col gap-2 min-[400px]:flex-row min-[400px]:flex-wrap min-[400px]:items-center min-[400px]:justify-between">
           <CardTitle className="flex items-center gap-1.5">
             {t("inv.holdingsTitle")}
@@ -106,13 +117,13 @@ export function OverviewTab({
             {(data.portfolio.length > 4 || query) && <input type="search" aria-label={t("shell.search")}
               className="h-11 min-w-[min(100%,9rem)] flex-1 rounded-xl border bg-background px-3 text-sm sm:w-64"
               placeholder={t("shell.search")} value={query} onChange={event => setQuery(event.target.value)} />}
-            <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm lg:hidden"
+            {narrow && <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm"
               value={sort} onChange={event => setSort(event.target.value)}>
               <option value="value">{t("inv.col.value")}</option>
               <option value="pnl">{t("inv.col.pnl")}</option>
               <option value="day">{t("inv.col.day")}</option>
               <option value="name">{t("inv.col.security")}</option>
-            </select>
+            </select>}
           </div>
         </CardHeader>
         <CardContent className="max-md:px-3">

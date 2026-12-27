@@ -212,8 +212,8 @@ export function BudgetManager({
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="budget-panel min-w-0">
+      <CardHeader className="budget-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="flex items-center gap-1.5">
           {t("bud.title")}
           <InfoHint text="tip.bud.title" />
@@ -278,7 +278,7 @@ export function BudgetManager({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="hidden md:block">
+        <div className="budget-table hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -354,7 +354,7 @@ export function BudgetManager({
           </Table>
         </div>
 
-        <div className="grid divide-y md:hidden">
+        <div className="budget-cards grid divide-y md:hidden">
           {pageData.budgets.map((budget) => (
             <div
               key={budget.categoryId}
@@ -470,7 +470,7 @@ function BudgetForm({
             if (timer.current) clearTimeout(timer.current);
             commit(value);
           }}
-          className="h-9 min-w-0 flex-1 px-2 text-[13px]"
+          className="h-9 min-w-0 flex-1 pl-2 pr-9 text-[13px]"
         />
         {onToggleRollover ? (
           // Carrying the remainder over is a switch, not a sentence — it used

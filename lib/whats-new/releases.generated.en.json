@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.19.1",
+    "date": "2026-12-27",
+    "summary": "Transaction filters, notifications and larger text.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Transactions.",
+            "text": "Selecting 20, 50 or 100 rows takes effect immediately on desktop. The category menu follows the field and wraps long names. On phones the Apply button no longer covers the controls."
+          },
+          {
+            "lead": "Notifications.",
+            "text": "A 48 × 48 close target sits inside the card below the phone status bar."
+          },
+          {
+            "lead": "Larger text.",
+            "text": "Improved budget inputs, account and category actions, comparison dates and backup settings on narrow screens."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.0",
     "date": "2026-12-26",
     "summary": "Data protection, transfer review and transaction filters.",
@@ -342,35 +367,6 @@
           {
             "lead": "Search.",
             "text": "Changing the search query immediately hides unrelated results. Keyboard shortcuts no longer navigate behind an open form."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.2",
-    "date": "2026-12-18",
-    "summary": "Improved debt and trade reconciliation across devices.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Debts.",
-            "text": "Keep both expenses after an overpayment and cap principal repayments at the outstanding balance."
-          },
-          {
-            "lead": "Investments.",
-            "text": "Match purchases by trade ID and reconcile simultaneous sales by lot. If holdings are insufficient, merging pauses with an explanation."
-          },
-          {
-            "lead": "Transactions.",
-            "text": "Protect sale proceeds from bulk deletion. Reversing a sale no longer puts the isolated credit into the trash."
-          },
-          {
-            "lead": "Currencies.",
-            "text": "Existing accounts keep their currency. Transfer the balance to a new account for conversion. Long amounts get their own line on mobile."
           }
         ]
       }

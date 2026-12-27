@@ -115,7 +115,7 @@ export function CloudSyncPanel({ embedded = false }: { embedded?: boolean }) {
 
         <div className="space-y-2">
           <Label>{t("sync.folder")}</Label>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-wrap gap-2 [&>input]:flex-[1_1_11rem] [&>button]:shrink-0">
             <Input readOnly value={folder ?? ""} placeholder={t("sync.folderPlaceholder")} />
             <Button type="button" variant="outline" onClick={() => void choose()}>
               <FolderOpen className="size-4" />
@@ -290,7 +290,7 @@ export function AutoBackupPanel() {
         <p className="text-sm text-muted-foreground">{t("backup.desc")}</p>
         {!config.encrypt && <p className="text-sm text-destructive">{t("backup.plainWarning")}</p>}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
           <div className="space-y-2">
             <Label htmlFor="backup-frequency">{t("backup.frequency")}</Label>
             <Select
@@ -331,7 +331,7 @@ export function AutoBackupPanel() {
 
         <div className="space-y-2">
           <Label>{t("backup.folder")}</Label>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-wrap gap-2 [&>input]:flex-[1_1_11rem] [&>button]:shrink-0">
             <Input readOnly value={config.folder ?? ""} placeholder={t("sync.folderPlaceholder")} />
             <Button type="button" variant="outline" onClick={() => void chooseFolder()}>
               <FolderOpen className="size-4" />
@@ -361,7 +361,7 @@ export function AutoBackupPanel() {
 
           {editingPassword ? (
             <form onSubmit={(event) => void savePassword(event)} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
                 <div className="space-y-1.5">
                   <Label htmlFor="backup-password">{t("backup.pw.label")}</Label>
                   <Input

@@ -95,7 +95,7 @@ export function CategoryManager({ data }: { data: CategoriesPageData }) {
   return (
     // Two tables side by side need a wide window: at anything narrower the
     // right-hand card ran out of room and cut its own actions column off.
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))]">
       <CategoryColumn
         title={t("cat.income")}
         kind="INCOME"
@@ -162,8 +162,8 @@ function CategoryColumn({
 }) {
   const { t } = useI18n();
   return (
-    <Card data-testid={`category-column-${kind}`}>
-      <CardHeader className="flex flex-row items-center justify-between pb-3">
+    <Card className="category-panel min-w-0" data-testid={`category-column-${kind}`}>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
         <CardTitle className={`flex items-center gap-1.5 ${headerClass}`}>
           {title}
           <InfoHint text={t("cat.hint")} />
@@ -188,7 +188,7 @@ function CategoryColumn({
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden md:block">
+            <div className="category-table hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -214,7 +214,7 @@ function CategoryColumn({
             </div>
 
             {/* Mobile cards */}
-            <div className="stagger grid gap-3 md:hidden">
+            <div className="category-cards stagger grid gap-3 md:hidden">
               {categories.map((category) => (
                 <CategoryCard
                   key={category.id}

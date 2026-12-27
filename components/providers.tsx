@@ -14,9 +14,21 @@ import { WhatsNew } from "@/components/whats-new";
 import { PreferencesRoot } from "@/components/preferences-root";
 import { StartScreen } from "@/components/start-screen";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
-import { I18nProvider } from "@/lib/i18n/context";
+import { I18nProvider, useI18n } from "@/lib/i18n/context";
 import { VaultGate } from "@/components/vault/vault-gate";
 import { WindowTheme } from "@/components/window-theme";
+
+function Notifications() {
+  const { t } = useI18n();
+  return (
+    <Toaster
+      richColors
+      closeButton
+      position="top-right"
+      toastOptions={{ closeButtonAriaLabel: t("common.close") }}
+    />
+  );
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -49,7 +61,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <StartScreen />
             <PreferencesRoot>{children}</PreferencesRoot>
           </VaultGate>
-          <Toaster richColors closeButton position="top-right" />
+          <Notifications />
         </ConfirmProvider>
       </NextThemesProvider>
     </I18nProvider>

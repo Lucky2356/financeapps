@@ -296,7 +296,7 @@ export function TransactionFilterBar({
           {chips.map((chip) => (
             <span
               key={chip.id}
-              className="inline-flex items-center gap-1 rounded-full border bg-card py-1 pl-2.5 pr-1.5 text-xs"
+              className="inline-flex max-w-full items-center gap-1 rounded-full border bg-card [overflow-wrap:anywhere] py-1 pl-2.5 pr-1.5 text-xs"
             >
               {chip.label}
               <button
@@ -344,7 +344,7 @@ export function TransactionFilterBar({
             <DialogContent
               data-testid="mobile-filters"
               aria-describedby={undefined}
-              className="tx-sheet min-w-0 self-end grid-cols-[minmax(0,1fr)] gap-3 p-4"
+              className="tx-sheet min-w-0 self-end grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-2 p-4"
             >
               <div className="flex min-h-10 items-center justify-between pr-9">
                 <DialogTitle>{t("tx.filters")}</DialogTitle>
@@ -356,17 +356,22 @@ export function TransactionFilterBar({
                   {t("tx.quickReset")}
                 </button>
               </div>
-              <Shortcuts params={searchParams} go={go} />
-              {controls}
-              <div className="order-3 grid gap-1 text-sm">
-                <span>{t("tx.sort.label")}</span>
-                {mobileSort(parseSort(searchParams.get("sort")), (value) =>
-                  setParam("sort", value === "date-desc" ? "" : value)
-                )}
+              <div
+                data-filter-scroll=""
+                className="grid auto-rows-max min-h-0 min-w-0 content-start gap-3 overflow-y-auto overscroll-contain px-1 py-1"
+              >
+                <Shortcuts params={searchParams} go={go} />
+                {controls}
+                <div className="order-3 grid gap-1 text-sm">
+                  <span>{t("tx.sort.label")}</span>
+                  {mobileSort(parseSort(searchParams.get("sort")), (value) =>
+                    setParam("sort", value === "date-desc" ? "" : value)
+                  )}
+                </div>
               </div>
               <DialogClose asChild>
                 <Button
-                  className="order-5 sticky bottom-0 z-10 h-12 shadow-lg"
+                  className="h-12"
                   onClick={() => {
                     if (paramsString !== url.toString())
                       router.push(paramsString ? `/transactions?${paramsString}` : "/transactions");
