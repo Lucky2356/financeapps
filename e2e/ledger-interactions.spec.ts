@@ -134,3 +134,26 @@ test("фильтры прогноза при крупном шрифте не с
   await filter.click();
   await expect(page.getByRole("option", { name: "Все категории", exact: true })).toBeVisible();
 });
+
+test("вычеты: при крупном шрифте оба поля доступны и сохраняются", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await seedExampleData(page);
+  await openSettled(page, "/deductions");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("font-size", "20px", "important")
+  );
+  for (const [id, value] of [["tax-paid", "45000"], ["children", "2"]]) {
+    const field = page.locator("#" + id);
+    await expect(field).toBeVisible();
+    await field.scrollIntoViewIfNeeded();
+    expect((await field.boundingBox())!.width).toBeGreaterThanOrEqual(120);
+    await field.click();
+    await expect(field).toBeFocused();
+    await field.fill(value);
+  }
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByText("Сохранено.", { exact: true }).first()).toBeVisible();
+  await openSettled(page, "/deductions");
+  await expect(page.locator("#tax-paid")).toHaveValue("45000");
+  await expect(page.locator("#children")).toHaveValue("2");
+});

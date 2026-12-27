@@ -112,7 +112,7 @@ export function DeductionsScreen() {
         </Button>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,36rem),1fr))] gap-3">
         <Card>
           <CardContent className="space-y-1 p-4">
             <p className="text-sm text-muted-foreground">{words.dRefund}</p>
@@ -138,9 +138,9 @@ export function DeductionsScreen() {
             <form
               key={`${year}-${data.taxPaid}-${data.children}`}
               onSubmit={(event) => void saveYear(event)}
-              className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+              className="flex flex-wrap items-end gap-3"
             >
-              <div className="space-y-1">
+              <div className="min-w-0 flex-[1_1_11rem] space-y-1">
                 <Label htmlFor="tax-paid">{words.dTaxPaid}</Label>
                 <Input
                   id="tax-paid"
@@ -150,7 +150,7 @@ export function DeductionsScreen() {
                   defaultValue={data.taxEstimated ? "" : (data.taxPaid ?? "")}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 flex-[1_1_11rem] space-y-1">
                 <Label htmlFor="children">{words.dChildren}</Label>
                 <Input
                   id="children"
@@ -158,11 +158,10 @@ export function DeductionsScreen() {
                   type="number"
                   min={1}
                   max={20}
-                  className="w-20"
                   defaultValue={data.children}
                 />
               </div>
-              <Button type="submit" variant="outline">
+              <Button type="submit" variant="outline" className="grow">
                 {words.dSaveYear}
               </Button>
             </form>
