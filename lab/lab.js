@@ -35,7 +35,7 @@ for (const el of $$("[data-view]"))
       item.setAttribute("aria-pressed", String(item === el));
     const img = $("#selected img");
     img.src = $("#selected").href =
-      (isProduct ? "assets/v2181/" : "../assets/") + el.dataset.view + ".png";
+      (isProduct ? "assets/v2190/" : "../assets/") + el.dataset.view + ".png";
     img.alt = el.querySelector("strong").textContent;
   });
 // The static page is usable without the API. Only promote a stable release

@@ -6,7 +6,7 @@ if (document.documentElement.dataset.design === "orbit") {
   }
   const find = (s) => document.querySelector(s);
   const product = document.documentElement.hasAttribute("data-product");
-  const shots = product ? "assets/v2181/" : "../assets/";
+  const shots = product ? "assets/v2190/" : "../assets/";
   if (!product) find(".hero").append(find(".switch"));
   const root = document.documentElement,
     theme = find("#theme"),
@@ -154,9 +154,9 @@ if (document.documentElement.dataset.design === "orbit") {
   const scene = find(".space");
   const controls = find(".slide-controls");
   const caption = find("#caption");
-  // These annotations describe the fixed v2.18.1 sample screenshots.
+  // These annotations describe the fixed v2.19.0 sample screenshots.
   const highlights = [
-    ["В день до зарплаты", "21 250 ₽", find(".readout path")?.getAttribute("d")],
+    ["В день до зарплаты", "23 611 ₽", find(".readout path")?.getAttribute("d")],
     ["Расходы за месяц", "103 800 ₽", "M4 5h16v14H4ZM8 10h8M8 14h5"],
     [
       "Осталось за год",
@@ -175,7 +175,7 @@ if (document.documentElement.dataset.design === "orbit") {
     img.alt =
       name +
       (product
-        ? " · Версия 2.18.1 с демоданными"
+        ? " · Версия 2.19.0 с демоданными"
         : " · Версия 2.16 с демоданными");
     phone.setAttribute("aria-label", "Увеличить снимок «" + name + "»");
     caption.textContent = name;
