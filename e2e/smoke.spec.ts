@@ -13,11 +13,9 @@ test.describe("desktop static build", () => {
     await page.goto("/transactions");
     // TransactionManager renders these once the client-side LocalApiClient
     // resolves — proves data wiring works in the exported build without a backend.
-    // The first-run tour may cover the controls. Hydration puts the compact
-    // filter bar on screen with the period fields collapsed.
-    const period = page.getByTestId("tx-period-toggle");
-    await expect(period).toBeVisible({ timeout: 15_000 });
-    await expect(period).toHaveAttribute("aria-expanded", "false");
+    const bar = page.getByTestId("desktop-filters");
+    await expect(bar).toBeVisible({ timeout: 15_000 });
+    await expect(bar.getByRole("button", { name: "Фильтры" })).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator('main [aria-label="С"]')).toBeAttached();
     await expect(page.locator('main [aria-label="Тип"]')).toBeAttached();
   });

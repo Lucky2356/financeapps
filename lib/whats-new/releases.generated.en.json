@@ -1,5 +1,43 @@
 [
   {
+    "version": "2.19.4",
+    "date": "2026-12-27",
+    "summary": "Desktop filters and financial accuracy.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Accounts and planning.",
+            "text": "Balance history identifies savings in goals. Secondary account actions share a mobile menu. A quiet forecast opens with a summary, and a stable forecast no longer counts as a risk."
+          },
+          {
+            "lead": "Interface.",
+            "text": "Long mobile navigation strips swipe in groups of complete labels. Category rules fit under the shorter desktop list. A portfolio without quotes uses less space."
+          },
+          {
+            "lead": "Desktop ledger.",
+            "text": "Dates, categories, accounts, transaction type, search and the gear share one row. On narrow windows the gear holds any fields that do not fit, period presets, amounts, tags, page size and saved filters."
+          }
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Currency payments.",
+            "text": "Editing a payment now reflects changes to the amount in the debt currency even when the account debit stays the same. The future transaction notice values balance changes at current rates."
+          },
+          {
+            "lead": "Totals and search.",
+            "text": "Prevented rounding drift in large ledgers, balance histories, budgets and analytics. Search now respects the exact boundaries of amounts entered in fractional thousands."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.3",
     "date": "2026-12-27",
     "summary": "Transaction filters, notifications and larger text.",
@@ -342,31 +380,6 @@
           {
             "lead": "Screen navigation.",
             "text": "Windows and Android now use a pinned release of Next.js from the 16.4 series. The Windows test checks the content displayed after each click."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.3",
-    "date": "2026-12-19",
-    "summary": "Fixed navigation on desktop and mobile.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Navigation.",
-            "text": "Screen transitions use bundled route data without waiting for separate WebView responses."
-          },
-          {
-            "lead": "Tabs.",
-            "text": "The active tab stays visible when rotating the device or resizing the window."
-          },
-          {
-            "lead": "Search.",
-            "text": "Changing the search query immediately hides unrelated results. Keyboard shortcuts no longer navigate behind an open form."
           }
         ]
       }

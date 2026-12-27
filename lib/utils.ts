@@ -63,6 +63,12 @@ export function roundMoney(value: number) {
   return cents === 0 ? 0 : (sign * cents) / 100;
 }
 
+/** Add already booked, two-decimal amounts in minor units. Never use for
+ * unrounded prices, currency rates or fractional quantities. */
+export function addBooked(total: number, amount: number): number {
+  return (Math.round(total * 100) + Math.round(amount * 100)) / 100;
+}
+
 export function toNumber(value: unknown) {
   if (typeof value === "number") return value;
   if (typeof value === "string") return Number(value.replace(",", "."));

@@ -60,26 +60,57 @@ function StripBar({
   // гаснет (data-fade → маска в globals.css) — так видно, что дальше продолжение.
   const edges = useScrollEdges(stripRef);
 
-  // Открытая вкладка — в поле зрения. Пришедший по ссылке на «Подписки» иначе
-  // видел полосу с начала, а свою вкладку — за краем экрана.
+  const paged = surface === "mobile" && tabs.length > 4;
+  const tabKey = tabs.map(tab => tab.href).join("|");
   useEffect(() => {
     const strip = stripRef.current;
     const tab = activeRef.current;
     if (!strip || !tab) return;
-    function reveal(bar: HTMLDivElement, active: HTMLAnchorElement) {
+    const links = Array.from(strip.querySelectorAll("a"));
+    function layout(bar: HTMLDivElement, active: HTMLAnchorElement) {
       if (!bar.clientWidth) return;
-      const left = active.getBoundingClientRect().left - bar.getBoundingClientRect().left;
-      if (left < 32 || left + active.offsetWidth > bar.clientWidth - 32) {
-        bar.scrollLeft += left + (active.offsetWidth - bar.clientWidth) / 2;
+      if (paged) {
+        // Fit whole labels between snap points, keeping every tab swipeable.
+        const width = bar.getBoundingClientRect().width;
+        const gap = parseFloat(getComputedStyle(bar).columnGap);
+        const sizes = links.map(link => link.getBoundingClientRect().width);
+        let start = 0;
+        let used = 0;
+        let page = 0;
+        let selected = 0;
+        for (let i = 0; i < links.length; i++) {
+          used += sizes[i] + (i > start ? gap : 0);
+          if (links[i] === active) selected = page;
+          if (i + 1 < links.length && used + gap + sizes[i + 1] <= width) continue;
+          const spare = Math.max(0, width - used);
+          const extra = i === start ? 0 : Math.min(gap, spare / (i - start));
+          for (let j = start; j <= i; j++) {
+            links[j].style.scrollSnapAlign = j === start ? "start" : "none";
+            links[j].style.marginRight = (j === i ? spare - extra * (i - start) : extra) + "px";
+          }
+          page += width + gap;
+          start = i + 1;
+          used = 0;
+        }
+        bar.scrollLeft = selected;
+      } else {
+        const left = active.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+        if (left < 32 || left + active.offsetWidth > bar.clientWidth - 32) {
+          bar.scrollLeft += left + (active.offsetWidth - bar.clientWidth) / 2;
+        }
       }
     }
-    // Both strips stay mounted when rotating a tablet or folding the sidebar.
-    // Recheck the active tab when a hidden strip becomes visible.
-    reveal(strip, tab);
-    const observer = new ResizeObserver(() => reveal(strip, tab));
+    const observer = new ResizeObserver(() => layout(strip, tab));
     observer.observe(strip);
-    return () => observer.disconnect();
-  }, [pathname]);
+    links.forEach(link => observer.observe(link));
+    return () => {
+      observer.disconnect();
+      links.forEach(link => {
+        link.style.removeProperty("margin-right");
+        link.style.removeProperty("scroll-snap-align");
+      });
+    };
+  }, [pathname, paged, tabKey]);
 
   return (
     <div className={cn("min-w-0 items-center gap-2 mb-2 md:mb-3", className)}>
@@ -87,7 +118,8 @@ function StripBar({
         ref={stripRef}
         data-testid="hub-tabs"
         data-surface={surface}
-        data-fade={fadeAttribute(edges)}
+        data-fade={paged ? undefined : fadeAttribute(edges)}
+        style={paged ? { scrollSnapType: "x mandatory" } : undefined}
         className={cn("fa-hubstrip min-w-0 flex-1 gap-4 overflow-x-auto border-b", className)}
       >
         {tabs.map((tab) => {
@@ -110,7 +142,7 @@ function StripBar({
           );
         })}
       </div>
-      {surface === "mobile" && tabs.length > 4 && (
+      {paged && (
         <label className="relative flex h-11 shrink-0 items-center gap-0.5 px-1 text-sm font-medium text-primary focus-within:ring-2">
           {t("nav.every")} <ChevronDown aria-hidden className="size-4" />
           <select

@@ -200,7 +200,7 @@ test.describe("пара дат", () => {
         await page.getByTestId("mobile-filters").evaluate(async (panel) => {
           await Promise.all(panel.getAnimations().map((animation) => animation.finished));
         });
-      } else await page.getByTestId("tx-period-toggle").click();
+      }
       const from = await page.getByLabel("С", { exact: true }).first().boundingBox();
       const to = await page.getByLabel("По", { exact: true }).first().boundingBox();
       expect(from, "поля «с» нет на экране").not.toBeNull();

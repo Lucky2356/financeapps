@@ -124,7 +124,7 @@ export function TransactionListHeader({
           <span>
             {t("tx.future.notice", {
               count: pageData.futureDated.count,
-              sum: formatCurrency(Math.abs(pageData.futureDated.net), pageData.currency)
+              sum: formatCurrency(pageData.futureDated.net, pageData.currency)
             })}
           </span>
           <button

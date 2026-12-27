@@ -1,4 +1,4 @@
-import { roundMoney } from "@/lib/utils";
+import { addBooked, roundMoney } from "@/lib/utils";
 
 // The one place that decides what a stored operation date looks like.
 //
@@ -118,7 +118,7 @@ export function futureDated<T extends { date: string; amount: number; type: stri
   for (const row of rows) {
     if (storedDay(row.date) <= today) continue;
     count += 1;
-    net += row.type === "INCOME" ? amountOf(row) : -amountOf(row);
+    net = addBooked(net, row.type === "INCOME" ? amountOf(row) : -amountOf(row));
   }
   return { count, net: roundMoney(net) };
 }

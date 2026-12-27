@@ -1,6 +1,14 @@
 "use client";
 
-import { AlertTriangle, CalendarClock, TrendingDown, TrendingUp, WalletCards } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  TrendingDown,
+  TrendingUp,
+  WalletCards
+} from "lucide-react";
 import Link from "next/link";
 
 import { ForecastBalanceChart } from "@/components/charts/lazy";
@@ -11,64 +19,126 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HeroCard } from "@/components/ui/hero-card";
 import { StatGrid } from "@/components/ui/stat-grid";
 import { StatTile } from "@/components/ui/stat-tile";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import type { ForecastData, ForecastWarning } from "@/types/finance";
 import { InfoHint } from "@/components/info-hint";
 
 export function ForecastView({ data }: { data: ForecastData }) {
   const { t } = useI18n();
+  const events = data.events.length ? data.events : data.upcomingEvents;
+  const next = events[0];
+  const risks = data.warnings.filter((item) => item.severity !== "INFO");
+  const quiet =
+    !next &&
+    !data.plannedIncome90d &&
+    !data.plannedExpense90d &&
+    data.startingBalance === data.forecast30dBalance &&
+    data.startingBalance === data.forecast90dBalance;
+  const payments = (
+    <Button asChild variant="outline" size="sm" className="min-h-11">
+      <Link href="/recurring">
+        <CalendarClock className="size-4" />
+        {t("page.recurring.title")}
+      </Link>
+    </Button>
+  );
+  const hero = (
+    <HeroCard
+      label={t("fc.forecast30")}
+      value={formatCurrency(data.forecast30dBalance, data.currency)}
+      caption={
+        quiet
+          ? t("fc.quiet")
+          : next
+            ? t("fc.next", {
+                date: formatDate(next.date),
+                amount:
+                  (next.type === "INCOME" ? "+" : "−") + formatCurrency(next.amount, data.currency)
+              })
+            : t("fc.hero.caption")
+      }
+      changePercent={
+        data.startingBalance > 0 && data.forecast30dBalance !== data.startingBalance
+          ? ((data.forecast30dBalance - data.startingBalance) / data.startingBalance) * 100
+          : null
+      }
+      trend={quiet ? undefined : data.points.map((point) => point.balance)}
+    />
+  );
+  const overview = (
+    <StatGrid title={t("dash.widget.overview")}>
+      <StatTile
+        label={t("fc.availableNow")}
+        hint="tip.fc.availableNow"
+        value={formatCurrency(data.startingBalance, data.currency)}
+        caption={t("fc.tile.nowCaption")}
+        icon={WalletCards}
+        href="/accounts"
+      />
+      <StatTile
+        label={t("fc.flow30")}
+        hint="tip.fc.flow30"
+        value={formatCurrency(data.plannedIncome30d - data.plannedExpense30d, data.currency)}
+        caption={t("fc.tile.flowCaption")}
+        icon={CalendarClock}
+        tone={data.plannedIncome30d >= data.plannedExpense30d ? "success" : "warning"}
+      />
+      <StatTile
+        label={t("fc.forecast90")}
+        hint="tip.fc.forecast90"
+        value={formatCurrency(data.forecast90dBalance, data.currency)}
+        caption={t("fc.tile.horizonCaption")}
+        icon={data.forecast90dBalance >= data.startingBalance ? TrendingUp : TrendingDown}
+        tone={data.forecast90dBalance >= 0 ? "default" : "danger"}
+      />
+      <StatTile
+        label={t("fc.tile.risks")}
+        hint="tip.fc.tile.risks"
+        value={String(risks.length)}
+        caption={risks[0]?.title ?? t("dfs.noWarnings")}
+        icon={risks.length ? AlertTriangle : CheckCircle2}
+        tone={
+          data.warnings.some((warning) => warning.severity === "CRITICAL") ? "danger" : "default"
+        }
+      />
+    </StatGrid>
+  );
+  const schedule = <ForecastEventsCard events={events} currency={data.currency} />;
+  if (quiet) {
+    return (
+      <div className="forecast-panel space-y-4">
+        {hero}
+        {risks.map((warning) => (
+          <WarningCard key={warning.id} warning={warning} />
+        ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button asChild variant="ghost" className="min-h-11">
+            <Link href="/accounts">
+              <WalletCards />
+              {t("page.accounts.title")}
+            </Link>
+          </Button>
+          {payments}
+        </div>
+        <details className="group rounded-xl bg-card px-4 open:pb-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-medium">
+            {t("fc.details")}{" "}
+            <ChevronDown
+              aria-hidden
+              className="size-4 transition-transform group-open:rotate-180"
+            />
+          </summary>
+          {overview}
+          {schedule}
+        </details>
+      </div>
+    );
+  }
   return (
     <div className="forecast-panel space-y-4">
-      {/* Same head as every other screen: the number the screen is about, then
-          the four supporting ones. */}
-      <HeroCard
-        label={t("fc.forecast30")}
-        value={formatCurrency(data.forecast30dBalance, data.currency)}
-        caption={t("fc.hero.caption")}
-        changePercent={
-          data.startingBalance > 0
-            ? ((data.forecast30dBalance - data.startingBalance) / data.startingBalance) * 100
-            : null
-        }
-        trend={data.points.map((point) => point.balance)}
-      />
-      <StatGrid title={t("dash.widget.overview")}>
-        <StatTile
-          label={t("fc.availableNow")}
-          hint="tip.fc.availableNow"
-          value={formatCurrency(data.startingBalance, data.currency)}
-          caption={t("fc.tile.nowCaption")}
-          icon={WalletCards}
-          href="/accounts"
-        />
-        <StatTile
-          label={t("fc.flow30")}
-          hint="tip.fc.flow30"
-          value={formatCurrency(data.plannedIncome30d - data.plannedExpense30d, data.currency)}
-          caption={t("fc.tile.flowCaption")}
-          icon={CalendarClock}
-          tone={data.plannedIncome30d >= data.plannedExpense30d ? "success" : "warning"}
-        />
-        <StatTile
-          label={t("fc.forecast90")}
-          hint="tip.fc.forecast90"
-          value={formatCurrency(data.forecast90dBalance, data.currency)}
-          caption={t("fc.tile.horizonCaption")}
-          icon={data.forecast90dBalance >= data.startingBalance ? TrendingUp : TrendingDown}
-          tone={data.forecast90dBalance >= 0 ? "default" : "danger"}
-        />
-        <StatTile
-          label={t("fc.tile.risks")}
-          hint="tip.fc.tile.risks"
-          value={String(data.warnings.length)}
-          caption={data.warnings[0]?.title ?? t("dfs.noWarnings")}
-          icon={AlertTriangle}
-          tone={
-            data.warnings.some((warning) => warning.severity === "CRITICAL") ? "danger" : "default"
-          }
-        />
-      </StatGrid>
+      {hero}
+      {overview}
 
       <section className="forecast-pair grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)]">
         <Card>
@@ -77,12 +147,7 @@ export function ForecastView({ data }: { data: ForecastData }) {
               {t("fc.balanceForecast")}
               <InfoHint text="tip.fc.balanceForecast" />
             </CardTitle>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/recurring">
-                <CalendarClock className="size-4" />
-                {t("page.recurring.title")}
-              </Link>
-            </Button>
+            {payments}
           </CardHeader>
           <CardContent>
             <ForecastBalanceChart data={data.points} currency={data.currency} />
@@ -92,7 +157,7 @@ export function ForecastView({ data }: { data: ForecastData }) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-1.5">
-              {t("fc.warnings")}
+              {t(risks.length ? "fc.warnings" : "fc.status")}
               <InfoHint text="tip.fc.warnings" />
             </CardTitle>
           </CardHeader>
@@ -137,10 +202,7 @@ export function ForecastView({ data }: { data: ForecastData }) {
           </CardContent>
         </Card>
 
-        <ForecastEventsCard
-          events={data.events.length > 0 ? data.events : data.upcomingEvents}
-          currency={data.currency}
-        />
+        {schedule}
       </section>
     </div>
   );
@@ -158,7 +220,11 @@ function WarningCard({ warning }: { warning: ForecastWarning }) {
   return (
     <article className="rounded-lg border bg-muted/20 p-4">
       <div className="flex items-start justify-between gap-3">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" />
+        {warning.severity === "INFO" ? (
+          <CheckCircle2 className="size-4 text-success" />
+        ) : (
+          <AlertTriangle className="size-4 text-warning" />
+        )}
         <Badge variant={variant}>{t(`notifSev.${warning.severity}`)}</Badge>
       </div>
       <h3 className="mt-3 text-sm font-semibold">{warning.title}</h3>
@@ -184,8 +250,8 @@ function FlowBox({
       <p
         className={
           tone === "success"
-            ? "mt-2 text-2xl font-semibold text-success"
-            : "mt-2 text-2xl font-semibold text-destructive"
+            ? "mt-2 text-2xl font-semibold [overflow-wrap:anywhere] text-success"
+            : "mt-2 text-2xl font-semibold [overflow-wrap:anywhere] text-destructive"
         }
       >
         {formatCurrency(value, currency)}

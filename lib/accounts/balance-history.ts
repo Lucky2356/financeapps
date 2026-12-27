@@ -12,6 +12,8 @@
 //
 // Чистые функции: экран и проверки зовут одно и то же.
 
+import { addBooked } from "@/lib/utils";
+
 export type HistoryAccount = {
   id: string;
   name: string;
@@ -32,8 +34,6 @@ export type BalanceHistory = {
   /** Сколько лежало в целях на конец месяца. */
   goals: number[];
 };
-
-const round = (value: number) => Math.round(value * 100) / 100;
 
 export function monthsBack(current: string, count: number): string[] {
   const [year, month] = current.split("-").map(Number);
@@ -62,7 +62,10 @@ export function balanceHistory(input: {
 }): BalanceHistory {
   // Что случилось ПОСЛЕ конца месяца m: всё, что датировано месяцем позже m.
   const after = (month: string, items: Array<{ date: string; value: number }>) =>
-    items.reduce((sum, item) => (afterSnapshot(item.date, month, input.through) ? sum + item.value : sum), 0);
+    items.reduce(
+      (sum, item) => afterSnapshot(item.date, month, input.through) ? addBooked(sum, item.value) : sum,
+      0
+    );
 
   const byAccount = new Map<string, Array<{ date: string; value: number }>>();
   for (const flow of input.flows) {
@@ -78,9 +81,9 @@ export function balanceHistory(input: {
       const flows = byAccount.get(account.id) ?? [];
       return {
         ...account,
-        values: input.months.map((month) => round(account.balance - after(month, flows)))
+        values: input.months.map((month) => addBooked(account.balance, -after(month, flows)))
       };
     }),
-    goals: input.months.map((month) => round(input.goalsNow - after(month, goalFlows)))
+    goals: input.months.map((month) => addBooked(input.goalsNow, -after(month, goalFlows)))
   };
 }

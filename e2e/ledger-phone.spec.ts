@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { openSettled, seedExampleData } from "./helpers";
 
@@ -71,24 +71,9 @@ test.describe("карточки и дни", () => {
   });
 });
 
-async function rightEdges(page: Page) {
-  return page.getByTestId("tx-filters").evaluate((card) => {
-    const pick = (selector: string) =>
-      Array.from(card.querySelectorAll(selector)).map((el) =>
-        Math.round(el.getBoundingClientRect().right)
-      );
-    return {
-      category: pick('button[aria-label="Категория"]'),
-      dates: pick('input[type="date"]'),
-      selects: pick("button[role=combobox]"),
-      search: pick("#tx-search")
-    };
-  });
-}
-
 // Окно приложения на компьютере: 1280 минус полоса прокрутки WebView2.
 for (const width of [360, 390, 430, 1265]) {
-  test(`${width}px: фильтры в шапке списка, правый край у всех рядов один`, async ({ page }) => {
+  test(`${width}px: фильтры в шапке списка, поля выровнены`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 900 });
     await seedExampleData(page);
@@ -102,8 +87,8 @@ for (const width of [360, 390, 430, 1265]) {
 
     // Раскладка на медленной машине может доехать позже открытия экрана
     // (подгрузка карточек выше): замеры повторяются, пока она не устоится.
-    await expect(filters.locator('input[type="date"]').first()).toBeHidden();
     if (width < 768) {
+      await expect(filters.locator('input[type="date"]').first()).toBeHidden();
       await expect(page.getByTestId("tx-sort")).toBeHidden();
       await filters.locator(".ledger-toggle").click();
       const panel = page.getByTestId("mobile-filters");
@@ -143,48 +128,31 @@ for (const width of [360, 390, 430, 1265]) {
       await expect(filters.getByRole("button", { name: "Всё время", exact: true })).toBeVisible();
       await expect(page.getByTestId("day-header").first()).toBeInViewport();
       return;
-    } else await filters.getByTestId("tx-period-toggle").click();
-    let edges = await rightEdges(page);
+    }
+    const desktop = filters.getByTestId("desktop-filters");
+    await expect(desktop.getByRole("combobox", { name: "Тип" })).toBeVisible();
+    const fields = [
+      desktop.getByLabel("С", { exact: true }),
+      desktop.getByLabel("По", { exact: true }),
+      desktop.getByRole("button", { name: "Категория", exact: true }),
+      desktop.getByRole("combobox", { name: "Счет", exact: true }),
+      desktop.getByRole("combobox", { name: "Тип", exact: true }),
+      desktop.locator("#tx-search"),
+      desktop.getByRole("button", { name: "Фильтры", exact: true })
+    ];
     await expect(async () => {
-      edges = await rightEdges(page);
-      const right = edges.search[0];
-      // Первый ряд: «Операции», кнопка фильтров, категории — категории до края.
-      if (width < 1024) expect(edges.category).toEqual([right]);
-      else expect(edges.category[0]).toBeLessThan(right);
-      expect(edges.selects[1]).toBe(right);
-      // На телефоне даты — свой ряд во всю ширину. На широком экране даты,
-      // счёт и тип встают в один ряд, и до края доходит только последний — тип.
-      if (width < 1024) expect(edges.dates[1]).toBe(right);
-
-      // Кнопка фильтров — между заголовком и категориями, в одном ряду с ними.
-      const title = (await filters.getByTestId("tx-period-toggle").boundingBox())!;
-      const gear = (await filters
-        .getByRole("button", { name: "Фильтры", exact: true })
-        .boundingBox())!;
-      const category = (await filters.getByRole("button", { name: "Категория" }).boundingBox())!;
-      expect(gear.x).toBeGreaterThanOrEqual(title.x + title.width);
-      expect(gear.x + gear.width).toBeLessThanOrEqual(category.x);
-      expect(
-        Math.abs(gear.y + gear.height / 2 - (category.y + category.height / 2))
-      ).toBeLessThanOrEqual(2);
+      const boxes = await Promise.all(fields.map(async field => (await field.boundingBox())!));
+      for (let i = 1; i < boxes.length; i++) {
+        expect(boxes[i].x).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width);
+        expect(Math.abs(boxes[i].y - boxes[0].y)).toBeLessThan(2);
+        expect(Math.abs(boxes[i].height - boxes[0].height)).toBeLessThan(2);
+      }
+      expect(Math.abs(boxes[0].width - boxes[1].width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(boxes[3].width - boxes[4].width)).toBeLessThanOrEqual(1);
+      expect(await desktop.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     }).toPass({ timeout: 10_000 });
 
-    // Даты и пара «счёт — тип» — равными колонками.
-    const box = async (selector: string, index: number) =>
-      (await filters.locator(selector).nth(index).boundingBox())!;
-    const from = await box('input[type="date"]', 0);
-    const to = await box('input[type="date"]', 1);
-    expect(Math.abs(from.width - to.width)).toBeLessThanOrEqual(1);
-    const account = await box("button[role=combobox]", 0);
-    const type = await box("button[role=combobox]", 1);
-    expect(Math.abs(account.width - type.width)).toBeLessThanOrEqual(1);
-
-    // Панель фильтров открывается поверх всего: кнопка теперь в начале ряда,
-    // и панель, раскрытая влево, на ПК уходила под боковое меню — то
-    // перехватывало нажатия. Каждый угол панели и её середина — её же.
-    // Панель меряется на экране: кнопка — посередине окна, а если раскладка
-    // сдвинулась уже после открытия, панель закрывается и открывается снова.
-    // Условие то же — никто её не перекрывает.
+    // The gear opens from the right edge. Check that the panel is clickable.
     const gearButton = filters.getByRole("button", { name: "Фильтры", exact: true });
     const panel = page.getByTestId("more-filters-panel");
     await expect(async () => {

@@ -178,7 +178,9 @@ export function PortfolioValueChart({
       </CardHeader>
       <CardContent aria-busy={loading}>
         {body}
-        <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
+        {(mode === "index" ? compared.length >= 2 : real.length >= 2 || points.length >= 2) && (
+          <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
+        )}
       </CardContent>
     </Card>
   );
@@ -186,7 +188,7 @@ export function PortfolioValueChart({
 
 function Empty({ text }: { text: string }) {
   return (
-    <div role="status" className="flex h-64 items-center justify-center rounded-xl bg-muted/40 p-4 text-center text-sm text-muted-foreground">
+    <div role="status" className="flex min-h-20 items-center justify-center rounded-xl bg-muted/40 p-4 text-center text-sm text-muted-foreground">
       {text}
     </div>
   );

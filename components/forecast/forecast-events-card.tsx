@@ -83,7 +83,7 @@ export function ForecastEventsCard({
       </CardHeader>
       <CardContent>
         {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("fc.noEvents")}</p>
+          <p className="text-sm text-muted-foreground">{t(events.length ? "fc.noEvents" : "fc.empty")}</p>
         ) : (
           <div className="space-y-3">
             {filtered.map((event) => (

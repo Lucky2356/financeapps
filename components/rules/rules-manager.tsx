@@ -90,7 +90,7 @@ export function RulesManager() {
   const categoryLabel = (id: string) => data.categories.find((c) => c.id === id)?.label ?? "—";
 
   return (
-    <Card>
+    <Card className="category-rules">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Wand2 className="size-4" />
@@ -99,8 +99,8 @@ export function RulesManager() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">{t("rule.intro")}</p>
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <div className="space-y-2">
+        <div className="rule-fields grid gap-3 items-end">
+          <div className="min-w-0 space-y-2">
             <Label>{t("rule.containsText")}</Label>
             <Input
               value={match}
@@ -108,10 +108,10 @@ export function RulesManager() {
               placeholder={t("rule.placeholder")}
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label>{t("common.category")}</Label>
             <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger aria-label={t("common.category")}>
+              <SelectTrigger className="min-w-0 [&>span]:truncate" aria-label={t("common.category")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

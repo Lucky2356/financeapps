@@ -19,7 +19,7 @@ export function DashboardForecastStrip({ forecast }: { forecast: ForecastData })
   const net30 = forecast.plannedIncome30d - forecast.plannedExpense30d;
   const events = forecast.upcomingEvents.slice(0, MAX_ROWS);
   const warning =
-    forecast.warnings.find((item) => item.severity === "CRITICAL") ?? forecast.warnings[0];
+    forecast.warnings.find((item) => item.severity === "CRITICAL") ?? forecast.warnings.find((item) => item.severity === "WARNING");
 
   return (
     <SectionCard title={t("dfs.upcoming")} action={t("common.viewAll")} actionHref="/forecast">

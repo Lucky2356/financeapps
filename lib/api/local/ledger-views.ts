@@ -7,7 +7,7 @@ import type { WatchRow } from "@/lib/analytics/watchdog";
 import { afterSnapshot, balanceHistory } from "@/lib/accounts/balance-history";
 import { futureDated } from "@/lib/transactions/date";
 import { convert } from "@/lib/currency";
-import { roundMoney } from "@/lib/utils";
+import { addBooked, roundMoney } from "@/lib/utils";
 import { isTransferCategoryLabel, isTransfer } from "@/lib/transactions/transfers";
 import type { TransactionRow } from "@/types/finance";
 import { type LocalState, isBackupReminderDue, SAVINGS_ACCOUNT_TYPES } from "./state";
@@ -182,8 +182,8 @@ export function transactionsPage(
     const daily = (dayTotals[day] ??= { income: 0, expense: 0 });
     if (sales.has(row.id) || (!countTransfers && isTransfer(row))) continue;
     const side = row.type === "INCOME" ? "income" : "expense";
-    daily[side] = roundMoney(daily[side] + amount);
-    totals[side] += amount;
+    daily[side] = addBooked(daily[side], amount);
+    totals[side] = addBooked(totals[side], amount);
   }
   totals.income = roundMoney(totals.income);
   totals.expense = roundMoney(totals.expense);
@@ -217,7 +217,11 @@ export function transactionsPage(
     // on the current month, so an operation dated a year out is not merely
     // easy to miss — it is not on the page at all, while its money has
     // already left the balance.
-    futureDated: futureDated(state.transactions, new Date(), amountOf),
+    // This notice describes the effect on account balances. A receipt can
+    // keep its historical rate for expenses while cash is valued at today's rate.
+    futureDated: futureDated(state.transactions, new Date(), (row) =>
+      single ? row.amount : baseAmountOf({ account: row.account, amount: row.amount }, context)
+    ),
     totals,
     pagination: {
       page,

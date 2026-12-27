@@ -23,8 +23,8 @@ type Parsed = {
 const NUMBER = "(\\d+(?:[.,]\\d+)?)\\s*(к|k|тыс)?";
 
 function toNumber(digits: string, suffix?: string): number {
-  const value = Number(digits.replace(",", "."));
-  return suffix ? value * 1000 : value;
+  // Shift decimal digits before parsing: 1.001 * 1000 falls just below 1001.
+  return Number(digits.replace(",", ".") + (suffix ? "e3" : ""));
 }
 
 /** «5 000» → «5000», «> 300» → «>300»: пробелы внутри числа и после знака не разделяют слова. */

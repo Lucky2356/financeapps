@@ -1,4 +1,4 @@
-import { roundMoney } from "@/lib/utils";
+import { addBooked, roundMoney } from "@/lib/utils";
 import type { TransactionRow } from "@/types/finance";
 
 /** Input has already been converted and filtered for transfers and sales.
@@ -13,9 +13,9 @@ export function monthlyTotals(
   for (const row of rows) {
     const current = index.get(row.date.slice(0, 7));
     if (!current) continue;
-    if (row.type === "INCOME") current.income += row.amount;
+    if (row.type === "INCOME") current.income = addBooked(current.income, row.amount);
     else if (row.type === "EXPENSE") {
-      current.expense += row.amount;
+      current.expense = addBooked(current.expense, row.amount);
       onExpense(row, current.month);
     }
   }

@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { useI18n } from "@/lib/i18n/context";
+import { Button } from "@/components/ui/button";
 import { CashflowCalendar } from "@/components/forecast/cashflow-calendar";
 import { ForecastView } from "@/components/forecast/forecast-view";
 import { apiClient } from "@/lib/api/client";
@@ -13,7 +16,8 @@ import type { ExpectedDividend, ForecastData } from "@/types/finance";
 
 // Re-fetches forecast from the active API client so desktop shows real data.
 export function ForecastClient({ initialData }: { initialData: ForecastData }) {
-  const { data } = useApiPageData(initialData, "/forecast");
+  const { t } = useI18n();
+  const { data, ready, failed, reload } = useApiPageData(initialData, "/forecast");
   const [markers, setMarkers] = useState<CalendarMarker[]>([]);
   // Цели и дивиденды правят на своих экранах и на других устройствах.
   const version = useDataVersion();
@@ -48,6 +52,13 @@ export function ForecastClient({ initialData }: { initialData: ForecastData }) {
       cancelled = true;
     };
   }, [version]);
+
+  if (!ready) return <Skeleton className="h-36" aria-busy="true" />;
+  if (failed) return (
+    <div className="rounded-2xl bg-card p-4" role="alert">
+      <Button variant="outline" onClick={() => void reload()}>{t("fc.retry")}</Button>
+    </div>
+  );
 
   return (
     <>

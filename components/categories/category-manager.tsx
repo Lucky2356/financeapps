@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/table";
 import type { CategoryRow } from "@/types/finance";
 
-export function CategoryManager({ data }: { data: CategoriesPageData }) {
+export function CategoryManager({ data, rules }: { data: CategoriesPageData; rules?: React.ReactNode }) {
   const router = useRouter();
   const { t } = useI18n();
   const { data: pageData, reload } = useApiPageData(data, "/categories");
@@ -95,30 +95,36 @@ export function CategoryManager({ data }: { data: CategoriesPageData }) {
   return (
     // Two tables side by side need a wide window: at anything narrower the
     // right-hand card ran out of room and cut its own actions column off.
-    <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))]">
-      <CategoryColumn
-        title={t("cat.income")}
-        kind="INCOME"
-        headerClass="text-green-700 dark:text-green-400"
-        categories={incomeCategories}
-        addOpen={addKind === "INCOME"}
-        onAddOpenChange={(open) => setAddKind(open ? "INCOME" : null)}
-        onEdit={setEditingCategory}
-        onSubmit={handleSubmit}
-        onDelete={handleDelete}
-      />
-      <CategoryColumn
-        title={t("cat.expense")}
-        kind="EXPENSE"
-        headerClass="text-orange-700 dark:text-orange-400"
-        categories={expenseCategories}
-        addOpen={addKind === "EXPENSE"}
-        onAddOpenChange={(open) => setAddKind(open ? "EXPENSE" : null)}
-        onEdit={setEditingCategory}
-        onSubmit={handleSubmit}
-        onDelete={handleDelete}
-      />
+    <div className="category-layout">
+      <div className="grid items-start gap-4" data-taller={
+        expenseCategories.length >= incomeCategories.length + 4 ? "expense" :
+        incomeCategories.length >= expenseCategories.length + 4 ? "income" : "neither"
+      }>
+        <CategoryColumn
+          title={t("cat.income")}
+          kind="INCOME"
+          headerClass="text-green-700 dark:text-green-400"
+          categories={incomeCategories}
+          addOpen={addKind === "INCOME"}
+          onAddOpenChange={(open) => setAddKind(open ? "INCOME" : null)}
+          onEdit={setEditingCategory}
+          onSubmit={handleSubmit}
+          onDelete={handleDelete}
+        />
+        <CategoryColumn
+          title={t("cat.expense")}
+          kind="EXPENSE"
+          headerClass="text-orange-700 dark:text-orange-400"
+          categories={expenseCategories}
+          addOpen={addKind === "EXPENSE"}
+          onAddOpenChange={(open) => setAddKind(open ? "EXPENSE" : null)}
+          onEdit={setEditingCategory}
+          onSubmit={handleSubmit}
+          onDelete={handleDelete}
+        />
 
+        {rules}
+      </div>
       {/* Single controlled dialog for editing any category */}
       <Dialog
         open={editingCategory !== null}
@@ -328,19 +334,19 @@ function CategoryCard({
   const canDelete = !category.isStandard && category.transactionCount === 0;
 
   return (
-    <div className="rounded-lg border p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
+    <div className="rounded-xl bg-muted/40 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 max-w-full items-center gap-2">
           <span
             className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
             style={{ backgroundColor: category.color }}
           >
             <CategoryIcon name={category.icon} className="size-3.5" />
           </span>
-          <p className="font-semibold">{category.name}</p>
+          <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{category.name}</p>
           {category.isStandard ? <StandardMark /> : null}
         </div>
-        <Link className="shrink-0 py-2 text-sm text-primary hover:underline" href={`/transactions?period=all&categoryId=${encodeURIComponent(category.id)}`}>
+        <Link className="inline-flex min-h-11 items-center text-sm text-primary hover:underline" href={`/transactions?period=all&categoryId=${encodeURIComponent(category.id)}`}>
           {t("cat.count", { count: category.transactionCount })} →
         </Link>
       </div>
@@ -359,27 +365,18 @@ function CategoryCard({
           )}
         </div>
       )}
-      <div className="mt-3 flex gap-2">
-        <Button variant="outline" size="sm" onClick={() => onEdit(category)}>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" className="min-h-11 flex-[1_0_auto]" onClick={() => onEdit(category)}>
           <Edit2 className="size-4" />
           {t("common.edit")}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!canDelete}
-          title={
-            canDelete
-              ? t("common.delete")
-              : category.isStandard
-                ? t("cat.standardLocked")
-                : t("cat.cantDelete", { count: category.transactionCount })
-          }
-          onClick={() => canDelete && onDelete(category.id)}
-        >
-          <Trash2 className="size-4 text-destructive" />
-          {t("common.delete")}
-        </Button>
+        {canDelete && (
+          <Button variant="outline" size="sm" className="min-h-11 flex-[1_0_auto]"
+            onClick={() => onDelete(category.id)}>
+            <Trash2 className="size-4 text-destructive" />
+            {t("common.delete")}
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import { depositsEndingSoon } from "@/lib/accounts/deposits";
 import { activeDebts } from "@/lib/debts/settled";
 import { convert } from "@/lib/currency";
 import { formatCurrency, formatInputDate } from "@/lib/format";
-import { percent, roundMoney } from "@/lib/utils";
+import { addBooked, percent, roundMoney } from "@/lib/utils";
 import { translate } from "@/lib/i18n/catalog";
 import { getClientLocale } from "@/lib/i18n/client-locale";
 import { intlLocale } from "@/lib/i18n/display-locale";
@@ -138,7 +138,7 @@ export function allowancePage(state: LocalState): Allowance {
   const yesterday = isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const month = today.slice(0, 7);
   const monthEnd = isoDay(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-  const sum = (rows: TransactionRow[]) => rows.reduce((total, row) => total + row.amount, 0);
+  const sum = (rows: TransactionRow[]) => rows.reduce((total, row) => addBooked(total, row.amount), 0);
   const monthRows = state.transactions.filter((row) => row.date.startsWith(month));
   const expenses = monthRows.filter((row) => row.type === "EXPENSE");
   const finance = financeInput(state, true);
@@ -305,8 +305,8 @@ export function analyticsPage(state: LocalState, includeTransfers = false): Anal
   const totals = monthlyTotals(transactions, keys, row => {
     const { id, label, color } = row.category;
     const existing = catTotals.get(id) ?? { categoryId: id, category: label, color, total: 0 };
-    existing.total += row.amount;
-    totalExpense += row.amount;
+    existing.total = addBooked(existing.total, row.amount);
+    totalExpense = addBooked(totalExpense, row.amount);
     catTotals.set(id, existing);
   });
   const monthlyCashflow = totals.map(({ income, expense }, index) => {
@@ -407,8 +407,8 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
   const monthlyCashflow = monthlyTotals(rows, [monthKey(-2), monthKey(-1), currentKey], (row, key) => {
     if (key !== currentKey) return;
     const category = categories.get(row.category.id);
-    if (isDiscretionaryCategory(category)) softExpense += row.amount;
-    if (category?.isEssential) essentialExpense += row.amount;
+    if (isDiscretionaryCategory(category)) softExpense = addBooked(softExpense, row.amount);
+    if (category?.isEssential) essentialExpense = addBooked(essentialExpense, row.amount);
   });
   const currentMonth = monthlyCashflow[monthlyCashflow.length - 1];
   const averageExpense = reserveAverage(monthlyCashflow);
@@ -478,12 +478,12 @@ export function whatIfBase(state: LocalState): WhatIfBase {
     let expense = 0;
     for (const row of rows) {
       if (!keys.some((key) => row.date.startsWith(key))) continue;
-      if (row.type === "INCOME") income += row.amount;
+      if (row.type === "INCOME") income = addBooked(income, row.amount);
       // Платёж по долгу — тоже расход, но платежи по долгам идут ниже
       // отдельной строкой (debtPayments): посчитать их и тут значило бы
       // вычесть дважды и напугать человека несуществующей дырой.
       else if (row.type === "EXPENSE" && !(row.liabilityId && scheduledDebts.has(row.liabilityId)))
-        expense += row.amount;
+        expense = addBooked(expense, row.amount);
     }
     return { income, expense };
   };

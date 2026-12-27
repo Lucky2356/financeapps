@@ -1,7 +1,7 @@
 "use client";
 
 import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
-import { ArrowRightLeft, Edit2, Ellipsis, Plus, ReceiptText, Scale, Trash2, WalletCards } from "lucide-react";
+import { Archive, ArrowRightLeft, Edit2, Ellipsis, Plus, ReceiptText, Scale, WalletCards } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -168,12 +168,12 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
           ) : (
             <>
               {(pageData.accounts.length > 3 || query || order !== "default") && (
-                <div className="mb-3 flex items-center gap-2">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
                   <input type="search" value={query} onChange={event => setQuery(event.target.value)}
                     aria-label={t("rev.find")} placeholder={t("shell.search")}
-                    className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
+                    className="h-11 min-w-0 flex-[2_1_7rem] rounded-xl border bg-background px-3 text-sm" />
                   <select value={order} aria-label={t("rev.sort")} onChange={event => setOrder(event.target.value)}
-                    className="h-11 min-w-0 max-w-[52%] rounded-xl border bg-card px-2 text-sm">
+                    className="h-11 min-w-0 flex-[1_1_8rem] rounded-xl border bg-card px-2 text-sm sm:grow-0">
                     <option value="default">{t("rev.defaultOrder")}</option>
                     <option value="balance">{t("rev.byBalance")}</option>
                     <option value="name">{t("rev.byName")}</option>
@@ -247,7 +247,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
               <div className="account-cards stagger grid gap-3 lg:hidden">
                 {visible.map((account) => (
                   <div key={account.id} className="reveal rounded-xl bg-muted/40 p-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-[7rem] flex-1">
                         <p className="flex items-center gap-2 font-semibold [overflow-wrap:anywhere]"><WalletCards aria-hidden className="size-4 shrink-0 text-primary" />{account.name}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -257,13 +257,21 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                         </p>
                         <InterestNote account={account} />
                       </div>
-                      <p className="max-w-full font-semibold tabular-nums [overflow-wrap:anywhere]">
-                        <AnimatedMoney value={account.balance} currency={account.currency} />
-                      </p>
+                      <div className="flex min-w-0 max-w-full items-center gap-1">
+                        <p className="min-w-0 font-semibold tabular-nums [overflow-wrap:anywhere]">
+                          <AnimatedMoney value={account.balance} currency={account.currency} />
+                        </p>
+                        <Button type="button" variant="ghost" size="icon"
+                          className="size-11 shrink-0 text-muted-foreground"
+                          onClick={() => setActions(account)} data-testid="account-card-actions"
+                          aria-label={t("common.actions") + " · " + account.name}>
+                          <Ellipsis />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {pageData.accounts.length > 1 && (
-                        <Button size="sm" className="min-h-11 flex-[1_1_7rem] px-2" aria-label={t("rev.from", { name: account.name })}
+                        <Button variant="secondary" size="sm" className="min-h-11 flex-[1_1_7rem] px-2" aria-label={t("rev.from", { name: account.name })}
                           onClick={() => transfer(account.id)}><ArrowRightLeft />{t("rev.send")}</Button>
                       )}
                       <Button asChild variant="outline" size="sm" className="min-h-11 flex-[1_1_7rem] px-2">
@@ -272,31 +280,6 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                           {t("common.transactions")}
                         </Link>
                       </Button>
-                      <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] items-center gap-1">
-                      <Button variant="ghost" size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm" onClick={() => setReconciling(account)}>
-                        <Scale className="size-4" />
-                        {t("recon.short")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm"
-                        onClick={() => setEditingAccount(account)}
-                      >
-                        <Edit2 className="size-4" />
-                        {t("common.edit")}
-                      </Button>
-                      <form
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          void removeAccount(account);
-                        }}
-                      >
-                        <Button type="submit" variant="ghost" size="sm" className="min-h-11 w-full min-w-0 flex-col gap-1 px-0 text-xs sm:flex-row sm:gap-2 sm:text-sm">
-                          <Trash2 className="size-4 text-destructive" />
-                          {t("common.archive")}
-                        </Button>
-                      </form>
-                      </div>
                     </div>
                   </div>
                 ))}
@@ -317,17 +300,17 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
         {actions && (
           <DialogContent className="max-w-sm gap-2">
             <DialogHeader><DialogTitle>{actions.name}</DialogTitle></DialogHeader>
-            <Button className="justify-start" variant="ghost" data-testid="reconcile-open"
+            <Button className="min-h-12 justify-start" variant="ghost" data-testid="reconcile-open"
               onClick={() => {setActions(null); setReconciling(actions);}}>
               <Scale className="size-4" />{t("recon.open")}
             </Button>
-            <Button className="justify-start" variant="ghost"
+            <Button className="min-h-12 justify-start" variant="ghost"
               onClick={() => {setActions(null); setEditingAccount(actions);}}>
               <Edit2 className="size-4" />{t("acc.edit")}
             </Button>
-            <Button className="justify-start text-destructive" variant="ghost"
+            <Button className="min-h-12 justify-start text-destructive" variant="ghost"
               onClick={() => {setActions(null); void removeAccount(actions);}}>
-              <Trash2 className="size-4" />{t("acc.archiveAria")}
+              <Archive className="size-4" />{t("acc.archiveAria")}
             </Button>
           </DialogContent>
         )}

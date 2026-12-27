@@ -223,6 +223,10 @@ export function upsertTransaction(
     previous.liabilityId === linkedLiabilityId &&
     previous.account.id === account.id &&
     previous.amount === amount &&
+    // The card debit may stay unchanged when both the quoted rate and
+    // the amount paid in the debt currency are corrected.
+    previous.original?.currency === original?.currency &&
+    previous.original?.amount === original?.amount &&
     previous.type === type
       ? { debtApplied: previous.debtApplied }
       : {}),

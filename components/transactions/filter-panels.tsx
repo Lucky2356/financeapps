@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, SlidersHorizontal, Star, X } from "lucide-react";
+import { Check, ChevronDown, Settings, SlidersHorizontal, Star, X } from "lucide-react";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -73,15 +73,15 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, close: ()
       // An inline section in the phone dialog must not move the pressed
       // control between pointerdown and click.
       if (ref.current?.closest('[data-testid="mobile-filters"]')) return;
-      // The page-size list is portalled to body. Dismissing its parent at
+      // Select lists are portalled to body. Dismissing its parent at
       // pointerdown unmounts the option before Radix can process pointerup.
-      if (event.target instanceof Element && event.target.closest("[data-ledger-page-sizes]"))
+      if (event.target instanceof Element && event.target.closest("[data-ledger-select]"))
         return;
       if (!ref.current?.contains(event.target as Node)) close();
     }
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (event.target instanceof Element && event.target.closest("[data-ledger-page-sizes]"))
+      if (event.target instanceof Element && event.target.closest("[data-ledger-select]"))
         return;
       if (ref.current?.contains(event.target as Node)) {
         ref.current.querySelector("button")?.focus({ preventScroll: true });
@@ -115,7 +115,7 @@ function usePlacement(anchor: RefObject<HTMLElement | null>, category = false) {
   return useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
-      const scroll = node.closest<HTMLElement>("[data-filter-scroll]");
+      const scroll = node.parentElement?.closest<HTMLElement>("[data-filter-scroll]");
       if (scroll) {
         // Reveal the expanded controls above the fixed Apply row, keeping
         // their trigger in view. Do not scroll the underlying ledger.
@@ -140,9 +140,10 @@ function usePlacement(anchor: RefObject<HTMLElement | null>, category = false) {
         const content = anchor.current?.closest("main")?.getBoundingClientRect().left ?? 0;
         const start = Math.max(gap, content + gap);
         const available = Math.max(0, screen - gap - start);
+        if (!category) node.style.maxWidth = available + "px";
         const width = Math.min(category ? Math.max(box.width, 320) : node.offsetWidth, available);
         if (category) node.style.width = width + "px";
-        let left = 0;
+        let left = category ? 0 : box.width - width;
         left = Math.min(left, screen - gap - width - box.left);
         left = Math.max(left, start - box.left);
         node.style.left = `${left}px`;
@@ -188,6 +189,7 @@ const TRIGGER =
 export function MoreFilters({
   defaultLimit,
   draft = false,
+  overflow,
   paramsString,
   count,
   onGo,
@@ -195,6 +197,7 @@ export function MoreFilters({
 }: {
   defaultLimit: number;
   draft?: boolean;
+  overflow?: ReactNode;
   paramsString: string;
   count: number;
   onGo: (next: URLSearchParams | string) => void;
@@ -234,7 +237,7 @@ export function MoreFilters({
     .sort((a, b) => Number(a) - Number(b));
 
   return (
-    <div className="relative max-md:order-last" ref={ref}>
+    <div className="ledger-gear relative max-md:order-last" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -242,7 +245,7 @@ export function MoreFilters({
         aria-label={draft ? t("tx.advanced") : t("tx.filters")}
         className={cn(TRIGGER, "relative min-w-11 md:min-w-9 justify-center px-2.5 max-md:w-full")}
       >
-        <SlidersHorizontal className="hidden size-4 md:block" />
+        {draft ? <SlidersHorizontal className="hidden size-4 md:block" /> : <Settings className="size-[1.125rem]" />}
         <span className="md:hidden" aria-hidden>
           {t("tx.advanced")}
         </span>
@@ -255,10 +258,11 @@ export function MoreFilters({
       {open ? (
         <div
           ref={panel}
+          data-filter-scroll={draft ? undefined : ""}
           data-testid="more-filters-panel"
           className="max-md:static max-md:w-full max-md:shadow-none absolute right-0 z-50 mt-1 w-[19rem] max-w-[calc(100vw-1rem)] space-y-3 rounded-md border bg-popover p-3 text-popover-foreground shadow-lg"
         >
-          {/* The dates themselves are on the bar; these only fill them in. */}
+          {overflow}
           <div className="space-y-1.5">
             <Label className="text-xs">{t("tx.period")}</Label>
             <div className="flex flex-wrap gap-1.5">
@@ -343,7 +347,7 @@ export function MoreFilters({
                 <SelectTrigger id="flt-limit" className="h-9">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent data-ledger-page-sizes="">
+                <SelectContent data-ledger-select="">
                   {pageSizes.map((size) => (
                     <SelectItem key={size} value={size}>
                       {size}
@@ -434,6 +438,7 @@ export function CategoryFilter({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
+        title={label}
         aria-label={t("common.category")}
         className={cn(TRIGGER, "h-auto min-h-11 w-full justify-between py-1 md:h-auto md:min-h-9")}
       >

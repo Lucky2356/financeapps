@@ -3,7 +3,7 @@
 
 import { monthKeyOf, toFormObject } from "@/lib/api/local/helpers";
 import { convert } from "@/lib/currency";
-import { roundMoney } from "@/lib/utils";
+import { addBooked, roundMoney } from "@/lib/utils";
 import {
   countableRows,
   isTransfer,
@@ -78,7 +78,7 @@ export function planFactPage(
     const byCategory = fact.get(month) ?? new Map<string, number>();
     byCategory.set(
       transaction.category.id,
-      (byCategory.get(transaction.category.id) ?? 0) + transaction.amount
+      addBooked(byCategory.get(transaction.category.id) ?? 0, transaction.amount)
     );
     fact.set(month, byCategory);
 
@@ -89,11 +89,11 @@ export function planFactPage(
     const side = transaction.type === "INCOME" ? pool.income : pool.expense;
     const habit = categoryPools.get(transaction.category.id) ?? { main: 0, savings: 0 };
     if (savingsAccounts.has(transaction.account.id)) {
-      side.savings += transaction.amount;
-      habit.savings += transaction.amount;
+      side.savings = addBooked(side.savings, transaction.amount);
+      habit.savings = addBooked(habit.savings, transaction.amount);
     } else {
-      side.main += transaction.amount;
-      habit.main += transaction.amount;
+      side.main = addBooked(side.main, transaction.amount);
+      habit.main = addBooked(habit.main, transaction.amount);
     }
     categoryPools.set(transaction.category.id, habit);
     pools.set(month, pool);

@@ -36,6 +36,11 @@ for (const screen of SCREENS) {
     }
     if (screen.route === "/transactions") await page.getByRole("radiogroup", { name: "Вид" }).getByText("Сводка").click();
     if (screen.route === "/accounts") await page.getByText("По типам счетов", { exact: true }).click();
+    if (screen.route === "/forecast") {
+      await expect(page.getByText(/Ближайшие 90 дней без/)).toBeVisible();
+      await expect(page.getByTestId("stat-grid").first()).toBeHidden();
+      await page.getByText("Детали прогноза", { exact: true }).click();
+    }
     const hero = page.getByText(screen.hero, { exact: true }).first();
     await expect(hero, `Нет карточки «${screen.hero}» на ${screen.route}`).toBeVisible();
     await expect(page.getByRole("heading", { name: "Обзор" })).toBeVisible();

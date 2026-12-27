@@ -63,6 +63,7 @@ export function BalanceHistoryCard() {
   const first = points[0]?.value ?? 0;
   const last = points[points.length - 1]?.value ?? 0;
   const change = last - first;
+  const goals = data.goals.at(-1) ?? 0;
 
   return (
     <Card data-testid="balance-history">
@@ -113,6 +114,11 @@ export function BalanceHistoryCard() {
           </span>{" "}
           <span className="text-muted-foreground">{t("bh.since", { count: months })}</span>
         </p>
+        {!account && goals !== 0 && (
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            {t("bh.goalsIncluded", { amount: formatCurrency(goals, currency) })}
+          </p>
+        )}
         <div className="h-56 w-full" role="img" aria-label={t("bh.title")}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>

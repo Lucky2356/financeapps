@@ -1,5 +1,5 @@
 import { DEFAULT_CATEGORY_COLOR } from "@/lib/categories/palette";
-import { roundMoney } from "@/lib/utils";
+import { addBooked, roundMoney } from "@/lib/utils";
 
 // Splitting a month's money by category — the shape both pie charts are drawn
 // from. Expenses already had one (built from the budget rows); income did not,
@@ -46,7 +46,7 @@ export function categoryBreakdown(
 
     const key = row.category.id;
     const existing = totals.get(key);
-    if (existing) existing.value += row.amount;
+    if (existing) existing.value = addBooked(existing.value, row.amount);
     else {
       totals.set(key, {
         categoryId: key,
@@ -100,12 +100,12 @@ export function topCategories(
       (!options.until || row.date < options.until) &&
       row.amount > 0
   );
-  const total = matching.reduce((sum, row) => sum + row.amount, 0);
+  const total = matching.reduce((sum, row) => addBooked(sum, row.amount), 0);
 
   const totals = new Map<string, RankedCategory>();
   for (const row of matching) {
     const existing = totals.get(row.category.id);
-    if (existing) existing.total += row.amount;
+    if (existing) existing.total = addBooked(existing.total, row.amount);
     else {
       totals.set(row.category.id, {
         categoryId: row.category.id,

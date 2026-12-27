@@ -98,7 +98,7 @@ export function OverviewTab({
         totals={data.totals}
         history={data.history}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button className="min-h-11 flex-1 sm:flex-none bg-primary text-primary-foreground hover:bg-primary/90 sm:w-auto" onClick={onAddPosition}>
           <Plus className="size-4" />{t("inv.addSecurity")}
         </Button>

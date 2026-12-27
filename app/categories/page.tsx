@@ -19,8 +19,7 @@ export default async function CategoriesPage() {
       <div className="hidden md:block">
         <PageHeader titleKey="page.categories.title" descriptionKey="page.categories.desc" />
       </div>
-      <CategoryManager data={data} />
-      <RulesManager />
+      <CategoryManager data={data} rules={<RulesManager />} />
     </div>
   );
 }

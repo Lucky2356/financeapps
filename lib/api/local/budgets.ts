@@ -4,7 +4,7 @@
 
 import type { BudgetsPageData } from "@/lib/data";
 import { monthKeyOf, toFormObject } from "@/lib/api/local/helpers";
-import { clamp, percent, roundMoney } from "@/lib/utils";
+import { addBooked, clamp, percent, roundMoney } from "@/lib/utils";
 import { isTransfer } from "@/lib/transactions/transfers";
 import { suggestedLimitFor } from "@/lib/budget-suggest";
 import { budgetInForce, effectiveLimit, rolloverCarry } from "@/lib/budget-rollover";
@@ -117,7 +117,7 @@ export function expensesOf(rows: readonly TransactionRow[], categoryId: string):
 export function spentInMonth(state: LocalState, categoryId: string, monthKey: string): number {
   return expensesOf(state.transactions, categoryId)
     .filter((transaction) => transaction.date.startsWith(monthKey))
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
+    .reduce((sum, transaction) => addBooked(sum, transaction.amount), 0);
 }
 
 export function buildBudgetRow(
