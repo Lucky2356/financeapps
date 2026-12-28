@@ -1,8 +1,7 @@
 "use client";
 
-import { format, subMonths } from "date-fns";
-import { enUS, ru } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, Plus, Repeat, History, X } from "lucide-react";
+import { format } from "date-fns";
+import { Plus, Repeat, History, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -11,9 +10,9 @@ import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/client";
 import type { BudgetsPageData } from "@/lib/data";
-import { formatCurrency } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import type { Locale } from "@/lib/i18n/catalog";
+import { paymentCurrency } from "@/lib/format";
+import { cn, roundMoney } from "@/lib/utils";
+import { effectiveLimit } from "@/lib/budget-rollover";
 import { useI18n } from "@/lib/i18n/context";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { useApiPageData } from "@/hooks/use-api-page-data";
@@ -23,14 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { Progress } from "@/components/ui/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@/components/ui/select";
+import { BudgetMonthPicker, BudgetProgress } from "@/components/budgets/budget-controls";
 import {
   Table,
   TableBody,
@@ -41,21 +33,9 @@ import {
 } from "@/components/ui/table";
 import { InfoHint } from "@/components/info-hint";
 
-function buildMonthOptions(locale: Locale) {
-  const options: Array<{ value: string; label: string }> = [];
-  for (let i = 6; i >= 0; i--) {
-    const date = subMonths(new Date(), i);
-    const value = format(date, "yyyy-MM");
-    const label = format(date, "LLL yyyy", { locale: locale === "en" ? enUS : ru });
-    options.push({ value, label });
-  }
-  return options;
-}
-
 export function BudgetManager({
   data,
-  month,
-  onMonthChange
+  month
 }: {
   data: BudgetsPageData;
   /**
@@ -64,10 +44,9 @@ export function BudgetManager({
    * свой собственный выбор, как раньше.
    */
   month?: string;
-  onMonthChange?: (month: string) => void;
 }) {
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   // Month selection is purely client-side — no URL params needed.
   // This keeps the budget page statically exportable for Tauri/Capacitor builds.
   //
@@ -79,14 +58,12 @@ export function BudgetManager({
   // date is the only one that means anything here.
   const [ownMonth, setOwnMonth] = useState(() => format(new Date(), "yyyy-MM"));
   const selectedMonth = month ?? ownMonth;
-  const setSelectedMonth = onMonthChange ?? setOwnMonth;
   const apiPath = `/budgets?month=${selectedMonth}` as const;
   const { data: pageData, reload } = useApiPageData(data, apiPath);
 
   const { run } = useApiMutation();
   const confirm = useConfirm();
   const [categoryOpen, setCategoryOpen] = useState(false);
-  const monthOptions = buildMonthOptions(locale);
   // A limit belongs to a month, so the list it opens has to be that month —
   // said in the address rather than left to the ledger's own default.
   const ledgerLink = (categoryId: string) => {
@@ -97,10 +74,6 @@ export function BudgetManager({
     const to = day(new Date(year, month, 0));
     return `/transactions?categoryId=${encodeURIComponent(categoryId)}&type=EXPENSE&from=${from}&to=${to}`;
   };
-  const currentIndex = monthOptions.findIndex((option) => option.value === selectedMonth);
-  const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex < monthOptions.length - 1;
-
   async function refresh() {
     await reload();
     router.refresh();
@@ -119,11 +92,6 @@ export function BudgetManager({
         await refresh();
       }
     });
-  }
-
-  function navigateToMonth(monthValue: string) {
-    setSelectedMonth(monthValue);
-    // apiPath will update → useApiPageData effect re-fetches for new month
   }
 
   // Auto-save a single category limit (no explicit save button; silent success).
@@ -213,13 +181,11 @@ export function BudgetManager({
 
   return (
     <Card className="budget-panel min-w-0">
-      <CardHeader className="budget-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="budget-heading flex flex-col flex-wrap gap-3 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="flex items-center gap-1.5">
           {t("bud.title")}
           <InfoHint text="tip.bud.title" />
         </CardTitle>
-        {/* Four controls in a row do not fit a phone — let them wrap instead of
-            stretching the card past the screen. */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Create a category without leaving the budgets screen — limits are
               set per category, so this is where users notice one is missing. */}
@@ -245,47 +211,18 @@ export function BudgetManager({
             <History className="size-4" />
             {t("bud.suggest")}
           </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            disabled={!hasPrev}
-            onClick={() => hasPrev && navigateToMonth(monthOptions[currentIndex - 1].value)}
-            aria-label={t("bud.prevMonth")}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Select value={selectedMonth} onValueChange={navigateToMonth}>
-            <SelectTrigger aria-label={t("plan.month")} className="h-9 w-36 sm:w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {monthOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="icon"
-            disabled={!hasNext}
-            onClick={() => hasNext && navigateToMonth(monthOptions[currentIndex + 1].value)}
-            aria-label={t("bud.nextMonth")}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
+          {!month && <BudgetMonthPicker month={selectedMonth} onChange={setOwnMonth} />}
         </div>
       </CardHeader>
       <CardContent>
         <div className="budget-table hidden md:block">
-          <Table>
+          <Table className="table-fixed [overflow-wrap:anywhere]">
             <TableHeader>
               <TableRow>
                 <TableHead>{t("common.category")}</TableHead>
-                <TableHead className="w-[26%]">{t("bud.progress")}</TableHead>
-                <TableHead className="w-32 text-right">{t("bud.spent")}</TableHead>
-                <TableHead className="w-[17rem]">{t("bud.limit")}</TableHead>
+                <TableHead className="w-[22%]">{t("bud.progress")}</TableHead>
+                <TableHead className="w-[19%] text-right">{t("bud.spent")}</TableHead>
+                <TableHead className="w-[16rem]">{t("bud.limit")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -301,40 +238,29 @@ export function BudgetManager({
                       title={t("acc.showTransactions", { name: budget.category })}
                     >
                       <span
-                        className="size-2.5 rounded-full"
+                        className="size-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: budget.color }}
                       />
                       {budget.category}
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Progress
-                        aria-label={budget.category} aria-valuetext={Math.round(budget.progress) + "%"} value={Math.min(budget.progress, 100)}
-                        className="h-2"
-                        indicatorClassName={budget.isExceeded ? "bg-destructive" : undefined}
-                      />
-                      <span
-                        className={
-                          budget.isExceeded
-                            ? "w-14 text-right text-sm font-semibold text-destructive"
-                            : "w-14 text-right text-sm text-muted-foreground"
-                        }
-                      >
-                        {Math.round(budget.progress)}%
-                      </span>
-                    </div>
+                    <BudgetProgress
+                      label={budget.category}
+                      limit={effectiveLimit(budget.limitAmount, budget.rolloverAmount)}
+                      spent={budget.spent}
+                    />
                   </TableCell>
                   <TableCell className="text-right">
-                    {formatCurrency(budget.spent, pageData.currency)}
+                    {paymentCurrency(budget.spent, pageData.currency)}
                     {budget.rolloverAmount > 0 ? (
                       <span className="block text-xs text-muted-foreground">
                         {t("bud.limitWithRollover", {
-                          total: formatCurrency(
-                            budget.limitAmount + budget.rolloverAmount,
+                          total: paymentCurrency(
+                            effectiveLimit(budget.limitAmount, budget.rolloverAmount),
                             pageData.currency
                           ),
-                          roll: formatCurrency(budget.rolloverAmount, pageData.currency)
+                          roll: paymentCurrency(budget.rolloverAmount, pageData.currency)
                         })}
                       </span>
                     ) : null}
@@ -345,7 +271,7 @@ export function BudgetManager({
                       currency={pageData.currency}
                       onSave={saveLimit}
                       onReset={() => resetBudget(budget)}
-                      onToggleRollover={() => toggleRollover(budget)}
+                      onToggleRollover={(limitAmount) => toggleRollover({ ...budget, limitAmount })}
                     />
                   </TableCell>
                 </TableRow>
@@ -354,40 +280,46 @@ export function BudgetManager({
           </Table>
         </div>
 
-        <div className="budget-cards grid divide-y md:hidden">
+        <div className="budget-cards grid divide-y [overflow-wrap:anywhere] md:hidden">
           {pageData.budgets.map((budget) => (
-            <div
-              key={budget.categoryId}
-              className="py-4"
-            >
-              <div className="flex items-center justify-between gap-3">
+            <div key={budget.categoryId} className="py-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <Link
                   href={ledgerLink(budget.categoryId)}
-                  className="font-semibold hover:text-primary hover:underline"
+                  className="inline-flex min-w-0 items-center gap-2 font-semibold [overflow-wrap:anywhere] hover:text-primary hover:underline"
                 >
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: budget.color }}
+                  />
                   {budget.category}
                 </Link>
-                <p
-                  className={budget.isExceeded ? "font-semibold text-destructive" : "font-semibold"}
+                <span
+                  className={cn("num text-sm font-medium", budget.isExceeded && "text-destructive")}
                 >
-                  {Math.round(budget.progress)}%
-                </p>
-              </div>
-              <Progress
-                aria-label={budget.category} aria-valuetext={Math.round(budget.progress) + "%"} value={Math.min(budget.progress, 100)}
-                className="mt-3 h-2"
-                indicatorClassName={budget.isExceeded ? "bg-destructive" : undefined}
-              />
-              <div className="mt-3 flex justify-between text-sm text-muted-foreground">
-                <span>{formatCurrency(budget.spent, pageData.currency)}</span>
-                <span>
-                  {formatCurrency(budget.limitAmount + budget.rolloverAmount, pageData.currency)}
-                  {budget.rolloverAmount > 0 ? (
-                    <span className="ml-1 text-xs">
-                      (+{formatCurrency(budget.rolloverAmount, pageData.currency)})
-                    </span>
-                  ) : null}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {t("bud.spent")}{" "}
+                  </span>
+                  {paymentCurrency(budget.spent, pageData.currency)}
                 </span>
+              </div>
+              <div className="mt-2">
+                <BudgetProgress
+                  label={budget.category}
+                  limit={effectiveLimit(budget.limitAmount, budget.rolloverAmount)}
+                  spent={budget.spent}
+                />
+                {budget.rolloverAmount > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("bud.limitWithRollover", {
+                      total: paymentCurrency(
+                        effectiveLimit(budget.limitAmount, budget.rolloverAmount),
+                        pageData.currency
+                      ),
+                      roll: paymentCurrency(budget.rolloverAmount, pageData.currency)
+                    })}
+                  </p>
+                )}
               </div>
               <div className="mt-3">
                 <BudgetForm
@@ -395,7 +327,7 @@ export function BudgetManager({
                   currency={pageData.currency}
                   onSave={saveLimit}
                   onReset={() => resetBudget(budget)}
-                  onToggleRollover={() => toggleRollover(budget)}
+                  onToggleRollover={(limitAmount) => toggleRollover({ ...budget, limitAmount })}
                 />
               </div>
             </div>
@@ -417,7 +349,7 @@ function BudgetForm({
   currency: string;
   onSave: (categoryId: string, limit: number) => void;
   onReset: () => void;
-  onToggleRollover?: () => void;
+  onToggleRollover?: (limitAmount: number) => void;
 }) {
   const { t } = useI18n();
   const [value, setValue] = useState(budget.limitAmount ? String(budget.limitAmount) : "");
@@ -434,7 +366,7 @@ function BudgetForm({
   const typed = Number(String(value).replace(",", ".").replace(/\s/g, ""));
   const hasLimit = Number.isFinite(typed) && typed > 0;
   const left = hasLimit
-    ? Math.round((typed + budget.rolloverAmount - budget.spent) * 100) / 100
+    ? roundMoney(effectiveLimit(typed, budget.rolloverAmount) - budget.spent)
     : null;
   const showSuggestion = !hasLimit && budget.suggestedLimit > 0;
 
@@ -461,6 +393,7 @@ function BudgetForm({
       <div className="flex items-center gap-1.5">
         <AmountInput
           name="limitAmount"
+          aria-label={t("bud.limit") + " · " + budget.category}
           min="0"
           step="0.01"
           value={value}
@@ -470,7 +403,7 @@ function BudgetForm({
             if (timer.current) clearTimeout(timer.current);
             commit(value);
           }}
-          className="h-9 min-w-0 flex-1 pl-2 pr-9 text-[13px]"
+          className="num h-11 min-w-0 flex-1 pl-2 pr-9 text-sm md:h-9"
         />
         {onToggleRollover ? (
           // Carrying the remainder over is a switch, not a sentence — it used
@@ -483,20 +416,20 @@ function BudgetForm({
             type="button"
             size="icon"
             variant={budget.rollover ? "default" : "outline"}
-            disabled={budget.limitAmount <= 0}
+            disabled={!hasLimit}
             className={cn(
-              "size-9 shrink-0 transition-all duration-200",
+              "size-11 shrink-0 md:size-9 transition-all duration-200",
               budget.rollover && "shadow-sm ring-2 ring-primary/30",
-              budget.limitAmount <= 0 && "opacity-40"
+              !hasLimit && "opacity-40"
             )}
             aria-pressed={budget.rollover}
             aria-label={t("bud.rolloverLabel")}
             title={
-              budget.limitAmount > 0
+              hasLimit
                 ? `${t("bud.rolloverLabel")} — ${t("bud.rolloverTitle")}`
                 : t("bud.rolloverNeedsLimit")
             }
-            onClick={onToggleRollover}
+            onClick={() => onToggleRollover(typed)}
           >
             <Repeat
               className={cn(
@@ -510,7 +443,8 @@ function BudgetForm({
           type="button"
           size="icon"
           variant="outline"
-          className="size-9 shrink-0"
+          className="size-11 shrink-0 md:size-9"
+          aria-label={t("bud.resetLimit")}
           title={t("bud.resetLimit")}
           onClick={onReset}
         >
@@ -520,23 +454,23 @@ function BudgetForm({
       {left !== null ? (
         <p
           className={cn(
-            "text-[11px] tabular-nums",
+            "text-xs tabular-nums",
             left < 0 ? "font-medium text-destructive" : "text-muted-foreground"
           )}
           data-testid="limit-left"
         >
           {left < 0
-            ? t("bud.overBy", { amount: formatCurrency(-left, currency) })
-            : t("bud.leftAmount", { amount: formatCurrency(left, currency) })}
+            ? t("bud.overBy", { amount: paymentCurrency(-left, currency) })
+            : t("bud.leftAmount", { amount: paymentCurrency(left, currency) })}
         </p>
       ) : showSuggestion ? (
         <button
           type="button"
           onClick={applySuggestion}
-          className="py-2 text-[11px] text-primary hover:underline"
+          className="py-2 text-xs text-primary hover:underline"
           title={t("bud.bySuggestTitle")}
         >
-          {t("bud.bySuggest", { amount: formatCurrency(budget.suggestedLimit, currency) })}
+          {t("bud.bySuggest", { amount: paymentCurrency(budget.suggestedLimit, currency) })}
         </button>
       ) : null}
     </div>

@@ -172,12 +172,14 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                   <input type="search" value={query} onChange={event => setQuery(event.target.value)}
                     aria-label={t("rev.find")} placeholder={t("shell.search")}
                     className="h-11 min-w-0 flex-[2_1_7rem] rounded-xl border bg-background px-3 text-sm" />
-                  <select value={order} aria-label={t("rev.sort")} onChange={event => setOrder(event.target.value)}
-                    className="h-11 min-w-0 flex-[1_1_8rem] rounded-xl border bg-card px-2 text-sm sm:grow-0">
-                    <option value="default">{t("rev.defaultOrder")}</option>
-                    <option value="balance">{t("rev.byBalance")}</option>
-                    <option value="name">{t("rev.byName")}</option>
-                  </select>
+                  <Select value={order} onValueChange={setOrder}>
+                    <SelectTrigger aria-label={t("rev.sort")} className="h-11 min-w-0 flex-[1_1_9rem] sm:grow-0"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">{t("rev.defaultOrder")}</SelectItem>
+                    <SelectItem value="balance">{t("rev.byBalance")}</SelectItem>
+                    <SelectItem value="name">{t("rev.byName")}</SelectItem>
+                  </SelectContent>
+                  </Select>
                 </div>
               )}
               {!visible.length && <p role="status" className="my-4 text-center text-sm text-muted-foreground">{t("rev.noAccounts")}</p>}

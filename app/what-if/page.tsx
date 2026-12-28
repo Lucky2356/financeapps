@@ -11,7 +11,9 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div className="page-grid">
-      <PageHeader titleKey="page.whatIf.title" descriptionKey="page.whatIf.desc" />
+      <div className="hidden md:block">
+        <PageHeader titleKey="page.whatIf.title" descriptionKey="page.whatIf.desc" />
+      </div>
       <WhatIfScreen />
     </div>
   );

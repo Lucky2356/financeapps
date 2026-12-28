@@ -18,9 +18,10 @@ export function BudgetsScreen({ data, between }: { data: BudgetsPageData; betwee
   const [month, setMonth] = useState(() => format(new Date(), "yyyy-MM"));
   return (
     <>
-      <BudgetsSummary data={data} month={month} />
-      {between}
-      <BudgetManager data={data} month={month} onMonthChange={setMonth} />
+      <BudgetsSummary data={data} month={month} onMonthChange={setMonth} />
+      {/* The assistant always writes to this month. Never offer it over an older month. */}
+      {month === format(new Date(), "yyyy-MM") ? between : null}
+      <BudgetManager key={month} data={data} month={month} />
     </>
   );
 }

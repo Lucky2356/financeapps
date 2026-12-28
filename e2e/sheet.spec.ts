@@ -8,7 +8,7 @@ import { openSettled, seedExampleData } from "./helpers";
 async function importOwnerSheet(page: Page) {
   await seedExampleData(page);
   await openSettled(page, "/sheet");
-  await page.getByRole("button", { name: "Перенести мою таблицу из Excel" }).click();
+  await page.getByRole("button", { name: "Перенести суммы в бюджет" }).click();
   const dialog = page.getByTestId("sheet-import");
   await dialog.getByLabel("Вставьте таблицу сюда").fill(OWNER_SHEET_TSV);
   await expect(dialog.getByTestId("sheet-import-ok")).toContainText("во всех 11 месяцах");

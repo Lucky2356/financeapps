@@ -17,6 +17,10 @@ import { Columns3, Plus, Rows3, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ExcelMonth, monthLayout } from "@/components/sheet/excel-month";
+import { useAmountsHidden } from "@/components/amounts-toggle";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { Segmented } from "@/components/ui/segmented";
 import { QUIET_BUTTON } from "@/components/sheet/sheet-types";
 import { Button } from "@/components/ui/button";
 import { useApiPageData } from "@/hooks/use-api-page-data";
@@ -52,6 +56,9 @@ const keyOf = ({ r, c }: Position) => `${r}|${c}`;
 
 export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: () => void }) {
   const { t, locale } = useI18n();
+  const phone = useMediaQuery("(max-width: 767px)");
+  const hidden = useAmountsHidden();
+  const [mode, setMode] = useState<"month" | "grid" | null>(null);
   const { data, reload } = useApiPageData(EMPTY, `/workbook?sheet=${encodeURIComponent(sheetId)}`);
   const free = data.free ?? EMPTY.free!;
 
@@ -99,6 +106,10 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
 
   const save = useCallback(
     async (cells: Cell[], options: { undoable?: boolean } = {}) => {
+      if (cells.some((cell) => cell.r >= 2000 || cell.c >= 200 || cell.input.length > 500)) {
+        toast.error(t("wb.tooLong"));
+        return;
+      }
       if (options.undoable !== false) {
         const before = cells.map((cell) => ({ ...cell, input: inputs.get(keyOf(cell)) ?? "" }));
         setHistory((was) => [...was.slice(-(UNDO_DEPTH - 1)), before]);
@@ -129,7 +140,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
         await reload();
       }
     },
-    [sheetId, reload, inputs]
+    [sheetId, reload, inputs, t]
   );
 
   function undo() {
@@ -152,6 +163,10 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   }
 
   function select(position: Position, extend = false) {
+    position = {
+      r: Math.max(0, Math.min(position.r, size.rows - 1)),
+      c: Math.max(0, Math.min(position.c, size.cols - 1))
+    };
     setBarDraft(null);
     setSelection((was) =>
       extend && was
@@ -200,7 +215,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (editing || !selected) return;
+    if (hidden || editing || !selected) return;
     const ctrl = event.ctrlKey || event.metaKey;
     const move = (dr: number, dc: number) => {
       event.preventDefault();
@@ -246,19 +261,19 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   }
 
   function onCopy(event: React.ClipboardEvent<HTMLDivElement>) {
-    if (editing || !box) return;
+    if (hidden || editing || !box) return;
     event.preventDefault();
     event.clipboardData.setData("text/plain", selectionAsText(box, inputs));
   }
 
   function onCut(event: React.ClipboardEvent<HTMLDivElement>) {
-    if (editing || !box) return;
+    if (hidden || editing || !box) return;
     onCopy(event);
     clearSelection();
   }
 
   function onPaste(event: React.ClipboardEvent<HTMLDivElement>) {
-    if (editing || !box) return;
+    if (hidden || editing || !box) return;
     const text = event.clipboardData.getData("text/plain");
     if (!text) return;
     event.preventDefault();
@@ -285,80 +300,126 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   const address = selected ? `${columnLetter(selected.c)}${selected.r + 1}` : "";
   const barValue = barDraft ?? (selected ? (inputs.get(keyOf(selected)) ?? "") : "");
 
+  const layout = useMemo(() => monthLayout(inputs, size.rows, size.cols), [inputs, size]);
+  const view = mode ?? (phone ? "month" : "grid");
+  const monthly = layout && view === "month";
+  useEffect(() => {
+    if (!selected || monthly || !gridRef.current) return;
+    const container = gridRef.current;
+    const cell = container.querySelector<HTMLElement>(
+      '[aria-selected="true"][data-cell="' + columnLetter(selected.c) + (selected.r + 1) + '"]'
+    );
+    if (!cell) return;
+    const outer = container.getBoundingClientRect(),
+      inner = cell.getBoundingClientRect();
+    const left =
+      outer.left +
+      (selected.c === 0 ? 0 : (container.querySelector("tbody td")?.clientWidth ?? 0)) +
+      40;
+    const top = outer.top + (layout ? 92 : 30);
+    if (inner.right > outer.right) container.scrollLeft += inner.right - outer.right + 3;
+    else if (inner.left < left && selected.c > 0) container.scrollLeft -= left - inner.left;
+    if (inner.bottom > outer.bottom) container.scrollTop += inner.bottom - outer.bottom + 4;
+    else if (inner.top < top && selected.r !== (layout?.header ?? -1))
+      container.scrollTop -= top - inner.top;
+  }, [selected, monthly, layout]);
   return (
-    <div className="space-y-3" data-testid="free-sheet">
+    <div className="min-w-0 space-y-2" data-testid="free-sheet">
       <div className="flex flex-wrap items-center gap-2">
+        {layout && (
+          <Segmented
+            ariaLabel={t("wb.view")}
+            options={[
+              { value: "grid", label: t("wb.gridMode") },
+              { value: "month", label: t("wb.monthMode") }
+            ]}
+            value={view}
+            onChange={setMode}
+            className="min-w-0 max-sm:w-full"
+          />
+        )}
+        {!monthly && !hidden && (
+          <details className="group min-w-0 rounded-lg bg-card px-3 text-sm open:w-full">
+            <summary className="cursor-pointer py-2.5 font-medium">{t("wb.actions")}</summary>
+            <div className="flex flex-wrap gap-1 pb-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className={QUIET_BUTTON}
+                onClick={() =>
+                  void act({ action: "resizeFree", rows: size.rows + 10, cols: size.cols })
+                }
+              >
+                <Plus className="size-4" />
+                {t("wb.addRows")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className={QUIET_BUTTON}
+                onClick={() =>
+                  void act({ action: "resizeFree", rows: size.rows, cols: size.cols + 1 })
+                }
+              >
+                <Plus className="size-4" />
+                {t("wb.addCol")}
+              </Button>
+              {selected ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={QUIET_BUTTON}
+                    onClick={() => void act({ action: "insertFreeRow", index: selected.r })}
+                    data-testid="free-insert-row"
+                  >
+                    <Rows3 className="size-4" />
+                    {t("wb.insertRow")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={QUIET_BUTTON}
+                    onClick={() => void act({ action: "insertFreeCol", index: selected.c })}
+                  >
+                    <Columns3 className="size-4" />
+                    {t("wb.insertCol")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={QUIET_BUTTON}
+                    onClick={() => void act({ action: "removeFreeRow", index: selected.r })}
+                  >
+                    <Rows3 className="size-4" />
+                    {t("wb.removeRow", { row: selected.r + 1 })}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={QUIET_BUTTON}
+                    onClick={() => void act({ action: "removeFreeCol", index: selected.c })}
+                  >
+                    <Columns3 className="size-4" />
+                    {t("wb.removeCol", { col: columnLetter(selected.c) })}
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          </details>
+        )}
         <Button
           type="button"
           size="sm"
           variant="ghost"
           className={QUIET_BUTTON}
-          onClick={() => void act({ action: "resizeFree", rows: size.rows + 10, cols: size.cols })}
-        >
-          <Plus className="size-4" />
-          {t("wb.addRows")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className={QUIET_BUTTON}
-          onClick={() => void act({ action: "resizeFree", rows: size.rows, cols: size.cols + 1 })}
-        >
-          <Plus className="size-4" />
-          {t("wb.addCol")}
-        </Button>
-        {selected ? (
-          <>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className={QUIET_BUTTON}
-              onClick={() => void act({ action: "insertFreeRow", index: selected.r })}
-              data-testid="free-insert-row"
-            >
-              <Rows3 className="size-4" />
-              {t("wb.insertRow")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className={QUIET_BUTTON}
-              onClick={() => void act({ action: "insertFreeCol", index: selected.c })}
-            >
-              <Columns3 className="size-4" />
-              {t("wb.insertCol")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className={QUIET_BUTTON}
-              onClick={() => void act({ action: "removeFreeRow", index: selected.r })}
-            >
-              <Rows3 className="size-4" />
-              {t("wb.removeRow", { row: selected.r + 1 })}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className={QUIET_BUTTON}
-              onClick={() => void act({ action: "removeFreeCol", index: selected.c })}
-            >
-              <Columns3 className="size-4" />
-              {t("wb.removeCol", { col: columnLetter(selected.c) })}
-            </Button>
-          </>
-        ) : null}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className={QUIET_BUTTON}
-          disabled={history.length === 0}
+          disabled={hidden || history.length === 0}
           onClick={undo}
           data-testid="free-undo"
         >
@@ -367,209 +428,246 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
         </Button>
       </div>
 
-      {/* Строка формулы: в клетке видно посчитанное, здесь — что в ней на
-          самом деле, и это можно править, не открывая клетку. */}
-      <div className="flex items-center gap-2 rounded-lg border bg-card px-2 py-1.5">
-        <span
-          className="min-w-12 rounded bg-muted px-2 py-1 text-center text-xs font-semibold tabular-nums text-muted-foreground"
-          data-testid="free-address"
-        >
-          {address || "—"}
-        </span>
-        <span className="text-sm italic text-muted-foreground">fx</span>
-        <input
-          className="h-8 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none disabled:opacity-60"
-          disabled={!selected}
-          value={barValue}
-          aria-label={t("wb.formulaBar", { cell: address })}
-          placeholder={selected ? t("wb.formulaBarHint") : t("wb.formulaBarPick")}
-          data-testid="free-formula-bar"
-          onChange={(event) => setBarDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (!selected) return;
-            if (event.key === "Enter") {
-              event.preventDefault();
-              commitBar(selected);
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              barHandled.current = true;
-              setBarDraft(null);
-              gridRef.current?.focus();
-            }
-          }}
-          onBlur={() => {
-            if (barHandled.current) {
-              barHandled.current = false;
-              return;
-            }
-            if (!selected || barDraft === null) return;
-            const draft = barDraft;
-            setBarDraft(null);
-            if (draft !== (inputs.get(keyOf(selected)) ?? "")) {
-              void save([{ ...selected, input: draft }]);
-            }
-          }}
+      {monthly ? (
+        <ExcelMonth
+          layout={layout}
+          inputs={inputs}
+          values={values}
+          save={save}
+          number={number}
+          hidden={hidden}
         />
-      </div>
+      ) : (
+        <>
+          {/* Строка формулы: в клетке видно посчитанное, здесь — что в ней на
+          самом деле, и это можно править, не открывая клетку. */}
+          <div className="flex items-center gap-2 rounded-lg border bg-card px-2 py-1.5">
+            <span
+              className="min-w-12 rounded bg-muted px-2 py-1 text-center text-xs font-semibold tabular-nums text-muted-foreground"
+              data-testid="free-address"
+            >
+              {address || "—"}
+            </span>
+            <span className="text-sm italic text-muted-foreground">fx</span>
+            <input
+              className="h-8 min-w-0 flex-1 bg-transparent px-1 text-sm outline-none disabled:opacity-60"
+              disabled={!selected || hidden}
+              value={hidden ? "" : barValue}
+              aria-label={t("wb.formulaBar", { cell: address })}
+              placeholder={selected ? t("wb.formulaBarHint") : t("wb.formulaBarPick")}
+              data-testid="free-formula-bar"
+              onChange={(event) => setBarDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (!selected) return;
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  commitBar(selected);
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  barHandled.current = true;
+                  setBarDraft(null);
+                  gridRef.current?.focus();
+                }
+              }}
+              onBlur={() => {
+                if (barHandled.current) {
+                  barHandled.current = false;
+                  return;
+                }
+                if (!selected || barDraft === null) return;
+                const draft = barDraft;
+                setBarDraft(null);
+                if (draft !== (inputs.get(keyOf(selected)) ?? "")) {
+                  void save([{ ...selected, input: draft }]);
+                }
+              }}
+            />
+          </div>
 
-      <div
-        ref={gridRef}
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onCopy={onCopy}
-        onCut={onCut}
-        onPaste={onPaste}
-        className="max-h-[70vh] select-none overflow-auto rounded-lg border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        data-testid="free-grid"
-      >
-        <table className="border-separate border-spacing-0 text-sm tabular-nums">
-          <thead>
-            <tr>
-              <th className="sticky left-0 top-0 z-30 min-w-10 border-b border-r bg-muted px-2 py-1" />
-              {cols.map((c) => (
-                <th
-                  key={c}
-                  scope="col"
-                  className={cn(
-                    "sticky top-0 z-20 min-w-28 cursor-pointer border-b border-r bg-muted px-2 py-1 text-center text-xs font-semibold text-muted-foreground",
-                    box && c >= box.left && c <= box.right && "bg-foreground/10 text-foreground"
-                  )}
-                  // Нажатие на букву — весь столбец, как в Excel.
-                  onClick={(event) => {
-                    setBarDraft(null);
-                    setSelection((was) => ({
-                      anchor: event.shiftKey && was ? { r: 0, c: was.anchor.c } : { r: 0, c },
-                      focus: { r: size.rows - 1, c }
-                    }));
-                    gridRef.current?.focus();
-                  }}
-                >
-                  {columnLetter(c)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r}>
-                <th
-                  scope="row"
-                  className={cn(
-                    "sticky left-0 z-10 cursor-pointer border-b border-r bg-muted px-2 py-1 text-right text-xs font-semibold text-muted-foreground",
-                    box && r >= box.top && r <= box.bottom && "bg-foreground/10 text-foreground"
-                  )}
-                  // Нажатие на номер — вся строка.
-                  onClick={(event) => {
-                    setBarDraft(null);
-                    setSelection((was) => ({
-                      anchor: event.shiftKey && was ? { r: was.anchor.r, c: 0 } : { r, c: 0 },
-                      focus: { r, c: size.cols - 1 }
-                    }));
-                    gridRef.current?.focus();
-                  }}
-                >
-                  {r + 1}
-                </th>
-                {cols.map((c) => {
-                  const key = `${r}|${c}`;
-                  const input = inputs.get(key) ?? "";
-                  const shown = values.get(key);
-                  const isFocus = selected?.r === r && selected?.c === c;
-                  const isInRange = !!box && inBox(box, r, c) && !isFocus;
-                  const isEditing = editing?.position.r === r && editing.position.c === c;
-                  const numeric = shown?.value !== null && shown?.value !== undefined;
-                  return (
-                    <td
+          <div
+            ref={gridRef}
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            onCopy={onCopy}
+            onCut={onCut}
+            onPaste={onPaste}
+            className="max-h-[max(18rem,61dvh)] select-none overflow-auto rounded-lg border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="free-grid"
+          >
+            <table className="min-w-full border-separate border-spacing-0 text-sm tabular-nums">
+              <thead>
+                <tr>
+                  <th className="sticky left-0 top-0 z-30 h-7 w-10 min-w-10 border-b border-r bg-muted px-2 py-1" />
+                  {cols.map((c) => (
+                    <th
                       key={c}
-                      data-cell={`${columnLetter(c)}${r + 1}`}
-                      aria-selected={isFocus || isInRange}
+                      scope="col"
                       className={cn(
-                        "relative h-9 max-w-[16rem] border-b border-r px-2",
-                        numeric ? "text-right" : "text-left",
-                        shown?.error && "text-destructive",
-                        isInRange && "bg-primary/10",
-                        isFocus && "outline outline-2 -outline-offset-2 outline-foreground"
+                        "sticky top-0 z-20 min-w-28 cursor-pointer border-b border-r bg-muted px-2 py-1 text-center text-xs font-semibold text-muted-foreground",
+                        c === 0 && "left-10 z-30",
+                        box && c >= box.left && c <= box.right && "bg-secondary text-foreground"
                       )}
-                      title={
-                        shown?.error
-                          ? t("wb.formulaError")
-                          : input.startsWith("=")
-                            ? input
-                            : undefined
-                      }
-                      onPointerDown={(event) => {
-                        if (event.button !== 0 || isEditing) return;
-                        dragging.current = true;
-                        select({ r, c }, event.shiftKey);
+                      // Нажатие на букву — весь столбец, как в Excel.
+                      onClick={(event) => {
+                        setBarDraft(null);
+                        setSelection((was) => ({
+                          anchor: event.shiftKey && was ? { r: 0, c: was.anchor.c } : { r: 0, c },
+                          focus: { r: size.rows - 1, c }
+                        }));
                         gridRef.current?.focus();
                       }}
-                      onPointerEnter={() => {
-                        if (!dragging.current) return;
-                        setSelection((was) =>
-                          was ? { anchor: was.anchor, focus: { r, c } } : was
-                        );
-                      }}
-                      onDoubleClick={() => setEditing({ position: { r, c }, draft: input })}
                     >
-                      {isEditing ? (
-                        <input
-                          autoFocus
-                          className="absolute inset-0 w-full bg-card px-2 text-sm outline-none ring-2 ring-inset ring-foreground"
-                          value={editing.draft}
-                          aria-label={`${columnLetter(c)}${r + 1}`}
-                          onChange={(event) =>
-                            setEditing({ position: { r, c }, draft: event.target.value })
-                          }
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              commit({ r, c }, editing.draft, "down");
-                            } else if (event.key === "Tab") {
-                              event.preventDefault();
-                              commit({ r, c }, editing.draft, "right");
-                            } else if (event.key === "Escape") {
-                              event.preventDefault();
-                              closedByKey.current = true;
-                              setEditing(null);
-                              gridRef.current?.focus();
-                            }
-                          }}
-                          onBlur={() => {
-                            if (closedByKey.current) {
-                              closedByKey.current = false;
-                              return;
-                            }
-                            commit({ r, c }, editing.draft, "stay");
-                          }}
-                        />
-                      ) : (
-                        <span className="block truncate">
-                          {shown?.error ? "#!" : numeric ? number(shown!.value!) : input}
-                        </span>
+                      {columnLetter(c)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r}>
+                    <th
+                      scope="row"
+                      className={cn(
+                        "sticky left-0 z-10 cursor-pointer border-b border-r bg-muted px-2 py-1 text-right text-xs font-semibold text-muted-foreground",
+                        layout?.header === r && "top-7 z-20",
+                        box && r >= box.top && r <= box.bottom && "bg-secondary text-foreground"
                       )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                      // Нажатие на номер — вся строка.
+                      onClick={(event) => {
+                        setBarDraft(null);
+                        setSelection((was) => ({
+                          anchor: event.shiftKey && was ? { r: was.anchor.r, c: 0 } : { r, c: 0 },
+                          focus: { r, c: size.cols - 1 }
+                        }));
+                        gridRef.current?.focus();
+                      }}
+                    >
+                      {r + 1}
+                    </th>
+                    {cols.map((c) => {
+                      const key = `${r}|${c}`;
+                      const input = inputs.get(key) ?? "";
+                      const shown = values.get(key);
+                      const isFocus = selected?.r === r && selected?.c === c;
+                      const isInRange = !!box && inBox(box, r, c) && !isFocus;
+                      const isEditing = editing?.position.r === r && editing.position.c === c;
+                      const numeric = shown?.value !== null && shown?.value !== undefined;
+                      return (
+                        <td
+                          key={c}
+                          data-cell={`${columnLetter(c)}${r + 1}`}
+                          aria-selected={isFocus || isInRange}
+                          className={cn(
+                            "relative h-9 max-w-[16rem] border-b border-r px-2",
+                            numeric ? "text-right" : "text-left",
+                            c === 0 && "sticky left-10 z-[5] bg-card font-medium",
+                            layout?.header === r && "sticky top-7 z-10 bg-muted py-2 font-semibold",
+                            layout?.header === r && c === 0 && "z-20",
+                            input.startsWith("=") && "text-primary",
+                            numeric && shown!.value! < 0 && "text-destructive",
+                            shown?.error && "text-destructive",
+                            isInRange && "bg-primary/10",
+                            isFocus && "outline outline-2 -outline-offset-2 outline-primary"
+                          )}
+                          title={
+                            hidden
+                              ? undefined
+                              : shown?.error
+                                ? t("wb.formulaError")
+                                : input.startsWith("=")
+                                  ? input
+                                  : undefined
+                          }
+                          onPointerDown={(event) => {
+                            if (event.button !== 0 || isEditing || hidden) return;
+                            dragging.current = event.pointerType === "mouse";
+                            select({ r, c }, event.shiftKey);
+                            gridRef.current?.focus();
+                          }}
+                          onPointerEnter={() => {
+                            if (!dragging.current) return;
+                            setSelection((was) =>
+                              was ? { anchor: was.anchor, focus: { r, c } } : was
+                            );
+                          }}
+                          onDoubleClick={() =>
+                            !hidden && setEditing({ position: { r, c }, draft: input })
+                          }
+                        >
+                          {isEditing && !hidden ? (
+                            <input
+                              autoFocus
+                              className="absolute inset-0 w-full bg-card px-2 text-sm outline-none ring-2 ring-inset ring-foreground"
+                              value={editing.draft}
+                              aria-label={`${columnLetter(c)}${r + 1}`}
+                              onChange={(event) =>
+                                setEditing({ position: { r, c }, draft: event.target.value })
+                              }
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  commit({ r, c }, editing.draft, "down");
+                                } else if (event.key === "Tab") {
+                                  event.preventDefault();
+                                  commit({ r, c }, editing.draft, "right");
+                                } else if (event.key === "Escape") {
+                                  event.preventDefault();
+                                  closedByKey.current = true;
+                                  setEditing(null);
+                                  gridRef.current?.focus();
+                                }
+                              }}
+                              onBlur={() => {
+                                if (closedByKey.current) {
+                                  closedByKey.current = false;
+                                  return;
+                                }
+                                commit({ r, c }, editing.draft, "stay");
+                              }}
+                            />
+                          ) : (
+                            <span
+                              className={cn(
+                                "block",
+                                numeric
+                                  ? "whitespace-nowrap"
+                                  : "min-w-24 max-w-48 whitespace-normal [overflow-wrap:anywhere]"
+                              )}
+                            >
+                              {hidden && input
+                                ? "••••"
+                                : shown?.error
+                                  ? "#!"
+                                  : numeric
+                                    ? number(shown!.value!)
+                                    : input.replace(/^'/, "")}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-      {/* Строка состояния, как в Excel: сумма выделенного — ради неё лист
+          {/* Строка состояния, как в Excel: сумма выделенного — ради неё лист
           чаще всего и открывают. */}
-      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span data-testid="free-stats" className="tabular-nums">
-          {stats
-            ? t("wb.stats", {
-                sum: number(stats.sum),
-                average: number(stats.average),
-                count: stats.count
-              })
-            : null}
-        </span>
-        <span>{t("wb.freeHint")}</span>
-      </div>
+          <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span data-testid="free-stats" className="tabular-nums">
+              {stats && !hidden
+                ? t("wb.stats", {
+                    sum: number(stats.sum),
+                    average: number(stats.average),
+                    count: stats.count
+                  })
+                : null}
+            </span>
+            <span>{t("wb.gridTip")}</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

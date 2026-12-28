@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { OpenExcel } from "@/components/sheet/open-excel";
 import { BudgetSheet } from "@/components/sheet/budget-sheet";
 import { FreeSheet } from "@/components/sheet/free-sheet";
 import { Button } from "@/components/ui/button";
@@ -40,12 +41,22 @@ const EMPTY: WorkbookPage = {
   free: null
 };
 
+function lastTab(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 export function Workbook() {
   const { t } = useI18n();
   const router = useRouter();
   const params = useSearchParams();
-  const wanted = params.get("sheet");
-  const { data, reload } = useApiPageData(
+  const { data: profile } = useApiPageData({ profiles: [], activeProfileId: "" }, "/profiles");
+  const memoryKey = "wb.current." + profile.activeProfileId;
+  const wanted = params.get("sheet") ?? (profile.activeProfileId ? lastTab(memoryKey) : null);
+  const { data, ready, reload } = useApiPageData(
     EMPTY,
     wanted ? `/workbook?sheet=${encodeURIComponent(wanted)}` : "/workbook"
   );
@@ -66,10 +77,19 @@ export function Workbook() {
     return () => window.removeEventListener("workbook-changed", onChange);
   }, [reload]);
 
+  useEffect(() => {
+    if (ready && profile.activeProfileId) {
+      try {
+        localStorage.setItem(memoryKey, current.id);
+      } catch {
+        /* optional preference */
+      }
+    }
+  }, [current.id, ready, memoryKey, profile.activeProfileId]);
+
   function open(id: string) {
     const next = new URLSearchParams(params.toString());
-    if (id === "main") next.delete("sheet");
-    else next.set("sheet", id);
+    next.set("sheet", id);
     const query = next.toString();
     router.push(`/sheet${query ? `?${query}` : ""}`);
   }
@@ -119,84 +139,125 @@ export function Workbook() {
     }
   }
 
+  const start = current.kind === "budget" && !data.budget?.columns.length;
+  const excel = (
+    <OpenExcel
+      onImported={(id) => {
+        void reload();
+        open(id);
+      }}
+    />
+  );
+  const blank = (
+    <Button
+      variant="outline"
+      onClick={() =>
+        setDialog({
+          mode: "create",
+          name: t("wb.add") + " " + (data.sheets.length + 1),
+          kind: "free"
+        })
+      }
+    >
+      <Plus className="size-4" />
+      {t("wb.blank")}
+    </Button>
+  );
+  if (!ready) return <p role="status">{t("loading.generic")}</p>;
   return (
-    <div className="space-y-3">
-      <div
-        className="flex items-center gap-1 overflow-x-auto rounded-lg border bg-muted/40 p-1"
-        role="group"
-        aria-label={t("wb.tabs")}
-        data-testid="sheet-tabs"
-      >
-        {data.sheets.map((tab) => {
-          const active = tab.id === current.id;
-          return (
-            <div key={tab.id} className="flex shrink-0 items-center">
-              <button
-                type="button"
-                aria-pressed={active}
-                onClick={() => open(tab.id)}
-                // Двойное нажатие — переименовать, как вкладку в Excel.
-                onDoubleClick={() =>
-                  setDialog({ mode: "rename", id: tab.id, name: tab.name || t("wb.main") })
-                }
-                className={cn(
-                  "flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors",
-                  active
-                    ? "bg-card font-semibold text-foreground shadow-sm ring-1 ring-border"
-                    : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-                )}
-                data-testid="sheet-tab"
-              >
-                {tab.name || t("wb.main")}
-                {tab.kind === "free" ? (
-                  <span className="rounded bg-foreground/10 px-1 text-[10px] font-normal">
-                    {t("wb.freeBadge")}
-                  </span>
-                ) : null}
-              </button>
-              {active ? (
+    <div className="min-w-0 space-y-3">
+      {start && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-card p-5">
+          <div className="max-w-lg space-y-1">
+            <h2 className="text-lg font-semibold">{t("wb.start")}</h2>
+            <p className="text-sm text-muted-foreground">{t("wb.startHelp")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2 max-sm:grid max-sm:w-full">
+            {excel}
+            {blank}
+          </div>
+        </section>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-xl bg-card p-1"
+          role="group"
+          aria-label={t("wb.tabs")}
+          data-testid="sheet-tabs"
+        >
+          {data.sheets.map((tab) => {
+            const active = tab.id === current.id;
+            return (
+              <div key={tab.id} className="flex shrink-0 items-center">
                 <button
                   type="button"
-                  className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-                  aria-label={t("wb.menu", { name: tab.name || t("wb.main") })}
-                  onClick={() =>
+                  aria-pressed={active}
+                  onClick={() => open(tab.id)}
+                  // Двойное нажатие — переименовать, как вкладку в Excel.
+                  onDoubleClick={() =>
                     setDialog({ mode: "rename", id: tab.id, name: tab.name || t("wb.main") })
                   }
-                  data-testid="sheet-tab-menu"
+                  className={cn(
+                    "flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors",
+                    active
+                      ? "bg-primary/15 font-semibold text-primary"
+                      : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+                  )}
+                  data-testid="sheet-tab"
                 >
-                  <MoreHorizontal className="size-4" />
+                  {tab.name || t("wb.main")}
+                  {tab.kind === "free" ? (
+                    <span className="rounded bg-foreground/10 px-1 text-[10px] font-normal">
+                      {t("wb.freeBadge")}
+                    </span>
+                  ) : null}
                 </button>
-              ) : null}
-              {/* Удалить — прямо на вкладке, а не в меню открытого листа: туда
+                {active ? (
+                  <button
+                    type="button"
+                    className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+                    aria-label={t("wb.menu", { name: tab.name || t("wb.main") })}
+                    onClick={() =>
+                      setDialog({ mode: "rename", id: tab.id, name: tab.name || t("wb.main") })
+                    }
+                    data-testid="sheet-tab-menu"
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </button>
+                ) : null}
+                {/* Удалить — прямо на вкладке, а не в меню открытого листа: туда
                   не догадывались заглянуть, и казалось, что листы не удаляются
                   вовсе. Главный лист связан с планом и не удаляется — крестика
                   у него нет, а в его меню сказано почему. */}
-              {tab.id !== "main" ? (
-                <button
-                  type="button"
-                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive"
-                  aria-label={t("wb.removeTab", { name: tab.name })}
-                  title={t("wb.removeTab", { name: tab.name })}
-                  onClick={() => void remove(tab)}
-                  data-testid="sheet-tab-remove"
-                >
-                  <X className="size-3.5" />
-                </button>
-              ) : null}
-            </div>
-          );
-        })}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="ml-1 shrink-0 text-foreground hover:bg-foreground/[0.07]"
-          onClick={() => setDialog({ mode: "create", name: "", kind: "budget" })}
-          data-testid="sheet-add"
-        >
-          <Plus className="size-4" />
-          {t("wb.add")}
-        </Button>
+                {tab.id !== "main" ? (
+                  <button
+                    type="button"
+                    className="flex size-7 items-center justify-center rounded-md text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={t("wb.removeTab", { name: tab.name })}
+                    title={t("wb.removeTab", { name: tab.name })}
+                    onClick={() => void remove(tab)}
+                    data-testid="sheet-tab-remove"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="ml-1 shrink-0 text-foreground hover:bg-foreground/[0.07]"
+            onClick={() => setDialog({ mode: "create", name: "", kind: "budget" })}
+            data-testid="sheet-add"
+          >
+            <Plus className="size-4" />
+            {t("wb.add")}
+          </Button>
+        </div>
+
+        {!start && excel}
       </div>
 
       {current.kind === "free" ? (

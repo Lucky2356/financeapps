@@ -6,6 +6,19 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.6] — 2026-12-28
+
+Excel worksheets, planning and clearer totals.
+
+### Changed
+- **Sheets.** Open Excel creates an independent copy with editable cells and supported formulas. Switch between the grid and a monthly view when the first column contains months. Conversion to a category plan remains separate.
+- **Limits and scheduled payments.** Select the month next to its totals. See the remaining budget or overspend, upcoming payments and net monthly flow.
+- **Analytics and accounts.** Review period totals against the ledger. Account and holding sort menus now match the theme.
+
+### Fixed
+- **What if.** Funds available today are shown separately from monthly cash flow. Savings can be included on request. The final instalment accounts for rounding.
+- **Amounts.** Corrected budget carryovers, recurring transaction currencies and comparisons when a month lacks data.
+
 ## [2.19.5] — 2026-12-27
 
 Desktop filters and financial accuracy.

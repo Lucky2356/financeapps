@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import { useApiPageData } from "@/hooks/use-api-page-data";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, paymentCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 import { simulate, type WhatIfBase, type WhatIfScenario } from "@/lib/whatif/simulate";
@@ -51,6 +51,7 @@ function Path({
   months: string[];
   danger: boolean;
 }) {
+  const { t } = useI18n();
   const width = 560;
   const height = 200;
   const pad = { left: 8, right: 8, top: 16, bottom: 24 };
@@ -69,7 +70,12 @@ function Path({
       .join(" ");
   return (
     <figure className="space-y-2" data-testid="what-if-path">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label="">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-auto w-full"
+        role="img"
+        aria-label={t("wi.pathTitle")}
+      >
         {bottom < 0 ? (
           <line
             x1={pad.left}
@@ -114,7 +120,7 @@ function Path({
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>
           <span className="mr-1 inline-block w-4 border-t-2 border-dashed border-muted-foreground align-middle" />
-          {money(before[before.length - 1])}
+          {t("wi.before")} · {money(before[before.length - 1])}
         </span>
         <span className="font-medium text-foreground">
           <span
@@ -123,7 +129,7 @@ function Path({
               danger ? "border-destructive" : "border-success"
             )}
           />
-          {money(after[after.length - 1])}
+          {t("wi.after")} · {money(after[after.length - 1])}
         </span>
       </figcaption>
     </figure>
@@ -132,7 +138,7 @@ function Path({
 
 export function WhatIfScreen() {
   const { t, locale } = useI18n();
-  const { data: base } = useApiPageData(EMPTY, "/what-if");
+  const { data: base, ready, failed } = useApiPageData(EMPTY, "/what-if");
   const [amount, setAmount] = useState("");
   const [mode, setMode] = useState<WhatIfScenario["mode"]>("cash");
   const [from, setFrom] = useState<WhatIfScenario["from"]>("liquid");
@@ -140,7 +146,10 @@ export function WhatIfScreen() {
   const [rate, setRate] = useState("0");
   const [down, setDown] = useState("");
 
-  const money = (value: number) => formatCurrency(value, base.currency);
+  const money = (value: number) =>
+    Number.isInteger(value)
+      ? formatCurrency(value, base.currency)
+      : paymentCurrency(value, base.currency);
   const oneDigit = (value: number) =>
     value.toLocaleString(locale === "en" ? "en-GB" : "ru-RU", {
       minimumFractionDigits: 1,
@@ -154,8 +163,6 @@ export function WhatIfScreen() {
     ratePercent: Math.max(0, number(rate)),
     downPayment: number(down)
   };
-  // Расчёт — дюжина сложений: пересчитывать на каждый рендер дешевле, чем
-  // следить за зависимостями.
   const result = simulate(base, scenario);
 
   const monthNames = useMemo(() => {
@@ -178,7 +185,24 @@ export function WhatIfScreen() {
             { month: "long", year: "numeric" }
           );
 
-  const has = scenario.amount > 0;
+  if (!ready || failed)
+    return <p role="status">{t(failed ? "wi.readError" : "loading.generic")}</p>;
+  const invalid =
+    mode === "credit" &&
+    (!/^\d+$/.test(months) ||
+      number(months) < 1 ||
+      number(months) > 1200 ||
+      !/^\d+([.,]\d+)?$/.test(rate) ||
+      number(rate) > 1000 ||
+      scenario.downPayment > scenario.amount);
+  const has = scenario.amount > 0 && !invalid;
+  const short = result.remaining < 0 && (mode === "cash" || scenario.downPayment > 0);
+  const row = (key: string, value: number) => (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
+      <dt className="text-muted-foreground">{t(key)}</dt>
+      <dd className="font-medium tabular-nums">{money(value)}</dd>
+    </div>
+  );
   const Verdict =
     result.verdict === "ok"
       ? CheckCircle2
@@ -193,7 +217,7 @@ export function WhatIfScreen() {
     worse: boolean,
     testid: string
   ) => (
-    <div className="rounded-lg border p-3" data-testid={testid}>
+    <div className="rounded-xl bg-card p-4" data-testid={testid}>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-sm tabular-nums">
         <span className="text-muted-foreground">{before}</span>
@@ -204,7 +228,7 @@ export function WhatIfScreen() {
   );
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 [overflow-wrap:anywhere] lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.4fr)]">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("wi.plan")}</CardTitle>
@@ -212,7 +236,13 @@ export function WhatIfScreen() {
         <CardContent className="grid gap-4">
           <div className="grid gap-1.5">
             <Label htmlFor="wi-amount">{t("wi.amount")}</Label>
-            <AmountInput id="wi-amount" value={amount} onValueChange={setAmount} placeholder="0" />
+            <AmountInput
+              id="wi-amount"
+              className="h-14 text-xl font-semibold"
+              value={amount}
+              onValueChange={setAmount}
+              placeholder="0"
+            />
           </div>
           <div className="grid gap-1.5">
             <Label>{t("wi.how")}</Label>
@@ -226,20 +256,7 @@ export function WhatIfScreen() {
               ]}
             />
           </div>
-          {mode === "cash" ? (
-            <div className="grid gap-1.5">
-              <Label>{t("wi.from")}</Label>
-              <Segmented
-                ariaLabel={t("wi.from")}
-                value={from}
-                onChange={setFrom}
-                options={[
-                  { value: "liquid", label: t("wi.fromLiquid") },
-                  { value: "savings", label: t("wi.fromSavings") }
-                ]}
-              />
-            </div>
-          ) : (
+          {mode === "credit" && (
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="wi-months">{t("wi.months")}</Label>
@@ -265,21 +282,85 @@ export function WhatIfScreen() {
               </div>
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            {t("wi.basis", {
-              income: money(base.avgIncome),
-              expense: money(base.avgExpense),
-              liquid: money(base.liquid),
-              savings: money(base.savings)
-            })}
-          </p>
+          <fieldset className="grid min-w-0 gap-1">
+            <legend className="mb-2 text-sm font-medium">{t("wi.from")}</legend>
+            {(
+              [
+                ["liquid", "wi.fromLiquid", base.liquid],
+                ["combined", "wi.combined", base.liquid + base.savings],
+                ["savings", "wi.fromSavings", base.savings]
+              ] as const
+            ).map(([id, label, value]) => (
+              <label
+                key={id}
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
+                  from === id
+                    ? "border-primary/50 bg-primary/10"
+                    : "border-transparent hover:bg-muted"
+                )}
+              >
+                <input
+                  className="size-4 shrink-0 accent-primary"
+                  type="radio"
+                  name="wi-source"
+                  checked={from === id}
+                  onChange={() => setFrom(id)}
+                />
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                  <span>{t(label)}</span>
+                  <strong className="font-medium tabular-nums">{money(value)}</strong>
+                </span>
+              </label>
+            ))}
+          </fieldset>
         </CardContent>
       </Card>
 
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
+        <Card>
+          <CardContent className="grid gap-4 p-5 sm:grid-cols-2" aria-live="polite">
+            <div className="sm:col-span-1">
+              <p className="text-sm text-muted-foreground">{t("wi.now")}</p>
+              <p className="num mt-1 text-2xl font-semibold">{money(result.available)}</p>
+            </div>
+            {has ? (
+              <div>
+                <p className="text-sm text-muted-foreground">{t("wi.remain")}</p>
+                <p
+                  className={cn(
+                    "num mt-1 text-2xl font-semibold",
+                    short ? "text-destructive" : "text-primary"
+                  )}
+                >
+                  {money(result.remaining)}
+                </p>
+              </div>
+            ) : (
+              <p
+                className={cn(
+                  "self-center text-sm",
+                  invalid ? "text-destructive" : "text-muted-foreground"
+                )}
+              >
+                {t(invalid ? "wi.invalid" : "wi.empty")}
+              </p>
+            )}
+          </CardContent>
+        </Card>
         {!has ? (
           <Card>
-            <CardContent className="p-6 text-sm text-muted-foreground">{t("wi.empty")}</CardContent>
+            <CardHeader>
+              <CardTitle className="text-base">{t("wi.balance")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="divide-y">
+                {row("wi.income", base.avgIncome)}
+                {row("wi.expenses", base.avgExpense)}
+                {row("wi.debt", base.debtPayments)}
+                {row("wi.free", result.freeBefore)}
+              </dl>
+            </CardContent>
           </Card>
         ) : (
           <>
@@ -290,6 +371,7 @@ export function WhatIfScreen() {
                 result.verdict === "tight" && "border-warning/40 bg-warning/10",
                 result.verdict === "danger" && "border-destructive/40 bg-destructive/10"
               )}
+              role="status"
               data-testid="what-if-verdict"
               data-verdict={result.verdict}
             >
@@ -302,7 +384,15 @@ export function WhatIfScreen() {
                 )}
               />
               <div className="space-y-1">
-                <p className="font-semibold">{t(`wi.verdict.${result.verdict}`)}</p>
+                <p className="font-semibold">
+                  {t(
+                    short
+                      ? "wi.short"
+                      : mode === "cash"
+                        ? "wi.enough"
+                        : `wi.verdict.${result.verdict}`
+                  )}
+                </p>
                 {result.reasons.map((reason) => (
                   <p key={reason.key} className="text-sm">
                     {t(reason.key, {
@@ -319,12 +409,17 @@ export function WhatIfScreen() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-3">
               {compare(
                 t("wi.cushion"),
-                t("wi.monthsShort", { count: oneDigit(result.cushionBefore) }),
-                t("wi.monthsShort", { count: oneDigit(result.cushionAfter) }),
-                result.cushionAfter < base.cushionTarget,
+                base.avgExpense + base.debtPayments > 0
+                  ? t("wi.monthsShort", { count: oneDigit(result.cushionBefore) })
+                  : t("wi.noCosts"),
+                base.avgExpense + base.debtPayments + result.monthlyPayment > 0
+                  ? t("wi.monthsShort", { count: oneDigit(result.cushionAfter) })
+                  : t("wi.noCosts"),
+                result.cushionAfter < base.cushionTarget &&
+                  result.cushionAfter < result.cushionBefore,
                 "what-if-cushion"
               )}
               {compare(
@@ -335,7 +430,7 @@ export function WhatIfScreen() {
                 "what-if-free"
               )}
               {mode === "credit" ? (
-                <div className="rounded-lg border p-3" data-testid="what-if-payment">
+                <div className="rounded-xl bg-card p-4" data-testid="what-if-payment">
                   <p className="text-xs text-muted-foreground">{t("wi.payment")}</p>
                   <p className="mt-1 text-sm font-semibold tabular-nums">
                     {money(result.monthlyPayment)}
@@ -365,7 +460,7 @@ export function WhatIfScreen() {
                   after={result.pathAfter}
                   money={money}
                   months={monthNames}
-                  danger={result.verdict === "danger"}
+                  danger={result.pathAfter[12] < 0}
                 />
               </CardContent>
             </Card>
@@ -402,6 +497,7 @@ export function WhatIfScreen() {
             ) : null}
           </>
         )}
+        <p className="px-1 text-xs leading-relaxed text-muted-foreground">{t("wi.baseHelp")}</p>
       </div>
     </div>
   );

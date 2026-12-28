@@ -29,7 +29,7 @@ export function budgetWarningFor(
   if (!category) return null;
   const limit = spendingPlan(state, category.id, month) ?? 0;
   const rollover = budgetInForce(state.budgets, category.id, month)?.rollover ?? false;
-  if (limit <= 0 && !rollover) return null;
+  if (limit <= 0) return null;
   const row = buildBudgetRow(countingState(inBase(state), false), category, limit, month, rollover, false);
   return row.isExceeded
     ? { category: tx.category.label, spent: row.spent, limit: effectiveLimit(limit, row.rolloverAmount ?? 0) }
@@ -81,9 +81,9 @@ export function upsertBudget(state: LocalState, body: unknown) {
   }
 
   // Update rollover only when explicitly provided (so saving a limit doesn't
-  // silently turn it off). toFormObject stringifies values.
-  const rolloverProvided = input.rollover === "true" || input.rollover === "false";
-  const rollover = rolloverProvided ? input.rollover === "true" : (inForce?.rollover ?? false);
+  // silently turn it off). The UI sends booleans, form submissions send strings.
+  const flag = String(input.rollover);
+  const rollover = flag === "true" || flag === "false" ? flag === "true" : (inForce?.rollover ?? false);
 
   const row = buildBudgetRow(state, category, limit, month, rollover);
   state.budgets = [row, ...state.budgets.filter(otherMonths)];
@@ -140,8 +140,11 @@ export function buildBudgetRow(
   // limit, so a limit of 30 000 set in October brought 25 000 "left over"
   // from a September that never had a limit. The plan cell counts here the
   // same way it does on Plan/Fact.
+  // Сброс лимита не должен оставлять «скрытый лимит» из остатка.
+  // В старых записях при нулевой сумме мог сохраниться флаг переноса.
+  const carryEnabled = rollover && limitAmount > 0;
   const carried = rolloverCarry(
-    rollover,
+    carryEnabled,
     spendingPlan(state, category.id, prevMonthKey) ?? 0,
     spentInMonth(state, category.id, prevMonthKey)
   );
@@ -154,7 +157,7 @@ export function buildBudgetRow(
     month,
     limitAmount,
     spent: roundMoney(spent),
-    rollover,
+    rollover: carryEnabled,
     rolloverAmount: carried,
     progress: effective > 0 ? clamp(percent(spent, effective), 0, 140) : 0,
     isExceeded: effective > 0 && spent > effective,

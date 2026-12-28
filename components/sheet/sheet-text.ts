@@ -47,7 +47,7 @@ const RU = {
   emptyStep3Text: "Что останется в конце месяца — таблица считает сама и переносит в следующий.",
   emptyCreate: "Создать таблицу",
   emptyStart: "Пустой лист",
-  emptyImport: "Перенести мою таблицу из Excel",
+  emptyImport: "Перенести суммы в бюджет",
   hint: "Двойное нажатие или любая цифра — ввод. Enter — вниз, Tab — вправо, Ctrl+V — вставить блок из Excel, Ctrl+Z — отменить.",
   // Панель выбранной клетки
   barEmpty: "Нажмите на клетку и впишите сумму. Можно формулу: 20000+1500.",
@@ -283,7 +283,7 @@ const EN: Text = {
   emptyStep3Text: "What is left at the end of the month — carried into the next one automatically.",
   emptyCreate: "Create a sheet",
   emptyStart: "Blank sheet",
-  emptyImport: "Import my sheet from Excel",
+  emptyImport: "Import values into budget",
   hint: "Double-click or type a digit to edit. Enter — down, Tab — right, Ctrl+V — paste a block from Excel, Ctrl+Z — undo.",
   barEmpty: "Click a cell and type an amount. Formulas work too: 20000+1500.",
   barCell: "{column} · {month}",

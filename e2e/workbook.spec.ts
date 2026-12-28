@@ -72,7 +72,7 @@ test.describe("ПК", () => {
     test.setTimeout(120_000);
     await seedExampleData(page);
     await openSettled(page, "/sheet");
-    await page.getByRole("button", { name: "Перенести мою таблицу из Excel" }).click();
+    await page.getByRole("button", { name: "Перенести суммы в бюджет" }).click();
     const dialog = page.getByTestId("sheet-import");
     const file = buildXlsx([
       {

@@ -83,6 +83,7 @@ export function evaluateFreeGrid(
 ): Map<string, FreeShown> {
   const done = new Map<string, FreeShown>();
   const visiting = new Set<string>();
+  let remaining = 1_000_000;
 
   function shown(key: string): FreeShown {
     const ready = done.get(key);
@@ -93,7 +94,8 @@ export function evaluateFreeGrid(
       done.set(key, result);
       return result;
     }
-    if (visiting.has(key)) return { value: null, error: true, text: "cycle" };
+    if (visiting.size >= 300 || visiting.has(key))
+      return { value: null, error: true, text: "cycle" };
     visiting.add(key);
     const result = withReferences(input);
     visiting.delete(key);
@@ -115,6 +117,12 @@ export function evaluateFreeGrid(
         return literal(cell.value ?? 0);
       }
       const to = { c: columnIndex(parts[5] as string), r: Number(parts[7]) - 1 };
+      // Bound the entire recomputation, including repeated large ranges.
+      remaining -= (Math.abs(to.r - from.r) + 1) * (Math.abs(to.c - from.c) + 1);
+      if (remaining < 0) {
+        broken = true;
+        return "0";
+      }
       const numbers: string[] = [];
       for (let r = Math.min(from.r, to.r); r <= Math.max(from.r, to.r); r += 1) {
         for (let c = Math.min(from.c, to.c); c <= Math.max(from.c, to.c); c += 1) {

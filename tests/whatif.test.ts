@@ -140,3 +140,31 @@ describe("«Что если»", () => {
     expect(whatIf.debtPayments).toBe(12_000);
   });
 });
+
+describe("разовая покупка и долг", () => {
+  const cash = {
+    amount: 1,
+    mode: "cash",
+    from: "liquid",
+    months: 3,
+    ratePercent: 0,
+    downPayment: 0
+  } as const;
+  it("различает старый дефицит и нехватку денег сегодня", () => {
+    const result = simulate({ ...base, avgIncome: 0 }, cash);
+    expect(result.verdict).toBe("ok");
+    expect(result.remaining).toBe(99999);
+    expect(result.reasons[0].key).toBe("wi.reason.existing");
+  });
+  it("тратит накопления только по выбору и только недостающую часть", () => {
+    const result = simulate(base, { ...cash, from: "combined", amount: 150000 });
+    expect(result.remaining).toBe(250000);
+    expect(result.cushionAfter).toBe(2.5);
+    expect(result.pathBefore[0] - result.pathAfter[0]).toBe(150000);
+  });
+  it("не создаёт копейки из округления беспроцентной рассрочки", () => {
+    const result = simulate(base, { ...cash, mode: "credit" });
+    expect(result.overpayment).toBe(0);
+    expect(result.pathBefore[3] - result.pathAfter[3]).toBe(1);
+  });
+});

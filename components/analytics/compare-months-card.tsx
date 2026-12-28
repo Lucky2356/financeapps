@@ -73,7 +73,7 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
   const lines = data.expense.filter((line) => line.a > 0 || line.b > 0);
 
   return (
-    <Card data-testid="compare-months">
+    <Card data-testid="compare-months" id="compare-months" tabIndex={-1} className="scroll-mt-24">
       {/* На телефоне заголовок — своим рядом, месяцы — следующим, поровну:
           у заголовка с flex-1 min-w-0 ряд не переносился, и выбор месяца
           ложился поверх «Сравнения месяцев». */}
@@ -87,6 +87,7 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
         {picker(b, setB, t("cmp.second"))}
       </CardHeader>
       <CardContent className="space-y-3">
+        <p className="text-xs text-muted-foreground">{t("an.compareNote")}</p>
         <p className="text-sm">
           {t("cmp.spent")}: <b className="tabular-nums">{money(data.totals.expenseA)}</b>{" "}
           {t("cmp.against")} <span className="tabular-nums">{money(data.totals.expenseB)}</span>

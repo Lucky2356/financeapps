@@ -84,6 +84,21 @@ describe("setting a limit while looking at a month", () => {
     expect(limitOf(await api.get("/budgets?month=2026-11"), foodId)).toBe(30_000);
   });
 
+  it("resetting a limit also clears the previous month's carry", async () => {
+    const { api, foodId } = await seeded();
+    await api.post("/budgets", {
+      categoryId: foodId,
+      limitAmount: "20000",
+      month: "2026-07",
+      rollover: true
+    });
+    const row = async () =>
+      (await api.get("/budgets?month=2026-08")).budgets.find((item) => item.categoryId === foodId);
+    expect((await row())?.rolloverAmount).toBe(20000);
+    await api.post("/budgets", { categoryId: foodId, limitAmount: "0", month: "2026-08" });
+    expect(await row()).toMatchObject({ limitAmount: 0, rolloverAmount: 0, rollover: false });
+  });
+
   it("a zero means no limit that month, not the earlier one coming back", async () => {
     const { api, foodId } = await seeded();
 

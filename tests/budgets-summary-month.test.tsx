@@ -63,3 +63,14 @@ describe("шапка лимитов", () => {
     expect(screen.getByText(/Дней в месяце: 30/)).toBeTruthy();
   });
 });
+
+it("учитывает неиспользованный остаток в лимите месяца и в доле трат", async () => {
+  const snapshot = page("2026-08", 28000);
+  snapshot.budgets[0].rollover = true;
+  snapshot.budgets[0].rolloverAmount = 5000;
+  apiClientMock.get.mockResolvedValue(snapshot);
+  render(<BudgetsSummary data={snapshot} month="2026-08" />);
+  expect((await screen.findByRole("progressbar")).getAttribute("aria-valuetext")).toBe("80%");
+  expect(screen.getByText(/35\s000/)).toBeTruthy();
+  expect(screen.getByText(/7\s000/)).toBeTruthy();
+});

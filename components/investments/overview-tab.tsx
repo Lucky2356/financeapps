@@ -1,5 +1,6 @@
 "use client";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LineChart, Plus, RefreshCw } from "lucide-react";
 
@@ -117,13 +118,15 @@ export function OverviewTab({
             {(data.portfolio.length > 4 || query) && <input type="search" aria-label={t("shell.search")}
               className="h-11 min-w-[min(100%,9rem)] flex-1 rounded-xl border bg-background px-3 text-sm sm:w-64"
               placeholder={t("shell.search")} value={query} onChange={event => setQuery(event.target.value)} />}
-            {narrow && <select aria-label={t("rev.positions")} className="h-11 min-w-0 rounded-xl border bg-card px-2 text-sm"
-              value={sort} onChange={event => setSort(event.target.value)}>
-              <option value="value">{t("inv.col.value")}</option>
-              <option value="pnl">{t("inv.col.pnl")}</option>
-              <option value="day">{t("inv.col.day")}</option>
-              <option value="name">{t("inv.col.security")}</option>
-            </select>}
+            {narrow && <Select value={sort} onValueChange={setSort}>
+                    <SelectTrigger aria-label={t("rev.positions")} className="h-11 min-w-0 w-auto"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="value">{t("inv.col.value")}</SelectItem>
+              <SelectItem value="pnl">{t("inv.col.pnl")}</SelectItem>
+              <SelectItem value="day">{t("inv.col.day")}</SelectItem>
+              <SelectItem value="name">{t("inv.col.security")}</SelectItem>
+            </SelectContent>
+                  </Select>}
           </div>
         </CardHeader>
         <CardContent className="max-md:px-3">

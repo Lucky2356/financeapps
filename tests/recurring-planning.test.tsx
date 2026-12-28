@@ -108,3 +108,53 @@ describe("planning screen", () => {
     expect(screen.getByRole("spinbutton")).toHaveValue(9000);
   });
 });
+
+describe("recurring currencies", () => {
+  const dollars = { id: "usd", name: "Доллары", type: "CASH", balance: 50, currency: "USD" };
+  const page: RecurringTransactionsPageData = {
+    ...baseData,
+    accounts: [...baseData.accounts, dollars],
+    recurringTransactions: [
+      {
+        id: "template",
+        amount: 30,
+        baseAmount: 2700,
+        type: "EXPENSE",
+        frequency: "MONTHLY",
+        nextDate: "2026-10-12T00:00:00",
+        description: "Coffee",
+        isActive: true,
+        isDue: false,
+        daysUntilNext: 31,
+        account: { id: "usd", label: "Доллары" },
+        category: { id: "cat-food", label: "Продукты", color: "#222222" }
+      }
+    ]
+  };
+  it("shows account currency and base equivalent separately", async () => {
+    apiClientMock.get.mockResolvedValue(page);
+    renderWithConfirm(<RecurringManager data={page} />);
+    expect(await screen.findByText(/30.*\$/)).toBeInTheDocument();
+    expect(screen.getByText(/≈.*2\s700.*₽/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Редактировать шаблон" })).toBeEnabled();
+  });
+
+  it("does not relabel monthly budget hints or manual drafts in a different currency", async () => {
+    const user = (await import("@testing-library/user-event")).default.setup();
+    apiClientMock.get.mockResolvedValue(page);
+    renderWithConfirm(<RecurringManager data={page} />);
+    await user.click(await screen.findByRole("button", { name: /Добавить шаблон/ }));
+    const account = screen.getAllByRole("combobox")[2];
+    await user.click(account);
+    await user.click(await screen.findByRole("option", { name: /Доллары/ }));
+    const amount = screen.getByRole("spinbutton");
+    expect(amount).toHaveValue(null);
+    await user.type(amount, "55");
+    await user.click(account);
+    await user.click(await screen.findByRole("option", { name: /Карта/ }));
+    expect(amount).toHaveValue(15000);
+    await user.click(account);
+    await user.click(await screen.findByRole("option", { name: /Доллары/ }));
+    expect(amount).toHaveValue(55);
+  });
+});

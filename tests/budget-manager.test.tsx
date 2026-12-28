@@ -208,3 +208,51 @@ describe("BudgetManager", () => {
     expect(apiClientMock.post).not.toHaveBeenCalled();
   });
 });
+
+it("показывает фактический процент и не округляет близкие значения до 100%", async () => {
+  const data = makeData([
+    makeBudget({
+      category: "Один",
+      categoryId: "a",
+      limitAmount: 10000,
+      spent: 9955,
+      progress: 100
+    }),
+    makeBudget({
+      category: "Два",
+      categoryId: "b",
+      limitAmount: 10000,
+      spent: 9999,
+      progress: 100
+    }),
+    makeBudget({
+      category: "Три",
+      categoryId: "c",
+      limitAmount: 10000,
+      spent: 23000,
+      progress: 140,
+      isExceeded: true
+    }),
+    makeBudget({
+      category: "Четыре",
+      categoryId: "d",
+      limitAmount: 10000,
+      spent: 10001,
+      progress: 100,
+      isExceeded: true
+    })
+  ]);
+  apiClientMock.get.mockResolvedValue(data);
+  renderWithConfirm(<BudgetManager data={data} />);
+  await screen.findAllByText("Один");
+  for (const [name, value] of [
+    ["Один", /^99,[56]%$/],
+    ["Два", /^<100%$/],
+    ["Три", /^230%$/],
+    ["Четыре", /^>100%$/]
+  ] as const) {
+    const bars = screen.getAllByRole("progressbar", { name });
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) expect(bar.getAttribute("aria-valuetext")).toMatch(value);
+  }
+});

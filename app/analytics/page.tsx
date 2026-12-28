@@ -20,9 +20,9 @@ export default async function AnalyticsPage() {
       <div className="hidden md:block">
         <PageHeader titleKey="page.analytics.title" descriptionKey="page.analytics.desc" />
       </div>
+      <AnalyticsClient initialData={data} />
       <AiInsightPanel />
       <AiReviewCard />
-      <AnalyticsClient initialData={data} />
     </div>
   );
 }

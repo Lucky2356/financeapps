@@ -33,7 +33,7 @@ export type WhatIfScenario = {
   amount: number;
   mode: "cash" | "credit";
   /** Откуда платить сразу: со счетов или из подушки. */
-  from: "liquid" | "savings";
+  from: "liquid" | "savings" | "combined";
   /** Кредит или рассрочка. */
   months: number;
   ratePercent: number;
@@ -49,6 +49,8 @@ export type GoalOutlook = {
 };
 
 export type WhatIfResult = {
+  available: number;
+  remaining: number;
   monthlyPayment: number;
   overpayment: number;
   cushionBefore: number;
@@ -71,8 +73,7 @@ export function annuity(principal: number, months: number, ratePercent: number):
   if (principal <= 0 || months <= 0) return 0;
   const monthly = ratePercent / 100 / 12;
   if (monthly <= 0) return round(principal / months);
-  const factor = Math.pow(1 + monthly, months);
-  return round((principal * monthly * factor) / (factor - 1));
+  return round((principal * monthly) / -Math.expm1(-months * Math.log1p(monthly)));
 }
 
 /** Месяцев до цели при взносе `monthly`; null — не дойти. */
@@ -86,20 +87,40 @@ function monthsToGoal(target: number, saved: number, monthly: number): number | 
 const HORIZON = 12;
 
 export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResult {
-  const amount = Math.max(0, scenario.amount);
+  const amount = round(Math.max(0, scenario.amount));
   const credit = scenario.mode === "credit";
-  const down = credit ? Math.min(amount, Math.max(0, scenario.downPayment)) : 0;
-  const months = Math.max(1, Math.round(scenario.months));
-  const payment = credit ? annuity(amount - down, months, scenario.ratePercent) : 0;
-  const overpayment = credit ? round(payment * months - (amount - down)) : 0;
+  const down = credit ? round(Math.min(amount, Math.max(0, scenario.downPayment))) : 0;
+  const months = Math.max(1, Math.min(1200, Math.round(scenario.months)));
+  const rate = Math.max(0, scenario.ratePercent);
+  const principal = credit ? round(amount - down) : 0;
+  const payment = annuity(principal, months, rate);
+  // Последний взнос закрывает остаток, включая разницу округления.
+  let balance = principal;
+  let overpayment = 0;
+  const cumulative = [0];
+  for (let i = 1; i <= months && balance > 0; i++) {
+    const interest = round((balance * rate) / 1200);
+    const total = round(balance + interest);
+    const paid = i === months ? total : Math.min(total, payment);
+    balance = round(total - paid);
+    overpayment = round(overpayment + interest);
+    cumulative.push(round(cumulative[i - 1] + paid));
+  }
 
   const freeBefore = round(base.avgIncome - base.avgExpense - base.debtPayments);
   const freeAfter = round(freeBefore - payment);
 
-  // Сразу платят со счетов или из подушки; первый взнос по кредиту — со счетов.
   const upfront = credit ? down : amount;
-  const fromSavings = !credit && scenario.from === "savings";
-  const savingsAfter = fromSavings ? base.savings - upfront : base.savings;
+  const fromSavings = scenario.from === "savings";
+  const combined = scenario.from === "combined";
+  const available = round(fromSavings ? base.savings : base.liquid + (combined ? base.savings : 0));
+  const remaining = round(available - upfront);
+  const fromReserve = fromSavings
+    ? upfront
+    : combined
+      ? Math.max(0, upfront - Math.max(0, base.liquid))
+      : 0;
+  const savingsAfter = round(base.savings - fromReserve);
   const perMonth = base.avgExpense + base.debtPayments;
   const cushion = (money: number, monthly: number) => (monthly > 0 ? round(money / monthly) : 0);
   const cushionBefore = cushion(base.savings, perMonth);
@@ -112,7 +133,7 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   const pathAfter: number[] = [];
   for (let month = 0; month <= HORIZON; month += 1) {
     pathBefore.push(round(start + freeBefore * month));
-    const paid = credit ? Math.min(month, months) * payment : 0;
+    const paid = cumulative[Math.min(month, cumulative.length - 1)];
     pathAfter.push(round(start - upfront + freeBefore * month - paid));
   }
 
@@ -129,22 +150,37 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
     id: goal.id,
     title: goal.title,
     before: monthsToGoal(goal.target, goal.saved, goal.monthly * scaleBefore),
-    after: monthsToGoal(goal.target, goal.saved, goal.monthly * scaleAfter)
+    after: (() => {
+      const first = monthsToGoal(goal.target, goal.saved, goal.monthly * scaleAfter);
+      if (!credit || (first !== null && first <= months)) return first;
+      const rest = monthsToGoal(
+        goal.target,
+        goal.saved + goal.monthly * scaleAfter * months,
+        goal.monthly * scaleBefore
+      );
+      return rest === null ? null : months + rest;
+    })()
   }));
 
   const reasons: WhatIfResult["reasons"] = [];
   let verdict: WhatIfResult["verdict"] = "ok";
-  if (!fromSavings && upfront > base.liquid) {
+  if (upfront > 0 && remaining < 0) {
     verdict = "danger";
-    reasons.push({ key: "wi.reason.noCash", vars: { short: round(upfront - base.liquid) } });
+    reasons.push({
+      key: fromSavings
+        ? "wi.reason.noSavings"
+        : combined
+          ? "wi.reason.noCombined"
+          : "wi.reason.noCash",
+      vars: { short: -remaining }
+    });
   }
-  if (fromSavings && upfront > base.savings) {
-    verdict = "danger";
-    reasons.push({ key: "wi.reason.noSavings", vars: { short: round(upfront - base.savings) } });
-  }
-  if (freeAfter < 0) {
+  if (freeAfter < 0 && principal > 0) {
     verdict = "danger";
     reasons.push({ key: "wi.reason.negative", vars: { gap: round(-freeAfter) } });
+  } else if (freeBefore < 0) {
+    // Уже существующий дефицит не мешает оплатить разовую покупку.
+    reasons.push({ key: "wi.reason.existing", vars: { gap: -freeBefore } });
   }
   if (verdict !== "danger" && cushionAfter < base.cushionTarget && cushionAfter < cushionBefore) {
     verdict = "tight";
@@ -163,6 +199,8 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   if (reasons.length === 0) reasons.push({ key: "wi.reason.ok" });
 
   return {
+    available,
+    remaining,
     monthlyPayment: payment,
     overpayment,
     cushionBefore,

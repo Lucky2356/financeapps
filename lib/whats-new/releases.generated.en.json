@@ -1,5 +1,43 @@
 [
   {
+    "version": "2.19.6",
+    "date": "2026-12-28",
+    "summary": "Excel worksheets, planning and clearer totals.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          {
+            "lead": "Sheets.",
+            "text": "Open Excel creates an independent copy with editable cells and supported formulas. Switch between the grid and a monthly view when the first column contains months. Conversion to a category plan remains separate."
+          },
+          {
+            "lead": "Limits and scheduled payments.",
+            "text": "Select the month next to its totals. See the remaining budget or overspend, upcoming payments and net monthly flow."
+          },
+          {
+            "lead": "Analytics and accounts.",
+            "text": "Review period totals against the ledger. Account and holding sort menus now match the theme."
+          }
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "What if.",
+            "text": "Funds available today are shown separately from monthly cash flow. Savings can be included on request. The final instalment accounts for rounding."
+          },
+          {
+            "lead": "Amounts.",
+            "text": "Corrected budget carryovers, recurring transaction currencies and comparisons when a month lacks data."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.5",
     "date": "2026-12-27",
     "summary": "Desktop filters and financial accuracy.",
@@ -367,23 +405,6 @@
           {
             "lead": "Layout.",
             "text": "Transaction labels, monthly comparisons, deduction categories and large purchases are easier to read on narrow screens."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.4",
-    "date": "2026-12-19",
-    "summary": "Fixed navigation getting stuck on the home screen in Windows.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Screen navigation.",
-            "text": "Windows and Android now use a pinned release of Next.js from the 16.4 series. The Windows test checks the content displayed after each click."
           }
         ]
       }
