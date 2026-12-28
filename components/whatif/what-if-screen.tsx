@@ -219,10 +219,12 @@ export function WhatIfScreen() {
   ) => (
     <div className="rounded-xl bg-card p-4" data-testid={testid}>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-sm tabular-nums">
+      <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm tabular-nums">
         <span className="text-muted-foreground">{before}</span>
-        <span className="mx-1.5 text-muted-foreground">→</span>
-        <span className={cn("font-semibold", worse && "text-destructive")}>{after}</span>
+        <span className={cn("font-semibold", worse && "text-destructive")}>
+          <span className="mr-1.5 text-muted-foreground">→</span>
+          {after}
+        </span>
       </p>
     </div>
   );

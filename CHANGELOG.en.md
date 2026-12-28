@@ -6,7 +6,7 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
-## [2.19.6] — 2026-12-28
+## [2.19.7] — 2026-12-28
 
 Excel worksheets, planning and clearer totals.
 
