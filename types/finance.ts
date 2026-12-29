@@ -571,6 +571,7 @@ export type RealizedInvestmentEvent = {
   buyPrice: number;
   amount: number;
   grossAmount?: number;
+  payoutDate?: string;
   fee: number;
   currency: string;
   /**

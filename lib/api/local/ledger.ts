@@ -6,11 +6,12 @@ import { id, monthKeyOf, toFormObject } from "@/lib/api/local/helpers";
 import { tripTagFor } from "@/lib/api/local/extras";
 import { transactionRowSchema } from "@/lib/api/local/schemas";
 import { storedTransactionDate } from "@/lib/transactions/date";
-import { exchange, parseRate } from "@/lib/transactions/fx";
+import { exchange, parseRate, quote } from "@/lib/transactions/fx";
 import { convert, isSupportedCurrency } from "@/lib/currency";
 import { isUsableMoney, MAX_MONEY, roundMoney } from "@/lib/utils";
 import { apiText, moneyRangeText } from "@/lib/i18n/api-text";
 import {
+  displayDescription,
   isTransfer,
   TRANSFER_CATEGORY_KEY,
   transferKeyOf
@@ -208,7 +209,9 @@ export function upsertTransaction(
     type,
     // The calendar day, always stored the same way — see storedTransactionDate.
     date,
-    description: input.description?.trim() || null,
+    // Вставленная из старой выписки пометка не должна присоединять трату
+    // к чужому переводу и скрывать её из итогов.
+    description: (transferId ? input.description?.trim() : displayDescription(input.description)) || null,
     account: { id: account.id, label: account.name },
     category: {
       id: category.id,
@@ -340,7 +343,9 @@ export function keepTransferInStep(state: LocalState, previous: TransactionRow, 
   if (delta !== 0)
     applyBalance(state, partner.account.id, partner.type === "INCOME" ? delta : -delta);
   state.transactions = state.transactions.map((row) =>
-    row.id === partner.id ? { ...row, amount, date: edited.date } : row
+    row.id === partner.id
+      ? { ...row, amount, date: edited.date, ...(delta !== 0 ? { original: undefined } : {}) }
+      : row
   );
 }
 
@@ -618,9 +623,12 @@ export function createTransfer(state: LocalState, body: unknown) {
     "POST"
   );
 
-  if (rate !== undefined) {
-    expense.transferRate = rate;
-    income.transferRate = rate;
+  if (fromAccount.currency !== toAccount.currency) {
+    // Курс нужен и для автоматического обмена. При правке нельзя выводить
+    // его из округлённых сумм: 1 ₽ → 0,01 $ не означает курс 100 ₽ за доллар.
+    const bookedRate = rate ?? quote(fromAccount.currency, toAccount.currency, rates).rate;
+    expense.transferRate = bookedRate;
+    income.transferRate = bookedRate;
   }
   return { transferId, transactions: [expense, income] };
 }

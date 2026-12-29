@@ -237,6 +237,14 @@ describe("ручка /allowance: остаток с прошлого", () => {
     return { api, card, add };
   }
 
+  it("первого января видит расходы за 31 декабря", async () => {
+    const { api, add } = await setup();
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
+    await add("EXPENSE", 123.45, "2026-12-31");
+    await add("INCOME", 1000, "2026-12-31");
+    expect(await api.get("/allowance")).toMatchObject({ spentYesterday: 123.45, carryOver: 876.55 });
+  });
+
   it("первый месяц учёта — остатка нет", async () => {
     const { api, add } = await setup();
     await add("INCOME", 50_000, "2026-10-05");

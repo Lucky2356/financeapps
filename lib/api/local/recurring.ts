@@ -1,5 +1,7 @@
 // Плановые операции: шаблоны, проведение наступивших и страница «Плановые».
 
+import { convert } from "@/lib/currency";
+import { monthlyCost } from "@/lib/subscriptions";
 import type { RecurringTransactionsPageData } from "@/lib/data";
 import { checkEdit } from "./edit-guard";
 import { id, toFormObject } from "@/lib/api/local/helpers";
@@ -63,7 +65,7 @@ export function upsertRecurring(state: LocalState, body: unknown, method: "POST"
   const service = new RecurringTransactionService();
   const frequency =
     input.frequency as RecurringTransactionsPageData["recurringTransactions"][number]["frequency"];
-  const isActive = input.isActive === "true" || input.isActive === "on";
+  const isActive = String(input.isActive) === "true" || input.isActive === "on";
   const amount = Number(input.amount);
   // Ноль или «1,5» записывались как есть, а схема книги их не принимает: при
   // следующем запуске шаблон молча пропадал.
@@ -280,7 +282,8 @@ export function materializeAllDue(state: LocalState) {
 
 export function recurringPage(state: LocalState): RecurringTransactionsPageData {
   const service = new RecurringTransactionService();
-  const context = baseAmountContext(state.accounts, ratesOf(state), state.currency);
+  const rates = ratesOf(state);
+  const context = baseAmountContext(state.accounts, rates, state.currency);
   const rows = service.sortUpcoming(
     state.recurringTransactions.map((stored) => {
       const item = withCurrentNames(state, stored);
@@ -302,15 +305,7 @@ export function recurringPage(state: LocalState): RecurringTransactionsPageData 
   );
   const active = rows.filter((row) => row.isActive);
   const monthly = (type: "INCOME" | "EXPENSE") =>
-    active
-      .filter((row) => row.type === type)
-      .reduce(
-        (sum, row) =>
-          sum +
-          countableAmount(row) *
-            (row.frequency === "WEEKLY" ? 4.33 : row.frequency === "YEARLY" ? 1 / 12 : 1),
-        0
-      );
+    monthlyCost(active.filter((row) => row.type === type));
   // Debts with a due day are scheduled obligations — they belong here too,
   // otherwise the due day entered on the debts page has no visible effect.
   // В основной валюте, как и шаблоны: экран подписывает суммы её знаком и
@@ -321,9 +316,14 @@ export function recurringPage(state: LocalState): RecurringTransactionsPageData 
   // Savings interest is the mirror image: money the plan will ADD, on dates
   // that follow from the rate and the capitalisation period.
   const { accounts } = accountsPage(state);
-  const interestAccruals = upcomingInterest(
-    accounts.map((account) => ({ ...account, balance: account.baseBalance ?? account.balance }))
-  );
+  // Capitalise and round each credit in the deposit currency first. Converting
+  // the principal before compounding introduces fractions of a foreign cent.
+  const currencies = new Map(accounts.map((account) => [account.id, account.currency]));
+  const interestAccruals = upcomingInterest(accounts).map((accrual) => {
+    const currency = currencies.get(accrual.accountId) ?? state.currency;
+    const base = (value: number) => roundMoney(convert(value, currency, state.currency, rates));
+    return { ...accrual, amount: base(accrual.amount), onBalance: base(accrual.onBalance) };
+  });
   return {
     source: "database",
     recurringTransactions: rows,

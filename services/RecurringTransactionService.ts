@@ -1,3 +1,4 @@
+import { dayAsLocalDate } from "@/lib/transactions/date";
 import type { RecurrenceFrequency } from "@/types/enums";
 import {
   addMonths,
@@ -28,7 +29,7 @@ export type RecurringScheduleInput = {
  */
 export function anchorDayOf(item: { nextDate: string; dayOfMonth?: number }): number {
   if (item.dayOfMonth && item.dayOfMonth >= 1 && item.dayOfMonth <= 31) return item.dayOfMonth;
-  return new Date(item.nextDate).getDate();
+  return dayAsLocalDate(item.nextDate).getDate();
 }
 
 /** Число месяца из того, что ввели в форму («2026-01-31») или сохранили. */

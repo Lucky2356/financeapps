@@ -64,7 +64,7 @@ export function ReportView({
 
       {/* По две на телефоне, как в «Обзоре» на всех остальных экранах: четыре
           карточки в столбик — это четыре экрана прокрутки ради четырёх чисел. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
         <Stat label={t("rep.netWorth")} value={formatCurrency(netWorth, currency)} />
         <Stat
           label={t("rep.avgIncome")}
@@ -82,7 +82,7 @@ export function ReportView({
           <CardHeader>
             <CardTitle className="text-base">{t("rep.lastMonth", { month: last.month })}</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-3">
+          <CardContent className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
             <div>
               <p className="text-xs text-muted-foreground">{t("rep.income")}</p>
               <p className="font-medium text-success">{formatCurrency(last.income, currency)}</p>
@@ -116,9 +116,8 @@ export function ReportView({
 
       {/* Две таблицы отчёта — структура расходов и поток по месяцам — стояли
           лентой одна под другой во всю ширину: на широком мониторе это метр
-          пустоты справа от четырёх колонок цифр. Рядом они помещаются с lg,
-          но обе довольно широкие, поэтому здесь именно xl. */}
-      <div className="grid gap-4 xl:grid-cols-2">
+          пустоты справа от четырёх колонок цифр. Учитываем ширину каждой таблицы и размер шрифта. */}
+      <div className="report-tables grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,29rem),1fr))]">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("rep.structure")}</CardTitle>
@@ -154,7 +153,7 @@ export function ReportView({
                     /* The share as a number and as a length: on paper the bar
                        is what makes the table readable at a glance. */
                     <span className="flex items-center justify-end gap-2">
-                      <span className="h-2 w-16 overflow-hidden rounded-full bg-muted sm:w-24">
+                      <span className="h-2 w-16 overflow-hidden rounded-full bg-muted">
                         <span
                           className="block h-full rounded-full"
                           style={{
@@ -316,7 +315,7 @@ function ExtendedReport({
             {t(!valid ? "annual.invalid" : ledger?.since === since ? "annual.failed" : "loading.generic")}
           </p>
         ) : <>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
           <ReportStat
             label={t("rep.income")}
             value={formatCurrency(report.totals.income, currency)}
@@ -342,7 +341,7 @@ function ExtendedReport({
               {t("annual.ytd", { date: formatDate(to) })}
             </span>
           </p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
             <div>
               <p className="text-xs text-muted-foreground">{t("rep.income")}</p>
               <p className="font-medium">{formatCurrency(yoy.current.income, currency)}</p>

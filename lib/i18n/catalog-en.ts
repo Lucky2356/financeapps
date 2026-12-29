@@ -1533,7 +1533,7 @@ export const en: Messages = {
   "week.spent": "Spent {amount}",
   "week.vsUsual": "{change} vs a usual week ({usual})",
   "week.grew": "Grew most: {category} — {amount} instead of the usual {usual}",
-  "week.allowance": "About {amount} available this week",
+  "week.allowance": "About {amount} available through {date}",
   "photo.attach": "Receipt photo",
   "photo.title": "Receipt photo",
   "photo.desc": "Kept with the operation — for warranties, returns and disputes.",

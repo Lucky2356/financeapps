@@ -19,7 +19,7 @@ import {
 import type { MarketSecurity } from "@/services/market/MarketDataService";
 import { sectorForTicker } from "@/lib/market/sectors";
 import { isoDay } from "@/lib/net-worth-snapshots";
-import { summarizeDividendIncome } from "@/lib/investments/dividends";
+import { payoutQuantity, summarizeDividendIncome, unmatchedPayouts } from "@/lib/investments/dividends";
 import { sellGain } from "@/services/InvestmentTaxReportService";
 import type {
   ExpectedDividend,
@@ -29,7 +29,7 @@ import type {
 } from "@/types/finance";
 import type { LocalState } from "@/lib/api/local/state";
 import { applyBalance, ratesOf } from "@/lib/api/local/money";
-import { apiText } from "@/lib/i18n/api-text";
+import { apiText, moneyRangeText } from "@/lib/i18n/api-text";
 
 /**
  * Что портфель берёт с биржи. Запрашивается ДО очереди записей, как и
@@ -215,7 +215,8 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
   // (investmentWriteMarket); биржа молчит — бумага из портфеля идёт по своей
   // последней цене.
   const held = state.investments.portfolio.find((item) => item.ticker === ticker);
-  const security = market.byTicker.get(ticker) ?? (held ? storedSecurity(held) : undefined);
+  const quote = market.byTicker.get(ticker);
+  const security = quote && quote.price > 0 ? quote : held ? storedSecurity(held) : quote;
   if (!security) throw new Error(apiText("api.inv.securityNotFound"));
 
   // «Докупить» — одна покупка к тому, что уже есть. Раньше подборка слала
@@ -253,6 +254,8 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
   const newPurchases = action === "addLot" ? purchases.slice(-1) : purchases;
   const today = isoDay(new Date());
   for (const lot of newPurchases) {
+    if (Number(lot.quantity.toFixed(6)) !== lot.quantity || !Number.isFinite(lot.quantity * lot.price))
+      throw new Error(apiText("api.inv.lotPositive"));
     const day = new Date(lot.date + "T00:00:00Z");
     if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== lot.date || lot.date > today)
       throw new Error(apiText("api.inv.buyDate"));
@@ -271,9 +274,9 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
   const fromLots = lots.length > 0 ? summarizeLots(lots) : null;
   const quantity = fromLots ? fromLots.quantity : Number(input.quantity);
   const averageBuyPrice = fromLots ? fromLots.averageBuyPrice : Number(input.averageBuyPrice);
-  if (!Number.isFinite(quantity) || quantity <= 0)
+  if (!Number.isFinite(quantity) || quantity <= 0 || Number(quantity.toFixed(6)) !== quantity)
     throw new Error(apiText("api.inv.quantityPositive"));
-  if (!Number.isFinite(averageBuyPrice) || averageBuyPrice <= 0)
+  if (!Number.isFinite(averageBuyPrice * quantity) || averageBuyPrice <= 0)
     throw new Error(apiText("api.inv.pricePositive"));
 
   // The industry can be corrected by hand: the market directory knows the
@@ -296,6 +299,7 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
     quantity,
     averageBuyPrice,
     ...(fromLots ? { lots: sortLots(lots) } : {}),
+    ...(security.accruedInterest ? { accruedInterest: security.accruedInterest } : {}),
     currentPrice: security.price,
     currentValue: roundMoney(security.price * quantity),
     pnl: holdingProfit({ quantity, averageBuyPrice, lots: fromLots ? lots : undefined }, security.price, security.accruedInterest),
@@ -344,6 +348,10 @@ export function addExpectedDividend(state: LocalState, body: unknown): ExpectedD
       ? { grossAmount: Number(input.grossAmount) } : {}),
     currency: isSupportedCurrency(requestedCurrency) ? requestedCurrency : state.currency
   };
+  if (!Number.isFinite(dividend.amount) || dividend.amount <= 0) throw new Error(moneyRangeText());
+  const day = new Date(dividend.date + "T00:00:00Z");
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== dividend.date ||
+    dividend.date < isoDay(new Date())) throw new Error(apiText("api.validation.date"));
   state.expectedDividends = [dividend, ...(state.expectedDividends ?? [])].sort((a, b) =>
     a.date.localeCompare(b.date)
   );
@@ -423,16 +431,18 @@ export async function payoutsPage(state: LocalState) {
           .catch(() => []);
         for (const payout of list) {
           if (payout.date < recentFrom || payout.date > yearAhead) continue;
+          const quantity = payoutQuantity(position, state.realizedInvestmentEvents ?? [], payout.date);
+          if (quantity <= 0) continue;
           found.push({
             ticker: position.ticker,
             name: position.name,
             kind: payout.kind,
             date: payout.date,
             perShare: convert(payout.perShare, payout.currency, state.currency, rates),
-            quantity: position.quantity,
+            quantity,
             amount: roundMoney(
               convert(
-                payout.perShare * position.quantity,
+                payout.perShare * quantity,
                 payout.currency,
                 state.currency,
                 rates
@@ -444,22 +454,12 @@ export async function payoutsPage(state: LocalState) {
     );
   }
   found.sort((a, b) => a.date.localeCompare(b.date));
-  // Недавняя выплата считается полученной, если по этой бумаге после её даты
-  // (в пределах двух месяцев) уже записан дивиденд.
-  const isReceived = (payout: (typeof found)[number]) =>
-    received.some((event) => {
-      const date = event.date.slice(0, 10);
-      return (
-        event.ticker === payout.ticker &&
-        date >= payout.date &&
-        date <= isoDay(new Date(Date.parse(payout.date) + 60 * 86_400_000))
-      );
-    });
-  const upcoming = found.filter((payout) => payout.date >= today);
+  const unpaid = unmatchedPayouts(found, received, today);
+  const upcoming = unpaid.filter((payout) => payout.date >= today);
   return {
     currency: state.currency,
     upcoming,
-    recent: found.filter((payout) => payout.date < today && !isReceived(payout)),
+    recent: unpaid.filter((payout) => payout.date < today),
     yearAhead: roundMoney(upcoming.reduce((sum, payout) => sum + payout.amount, 0))
   };
 }

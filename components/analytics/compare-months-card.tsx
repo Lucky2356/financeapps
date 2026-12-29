@@ -110,7 +110,7 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
                   className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: line.color ?? "#64748b" }}
                 />
-                <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-[1_1_7rem] font-medium [overflow-wrap:anywhere]">
                   {line.category}
                 </span>
                 <span className="col-span-2 col-start-2 row-start-2 tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
@@ -118,7 +118,7 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
                 </span>
                 <span
                   className={cn(
-                    "flex items-center sm:w-28 justify-end gap-1 font-medium tabular-nums",
+                    "ml-auto flex items-center sm:min-w-20 justify-end gap-1 font-medium tabular-nums",
                     line.change > 0 ? "text-destructive" : line.change < 0 ? "text-success" : ""
                   )}
                 >

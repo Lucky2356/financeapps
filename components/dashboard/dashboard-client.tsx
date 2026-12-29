@@ -185,7 +185,7 @@ export function DashboardClient({
       ),
       charts: !ready ? (
         <section id="expense-categories" className="scroll-mt-24 space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
             <WidgetSkeleton className="h-80" />
             <WidgetSkeleton className="h-80" />
           </div>
@@ -195,7 +195,7 @@ export function DashboardClient({
         <section id="expense-categories" className="scroll-mt-24 space-y-4">
           {/* Two halves of the same month, side by side: what came in and what
               went out. Reading one without the other only tells half a story. */}
-          <div className="stagger grid gap-4 lg:grid-cols-2">
+          <div className="stagger grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
             <CategoryBreakdownCard
               title={t("dash.categoryExpenses")}
               empty={t("dash.categoryExpenses.empty")}
@@ -340,7 +340,7 @@ function CategoryBreakdownCard({
                 phone they sit one under the other and the whole list is still
                 one descending run. */}
             <div
-              className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2"
+              className="mt-2 grid gap-x-6 gap-y-2 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))]"
               data-testid="breakdown-legend"
             >
               {legendColumns(data).map((column, index) => (
@@ -355,7 +355,7 @@ function CategoryBreakdownCard({
                         item.categoryId &&
                         onDrill({ title: item.name, categoryIds: [item.categoryId] })
                       }
-                      className="relative flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1 pb-2 pt-1.5 text-left text-sm transition-colors enabled:cursor-pointer enabled:hover:bg-muted/60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="relative flex flex-wrap min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1 pb-2 pt-1.5 text-left text-sm transition-colors enabled:cursor-pointer enabled:hover:bg-muted/60 disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span aria-hidden className="absolute inset-x-1 bottom-0 h-1 overflow-hidden rounded-full bg-muted">
                         <span className="block h-full rounded-full" style={{ backgroundColor: item.fill, width: (total > 0 ? item.value / total * 100 : 0) + "%" }} />
@@ -367,7 +367,7 @@ function CategoryBreakdownCard({
                         />
                         <span className="min-w-0 [overflow-wrap:anywhere] text-primary underline-offset-4 group-hover:underline">{item.name}</span>
                       </span>
-                      <span className="flex shrink-0 items-baseline gap-1.5">
+                      <span className="ml-auto flex max-w-full flex-wrap items-baseline justify-end gap-1.5 [overflow-wrap:anywhere]">
                         <span className="num font-medium">
                           {formatCurrency(item.value, currency)}
                         </span>

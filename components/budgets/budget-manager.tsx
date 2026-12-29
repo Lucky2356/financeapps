@@ -390,7 +390,7 @@ function BudgetForm({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-1.5">
+      <div className="limit-editor flex items-center gap-1.5">
         <AmountInput
           name="limitAmount"
           aria-label={t("bud.limit") + " · " + budget.category}

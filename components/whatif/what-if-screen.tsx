@@ -230,7 +230,7 @@ export function WhatIfScreen() {
   );
 
   return (
-    <div className="grid items-start gap-4 [overflow-wrap:anywhere] lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.4fr)]">
+    <div className="purchase-layout grid items-start gap-4 [overflow-wrap:anywhere]">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("wi.plan")}</CardTitle>
@@ -321,7 +321,7 @@ export function WhatIfScreen() {
 
       <div className="min-w-0 space-y-4">
         <Card>
-          <CardContent className="grid gap-4 p-5 sm:grid-cols-2" aria-live="polite">
+          <CardContent className="grid gap-4 p-5 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]" aria-live="polite">
             <div className="sm:col-span-1">
               <p className="text-sm text-muted-foreground">{t("wi.now")}</p>
               <p className="num mt-1 text-2xl font-semibold">{money(result.available)}</p>
@@ -411,7 +411,7 @@ export function WhatIfScreen() {
               </div>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
               {compare(
                 t("wi.cushion"),
                 base.avgExpense + base.debtPayments > 0

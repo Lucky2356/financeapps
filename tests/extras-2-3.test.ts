@@ -103,6 +103,19 @@ describe("налоговый вычет", () => {
     category: "x"
   });
 
+  it("uses the applicable limits and a single rounding for all groups", () => {
+    const old = deductionYear({
+      year: 2023, taxPaid: null, children: 2,
+      spends: [spend("MEDICAL", 150_000, "2023-02-01"), spend("CHILD_EDUCATION", 200_000, "2023-06-01")]
+    });
+    expect(old.refund).toBe(28_600);
+    const small = deductionYear({
+      year: 2026, taxPaid: null, spends: [spend("MEDICAL", 4), spend("IIS", 4)]
+    });
+    expect(small.possible).toBe(1);
+    expect(small.lines.map((line) => line.refund)).toEqual([1, 0]);
+  });
+
   it("социальный — общий лимит 150 000, ИИС — 400 000, 13 %", () => {
     const year = deductionYear({
       year: 2026,

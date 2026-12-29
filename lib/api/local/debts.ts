@@ -80,11 +80,11 @@ export function upsertLiability(state: LocalState, body: unknown, method: "POST"
     // Auto-payment settings (v5). Keep lastPaidMonth from the existing record
     // so editing a liability never re-opens an already posted month.
     // FormData sends the checkbox value as the string "true" when ticked.
-    autoPay: input.autoPay === "true",
+    autoPay: String(input.autoPay) === "true",
     ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
     ...(input.paymentCategoryId ? { paymentCategoryId: input.paymentCategoryId } : {}),
     ...(existing?.lastPaidMonth ? { lastPaidMonth: existing.lastPaidMonth } : {}),
-    ...(input.settled === "true" || (input.settled === undefined && existing?.settledAt)
+    ...(String(input.settled) === "true" || (input.settled === undefined && existing?.settledAt)
       ? { settledAt: existing?.settledAt ?? todayDay() }
       : {})
   };

@@ -1,3 +1,5 @@
+import { addBooked, roundMoney as round } from "@/lib/utils";
+
 // Недельная сводка — в понедельник: как прошла прошлая неделя.
 //
 // Месячные итоги приходят раз в месяц — поздно, чтобы что-то поправить.
@@ -24,8 +26,9 @@ export type WeekRecap = {
   change: number | null;
   top: Array<{ categoryId: string; category: string; amount: number }>;
   grew: { category: string; amount: number; usual: number } | null;
-  /** Сколько можно на эту неделю (из «Можно тратить сегодня» × 7). */
+  /** Остаток до конца недели или месяца, если он завершится раньше. */
   allowance: number | null;
+  allowanceThrough: string;
   operations: number;
 };
 
@@ -40,12 +43,11 @@ export function mondayOf(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - shift);
 }
 
-const round = (value: number) => Math.round(value * 100) / 100;
-
 export function buildWeekRecap(input: {
   rows: readonly WeekRow[];
   today: Date;
   perDay?: number | null;
+  spentToday?: number;
 }): WeekRecap {
   const thisMonday = mondayOf(input.today);
   const start = new Date(thisMonday.getFullYear(), thisMonday.getMonth(), thisMonday.getDate() - 7);
@@ -61,12 +63,12 @@ export function buildWeekRecap(input: {
     );
 
   const current = inWeek(weeks[0]);
-  const spent = round(current.reduce((sum, row) => sum + row.amount, 0));
+  const spent = round(current.reduce((sum, row) => addBooked(sum, row.amount), 0));
   const earlier = weeks.slice(1).map(inWeek);
   const earlierWithData = earlier.filter((rows) => rows.length > 0);
   const usual = earlierWithData.length
     ? round(
-        earlierWithData.reduce((sum, rows) => sum + rows.reduce((s, row) => s + row.amount, 0), 0) /
+        earlierWithData.reduce((sum, rows) => sum + rows.reduce((s, row) => addBooked(s, row.amount), 0), 0) /
           earlierWithData.length
       )
     : 0;
@@ -75,7 +77,7 @@ export function buildWeekRecap(input: {
     const map = new Map<string, { category: string; amount: number }>();
     for (const row of rows) {
       const entry = map.get(row.categoryId) ?? { category: row.category, amount: 0 };
-      entry.amount += row.amount;
+      entry.amount = addBooked(entry.amount, row.amount);
       map.set(row.categoryId, entry);
     }
     return map;
@@ -105,7 +107,11 @@ export function buildWeekRecap(input: {
     }
   }
 
+  // The daily allowance expires at month-end and includes today's spending.
+  const daysInMonth = new Date(input.today.getFullYear(), input.today.getMonth() + 1, 0).getDate();
+  const remaining = Math.min(7 - ((input.today.getDay() + 6) % 7), daysInMonth - input.today.getDate() + 1);
   return {
+    allowanceThrough: iso(new Date(input.today.getFullYear(), input.today.getMonth(), input.today.getDate() + remaining - 1)),
     weekStart: weeks[0].from,
     weekEnd: weeks[0].to,
     spent,
@@ -113,7 +119,7 @@ export function buildWeekRecap(input: {
     change: usual > 0 ? Math.round(((spent - usual) / usual) * 100) : null,
     top,
     grew,
-    allowance: input.perDay && input.perDay > 0 ? round(input.perDay * 7) : null,
+    allowance: input.perDay && input.perDay > 0 ? round(Math.max(0, input.perDay * remaining - (input.spentToday ?? 0))) : null,
     operations: current.length
   };
 }

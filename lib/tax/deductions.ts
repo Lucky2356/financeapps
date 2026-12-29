@@ -10,10 +10,10 @@
 //   обучение детей — 110 000 ₽ на каждого ребёнка;
 //   ИИС типа А — 400 000 ₽ взносов.
 // Дорогостоящее лечение лимита не имеет — оно отдельным видом.
-// Ставка — 13 % (15 % с дохода свыше 5 млн — здесь не учитывается: для
-// подсказки «сколько примерно вернут» это честное упрощение, оно сказано на
-// экране).
+// Оценка по базовой ставке. Индивидуальная шкала и право на вычет
+// проверяются при подаче декларации.
 
+import { addBooked } from "@/lib/utils";
 import Papa from "papaparse";
 
 import { escapeCsvField } from "@/services/export/ExportService";
@@ -31,7 +31,8 @@ export type DeductionKind = (typeof DEDUCTION_KINDS)[number];
 export const SOCIAL_LIMIT = 150_000;
 export const CHILD_EDUCATION_LIMIT = 110_000;
 export const IIS_LIMIT = 400_000;
-export const TAX_RATE = 0.13;
+const TAX_PERCENT = 13;
+export const TAX_RATE = TAX_PERCENT / 100;
 
 export function isDeductionKind(value: unknown): value is DeductionKind {
   return typeof value === "string" && (DEDUCTION_KINDS as readonly string[]).includes(value);
@@ -79,7 +80,7 @@ export function deductionYear(input: {
   const sum = (kinds: DeductionKind[]) =>
     input.spends
       .filter((spend) => spend.date.startsWith(prefix) && kinds.includes(spend.kind))
-      .reduce((total, spend) => total + spend.amount, 0);
+      .reduce((total, spend) => addBooked(total, spend.amount), 0);
 
   const children = Math.max(1, Math.floor(input.children ?? 1));
   const line = (
@@ -90,20 +91,30 @@ export function deductionYear(input: {
     const counted = limit === null ? spent : Math.min(spent, limit);
     return {
       group,
-      spent: round(spent),
+      spent,
       limit,
-      counted: round(counted),
-      refund: round(counted * TAX_RATE)
+      counted,
+      refund: Math.floor(Math.round(counted * 100) * TAX_PERCENT / 10_000)
     };
   };
+  const socialLimit = input.year >= 2024 ? SOCIAL_LIMIT : 120_000;
+  const childLimit = input.year >= 2024 ? CHILD_EDUCATION_LIMIT : 50_000;
+  const social: DeductionKind[] = ["MEDICAL", "EDUCATION"];
+  if (input.year >= 2022) social.push("SPORT");
   const lines = [
-    line("SOCIAL", sum(["MEDICAL", "EDUCATION", "SPORT"]), SOCIAL_LIMIT),
+    line("SOCIAL", sum(social), socialLimit),
     line("EXPENSIVE_MEDICAL", sum(["EXPENSIVE_MEDICAL"]), null),
-    line("CHILD_EDUCATION", sum(["CHILD_EDUCATION"]), CHILD_EDUCATION_LIMIT * children),
-    line("IIS", sum(["IIS"]), IIS_LIMIT)
+    line("CHILD_EDUCATION", sum(["CHILD_EDUCATION"]), childLimit * children),
+    line("IIS", sum(["IIS"]), input.year >= 2015 ? IIS_LIMIT : 0)
   ].filter((entry) => entry.spent > 0);
 
-  const possible = lines.reduce((total, entry) => total + entry.refund, 0);
+  // Round the combined estimate once. Allocate any remaining rubles to
+  // the largest fractional parts so the lines add up to the exact total.
+  const numerator = (entry: DeductionLine) => Math.round(entry.counted * 100) * TAX_PERCENT;
+  const possible = round(lines.reduce((total, entry) => total + numerator(entry), 0) / 10_000);
+  const extra = possible - lines.reduce((total, entry) => total + entry.refund, 0);
+  const sorted = [...lines].sort((a, b) => numerator(b) % 10_000 - numerator(a) % 10_000);
+  for (const entry of sorted.slice(0, extra)) entry.refund += 1;
   const refund = input.taxPaid === null ? possible : Math.min(possible, Math.max(input.taxPaid, 0));
   return {
     year: input.year,

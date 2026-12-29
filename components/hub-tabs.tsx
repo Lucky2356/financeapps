@@ -120,7 +120,7 @@ function StripBar({
         data-surface={surface}
         data-fade={paged ? undefined : fadeAttribute(edges)}
         style={paged ? { scrollSnapType: "x mandatory" } : undefined}
-        className={cn("fa-hubstrip min-w-0 flex-1 gap-4 overflow-x-auto border-b", className)}
+        className={cn("fa-hubstrip min-w-0 flex-1 gap-4 overflow-x-auto border-b", surface === "desktop" && "flex-wrap gap-y-0", className)}
       >
         {tabs.map((tab) => {
           const active = pathname === tab.href;
@@ -129,6 +129,7 @@ function StripBar({
               key={tab.href}
               ref={active ? activeRef : undefined}
               href={tab.href}
+              onNavigate={() => window.scrollTo({ top: 0, behavior: "instant" })}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-11 items-center shrink-0 snap-center whitespace-nowrap border-b-2 px-0.5 text-sm font-medium transition-colors",
@@ -149,7 +150,12 @@ function StripBar({
             aria-label={t("ux.all")}
             className="absolute inset-0 h-full w-full opacity-0"
             value={pathname}
-            onChange={(event) => router.push(event.target.value)}
+            onChange={(event) => {
+              // Selecting a sibling after closing a dialog can retain the
+              // old account row's vertical offset and hide the active tab.
+              window.scrollTo({ top: 0, behavior: "instant" });
+              router.push(event.target.value, { scroll: false });
+            }}
           >
             {tabs.map((tab) => (
               <option key={tab.href} value={tab.href}>

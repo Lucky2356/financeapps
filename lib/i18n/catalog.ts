@@ -1551,7 +1551,7 @@ const ru: Messages = {
   "week.spent": "Потратили {amount}",
   "week.vsUsual": "{change} к обычной неделе ({usual})",
   "week.grew": "Выросло сильнее всего: {category} — {amount} вместо обычных {usual}",
-  "week.allowance": "На эту неделю можно около {amount}",
+  "week.allowance": "По {date} включительно можно потратить около {amount}",
   "photo.attach": "Фото чека",
   "photo.title": "Фото чека",
   "photo.desc": "Снимок хранится у операции — гарантия, возврат, спор с магазином.",

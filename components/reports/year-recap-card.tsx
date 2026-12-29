@@ -154,7 +154,7 @@ export function YearRecapCard({ currency, includeTransfers = false }: { currency
         </p>
       ) : (
         <div key={year} className="reveal space-y-5 px-4 pb-5 sm:px-6">
-          <div className="fa-hero relative isolate grid gap-4 overflow-hidden rounded-2xl p-4 text-white sm:grid-cols-[1.1fr_1.6fr] sm:items-center sm:p-5">
+          <div className="annual-overview fa-hero relative isolate grid gap-4 overflow-hidden rounded-2xl p-4 text-white sm:grid-cols-[1.1fr_1.6fr] sm:items-center sm:p-5">
             <svg aria-hidden viewBox="0 0 360 160" preserveAspectRatio="none" className="pointer-events-none absolute inset-y-0 right-0 -z-10 h-full w-4/5 opacity-15" fill="none" stroke="currentColor">
               {Array.from({ length: 8 }, (_, i) => <path key={i} d={`M0 ${165+i*7} C120 ${165-i*4} 260 ${40+i*18} 380 ${-40+i*10}`} />)}
             </svg>
@@ -180,7 +180,7 @@ export function YearRecapCard({ currency, includeTransfers = false }: { currency
               })}
             </dl>
           </div>
-          <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr] lg:gap-8">
+          <div className="annual-detail grid gap-5 lg:grid-cols-[1.2fr_1fr] lg:gap-8">
             <div className="min-w-0">
               {!hidden && data.months.length === 1 && <p className="mb-1 text-xs text-muted-foreground">{t("annual.single")}</p>}
               {!hidden && <MonthChart data={data} currency={currency} link={link} />}
@@ -200,8 +200,8 @@ export function YearRecapCard({ currency, includeTransfers = false }: { currency
               {data.top.map(item => (
                 <Link key={item.categoryId} href={link(undefined, item.categoryId)} data-testid="year-category"
                   className="group flex min-h-11 flex-col justify-center gap-1.5 py-2">
-                  <span className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 group-hover:text-primary">{item.category}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-[1_1_6rem] group-hover:text-primary">{item.category}</span>
                     {!hidden && <span className="num text-xs text-muted-foreground">{item.share}%</span>}
                     <span className="num max-w-[52%] text-right font-semibold">{money(item.amount)}</span>
                   </span>

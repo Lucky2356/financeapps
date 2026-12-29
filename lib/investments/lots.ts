@@ -130,6 +130,14 @@ export function holdingProfit(position: Holding, price: number, accrued = 0): nu
 }
 
 export function lotUnitCost(lots: readonly PurchaseLot[]): number {
-  const { totalCost, quantity } = summarizeLots(lots);
-  return quantity > 0 ? totalCost / quantity : 0;
+  // A partial sale is not a new purchase. Keep the unrounded basis until
+  // gains are aggregated, even for lots worth less than one kopeck.
+  let cost = 0;
+  let quantity = 0;
+  for (const lot of lots) {
+    if (!isUsableLot(lot)) continue;
+    quantity += lot.quantity;
+    cost += lot.quantity * lot.price;
+  }
+  return quantity > 0 ? cost / quantity : 0;
 }

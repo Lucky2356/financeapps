@@ -1,3 +1,5 @@
+import { roundMoney as round } from "@/lib/utils";
+
 // «Что если»: как крупная покупка или кредит скажутся на деньгах — до покупки.
 //
 // Считается на тех же числах, что и вся остальная картина приложения: деньги
@@ -66,8 +68,6 @@ export type WhatIfResult = {
   reasons: Array<{ key: string; vars?: Record<string, string | number> }>;
 };
 
-const round = (value: number) => Math.round(value * 100) / 100;
-
 /** Платёж по кредиту: аннуитет; без процентов — сумма поровну. */
 export function annuity(principal: number, months: number, ratePercent: number): number {
   if (principal <= 0 || months <= 0) return 0;
@@ -81,7 +81,8 @@ function monthsToGoal(target: number, saved: number, monthly: number): number | 
   const left = target - saved;
   if (left <= 0) return 0;
   if (monthly <= 0) return null;
-  return Math.ceil(left / monthly);
+  // Avoid adding a month for a floating-point tail (0.28 / 0.01).
+  return Math.ceil(Number((left / monthly).toPrecision(15)));
 }
 
 const HORIZON = 12;

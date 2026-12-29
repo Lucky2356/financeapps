@@ -85,7 +85,7 @@ function AboutSection({ checkingUpdate, checkForUpdates }: AboutSectionProps) {
           {shortcuts.map((s) => (
             <div
               key={s.keys}
-              className="flex items-center justify-between gap-4 px-4 py-2.5 sm:px-5"
+              className="flex items-center justify-between flex-wrap gap-2 px-4 py-2.5 sm:px-5"
             >
               <span className="text-sm text-muted-foreground">{t(s.labelKey)}</span>
               <kbd className="rounded-md border bg-muted px-2 py-0.5 font-mono text-xs">

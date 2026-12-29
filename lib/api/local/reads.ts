@@ -14,7 +14,6 @@ import { monthKeyOf } from "@/lib/api/local/helpers";
 import { readSheet } from "@/lib/api/local/sheet";
 import { readCashback, readDeductions, readTrips } from "@/lib/api/local/extras";
 import { MAIN_SHEET, readWorkbook, sheetScope } from "@/lib/api/local/sheets";
-import { convert } from "@/lib/currency";
 import { createMarketDataProvider } from "@/services/market/createMarketDataProvider";
 import { historyRangeStart } from "@/lib/market/history-range";
 import { isoDay } from "@/lib/net-worth-snapshots";
@@ -29,6 +28,7 @@ import { buildYearRecap } from "@/lib/analytics/year-recap";
 import { compareMonths } from "@/lib/analytics/compare-months";
 import {
   detectPaydays,
+  salaryCategory,
   forecastToPayday,
   parsePaydaySchedule,
   type PaydaySchedule
@@ -311,9 +311,11 @@ function watchdog({ state }: ReadRequest) {
 
 function weekRecap({ state }: ReadRequest) {
   const counted = countingState(inBase(state), false);
+  const allowance = allowancePage(counted);
   return buildWeekRecap({
     today: new Date(),
-    perDay: allowancePage(counted).perDay,
+    perDay: allowance.perDay,
+    spentToday: allowance.spentToday,
     rows: counted.transactions.map((row) => ({
       type: row.type === "INCOME" ? "INCOME" : "EXPENSE",
       date: row.date,
@@ -348,24 +350,25 @@ function cashback({ state, searchParams }: ReadRequest) {
 }
 
 function trips({ state }: ReadRequest) {
-  const based = countingState(inBase(state), false);
+  const tagged = countingState(state, false).transactions.filter(
+    (row) => row.type === "EXPENSE" && row.tags?.length
+  );
   const rates = ratesOf(state);
   return readTrips(
     state,
-    (tripCurrency) =>
-      based.transactions
-        .filter((row) => row.type === "EXPENSE" && row.tags?.length)
-        .map((row) => ({
-          date: row.date,
-          amount:
-            row.original?.currency === tripCurrency
-              ? row.original.amount
-              : convert(row.amount, state.currency, tripCurrency, rates),
-          categoryId: row.category.id,
-          category: row.category.label,
-          color: row.category.color,
-          tags: row.tags
-        })),
+    (tripCurrency) => {
+      // Convert directly from the account. Going through the dashboard
+      // currency can lose the exact price paid in the destination currency.
+      const context = baseAmountContext(state.accounts, rates, tripCurrency);
+      return tagged.map((row) => ({
+        date: row.date,
+        amount: baseAmountOf(row, context),
+        categoryId: row.category.id,
+        category: row.category.label,
+        color: row.category.color,
+        tags: row.tags
+      }));
+    },
     isoDay(new Date())
   );
 }
@@ -376,7 +379,6 @@ function deductions({ state, searchParams }: ReadRequest) {
   const kinds = new Map(
     state.categories.flatMap((c) => (c.deduction ? [[c.id, c.deduction] as const] : []))
   );
-  const salaryWords = /зарплат|зп\b|аванс|преми|оклад|salary|wage/i;
   return readDeductions(state, {
     year,
     spends: based.transactions.flatMap((row) => {
@@ -399,7 +401,7 @@ function deductions({ state, searchParams }: ReadRequest) {
         (row) =>
           row.type === "INCOME" &&
           row.date.startsWith(String(year)) &&
-          salaryWords.test(row.category.label)
+          salaryCategory.test(row.category.label)
       )
       .reduce((sum, row) => sum + row.amount, 0),
     marked: [...kinds.entries()].map(([categoryId, kind]) => ({ categoryId, kind }))

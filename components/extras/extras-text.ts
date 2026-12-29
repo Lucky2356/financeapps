@@ -60,7 +60,7 @@ const RU = {
   // вычеты
   dYear: "Год",
   dRefund: "Можно вернуть",
-  dRefundHint: "13 % от учтённых трат, не больше уплаченного НДФЛ.",
+  dRefundHint: "Оценка по ставке 13 % с учётом лимитов за выбранный год. Если НДФЛ указан, возврат ограничен этой суммой.",
   dPossible: "по тратам — {amount}, но налога уплачено {tax}",
   dTaxPaid: "Уплачено НДФЛ за год",
   dTaxEstimated: "оценка по зарплате — впишите точную цифру из справки 2-НДФЛ",
@@ -150,7 +150,7 @@ const EN: Text = {
   trDays: "{days} {days:day|days}",
   dYear: "Year",
   dRefund: "Refund available",
-  dRefundHint: "13% of the counted spending, no more than the income tax paid.",
+  dRefundHint: "Estimated at 13% using the selected year’s limits, capped at the tax paid if known.",
   dPossible: "spending allows {amount}, but only {tax} tax was paid",
   dTaxPaid: "Income tax paid this year",
   dTaxEstimated: "estimated from salary — enter the exact figure from your tax statement",

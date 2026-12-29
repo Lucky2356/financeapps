@@ -38,10 +38,10 @@ export function projectScenario(input: ScenarioInput): ScenarioResult {
   let shortfall: number | null = null;
 
   for (let month = 1; month <= months; month++) {
-    baseline += baselineNet;
-    scenario += scenarioNet;
+    baseline = roundMoney(baseline + baselineNet);
+    scenario = roundMoney(scenario + scenarioNet);
     if (input.oneTimeMonth === month && input.oneTimeExpense > 0) {
-      scenario -= input.oneTimeExpense;
+      scenario = roundMoney(scenario - input.oneTimeExpense);
     }
     if (shortfall === null && scenario < 0) shortfall = month;
     points.push({ month, baseline: roundMoney(baseline), scenario: roundMoney(scenario) });

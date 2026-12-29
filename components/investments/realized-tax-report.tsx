@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/client";
-import { formatCurrency } from "@/lib/format";
+import { formatInputDate, formatCurrency } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { buildRealizedTaxReport } from "@/services/InvestmentTaxReportService";
 import { convert, DEFAULT_CURRENCY_RATES, rateFor } from "@/lib/currency";
@@ -128,7 +128,7 @@ export function RealizedTaxReport() {
           </div>
           <div className="space-y-1">
             <Label htmlFor="rt-date">{t("common.date")}</Label>
-            <Input id="rt-date" name="date" type="date" required />
+            <Input id="rt-date" name="date" type="date" max={formatInputDate(new Date())} required />
           </div>
           {type === "SELL" ? (
             <>
@@ -243,7 +243,7 @@ export function RealizedTaxReport() {
                 key={e.id}
                 className="flex items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-1.5 text-sm"
               >
-                <span className="truncate">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {e.date} · {e.ticker} ·{" "}
                   {e.type === "SELL"
                     ? t("inv.rt.type.sell")

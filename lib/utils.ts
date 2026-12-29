@@ -69,6 +69,12 @@ export function addBooked(total: number, amount: number): number {
   return (Math.round(total * 100) + Math.round(amount * 100)) / 100;
 }
 
+/** Safe equal daily spend. A fraction of a cent stays available for the next day. */
+export function dailyShare(balance: number, days: number) {
+  const cents = Math.round(Math.max(0, roundMoney(balance)) * 100);
+  return Math.floor(cents / Math.max(1, days)) / 100;
+}
+
 export function toNumber(value: unknown) {
   if (typeof value === "number") return value;
   if (typeof value === "string") return Number(value.replace(",", "."));

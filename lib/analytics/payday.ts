@@ -1,3 +1,5 @@
+import { addBooked, dailyShare, roundMoney as round } from "@/lib/utils";
+
 // «Хватит ли до зарплаты».
 //
 // «Можно тратить сегодня» считает до конца месяца. Но живут не от первого
@@ -52,8 +54,7 @@ export type PaydayForecast = {
   status: "ok" | "tight" | "short";
 };
 
-const SALARY = /зарплат|зп\b|аванс|оклад|преми|salary|wage|payroll/i;
-const round = (value: number) => Math.round(value * 100) / 100;
+export const salaryCategory = /зарплат|(?:^|[^\p{L}])з\/?п(?!\p{L})|аванс|оклад|преми|salary|wage|payroll/iu;
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
@@ -61,7 +62,7 @@ const median = (values: number[]) => {
 
 /** «Зарплатные» поступления, если такие статьи есть, иначе все. */
 function salaryPool(rows: readonly IncomeRow[]): readonly IncomeRow[] {
-  const salaryRows = rows.filter((row) => SALARY.test(row.category));
+  const salaryRows = rows.filter((row) => salaryCategory.test(row.category));
   return salaryRows.length > 0 ? salaryRows : rows;
 }
 
@@ -246,9 +247,9 @@ export function forecastToPayday(input: {
   const payments = input.payments
     .filter((item) => item.date.slice(0, 10) >= input.today && item.date.slice(0, 10) < nextDate)
     .sort((a, b) => a.date.localeCompare(b.date));
-  const upcoming = round(payments.reduce((sum, item) => sum + item.amount, 0));
+  const upcoming = round(payments.reduce((sum, item) => addBooked(sum, item.amount), 0));
   const free = round(input.liquid - upcoming);
-  const perDay = round(Math.max(free, 0) / daysLeft);
+  const perDay = dailyShare(free, daysLeft);
   const status: PaydayForecast["status"] =
     free < 0 ? "short" : input.usualPerDay > 0 && perDay < input.usualPerDay ? "tight" : "ok";
   return {

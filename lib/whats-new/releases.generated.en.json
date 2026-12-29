@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.19.8",
+    "date": "2026-12-29",
+    "summary": "Financial checks and layout improvements for smaller screens.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Transactions.",
+            "text": "Editing a transfer keeps its exchange rate. Both sides must be restored together from the trash."
+          },
+          {
+            "lead": "Planning.",
+            "text": "Refined foreign deposit interest, scheduled payments, cash flow forecasts and instalment rounding. Weekly guidance accounts for today's spending and stops at month-end."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Fixed cost allocation on partial sales, accrued interest on additional bond purchases and duplicate payouts. Today's tax estimate excludes future payouts."
+          },
+          {
+            "lead": "Reports.",
+            "text": "Improved cent precision across summaries and direct conversion into trip currency. Deduction estimates use the selected year's limits."
+          },
+          {
+            "lead": "Layout.",
+            "text": "The active mobile tab stays visible after switching sections. Limits, What if, settings, analytics and reports adapt to the available space with larger fonts."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.7",
     "date": "2026-12-28",
     "summary": "Excel worksheets, planning and clearer totals.",
@@ -372,39 +405,6 @@
           {
             "lead": "Interface.",
             "text": "Mobile filters and sorting share a dialog. Secondary desktop account actions are under the ellipsis. Improved header wrapping, report spacing, contrast and zoom."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.5",
-    "date": "2026-12-21",
-    "summary": "Improved financial calculations and readability on mobile and desktop.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Investments.",
-            "text": "Position cost and gains use actual purchase lots so rounding the average price does not distort large positions."
-          },
-          {
-            "lead": "Family.",
-            "text": "Monthly shared expenses add up to the cent. Settling the suggested debts clears the balance."
-          },
-          {
-            "lead": "Cashback.",
-            "text": "Suggestions account for the amount, transaction month and remaining limits. Estimated missed cashback no longer reuses the same allowance."
-          },
-          {
-            "lead": "Goals.",
-            "text": "Overfunding one goal no longer reduces the shortfall on another. Monthly contributions round correctly."
-          },
-          {
-            "lead": "Layout.",
-            "text": "Transaction labels, monthly comparisons, deduction categories and large purchases are easier to read on narrow screens."
           }
         ]
       }

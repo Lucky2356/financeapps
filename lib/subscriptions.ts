@@ -1,3 +1,4 @@
+import { addBooked, roundMoney } from "@/lib/utils";
 import type { RecurringTransactionRow } from "@/types/finance";
 import { countableAmount } from "@/lib/transactions/base-amount";
 
@@ -14,19 +15,14 @@ export type SubscriptionSummary = {
   totalAnnual: number;
 };
 
-function monthlyFactor(frequency: RecurringTransactionRow["frequency"]): number {
-  switch (frequency) {
-    case "WEEKLY":
-      return 52 / 12;
-    case "YEARLY":
-      return 1 / 12;
-    case "MONTHLY":
-    default:
-      return 1;
-  }
+function annualCost(row: RecurringTransactionRow) {
+  const periods = row.frequency === "WEEKLY" ? 52 : row.frequency === "YEARLY" ? 1 : 12;
+  return roundMoney(countableAmount(row) * periods);
 }
 
-const round2 = (value: number) => Math.round(value * 100) / 100;
+export function monthlyCost(rows: RecurringTransactionRow[]) {
+  return roundMoney(rows.reduce((sum, row) => addBooked(sum, annualCost(row)), 0) / 12);
+}
 
 // Treats active recurring EXPENSE templates as recurring subscriptions/payments,
 // normalizing each to its monthly-equivalent and annual cost so the user can see
@@ -35,11 +31,11 @@ export function summarizeSubscriptions(rows: RecurringTransactionRow[]): Subscri
   const items: SubscriptionItem[] = rows
     .filter((row) => row.isActive && row.type === "EXPENSE")
     .map((row) => {
-      const monthlyEquivalent = round2(countableAmount(row) * monthlyFactor(row.frequency));
-      return { ...row, monthlyEquivalent, annualCost: round2(countableAmount(row) * (monthlyFactor(row.frequency) * 12)) };
+      const cost = annualCost(row);
+      return { ...row, monthlyEquivalent: roundMoney(cost / 12), annualCost: cost };
     })
     .sort((left, right) => right.monthlyEquivalent - left.monthlyEquivalent);
 
-  const totalMonthly = round2(items.reduce((sum, item) => sum + item.monthlyEquivalent, 0));
-  return { items, totalMonthly, totalAnnual: round2(items.reduce((sum, item) => sum + item.annualCost, 0)) };
+  const totalAnnual = items.reduce((sum, item) => addBooked(sum, item.annualCost), 0);
+  return { items, totalMonthly: roundMoney(totalAnnual / 12), totalAnnual };
 }

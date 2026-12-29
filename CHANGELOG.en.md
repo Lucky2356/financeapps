@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.8] — 2026-12-29
+
+Financial checks and layout improvements for smaller screens.
+
+### Fixed
+- **Transactions.** Editing a transfer keeps its exchange rate. Both sides must be restored together from the trash.
+- **Planning.** Refined foreign deposit interest, scheduled payments, cash flow forecasts and instalment rounding. Weekly guidance accounts for today's spending and stops at month-end.
+- **Investments.** Fixed cost allocation on partial sales, accrued interest on additional bond purchases and duplicate payouts. Today's tax estimate excludes future payouts.
+- **Reports.** Improved cent precision across summaries and direct conversion into trip currency. Deduction estimates use the selected year's limits.
+- **Layout.** The active mobile tab stays visible after switching sections. Limits, What if, settings, analytics and reports adapt to the available space with larger fonts.
+
 ## [2.19.7] — 2026-12-28
 
 Excel worksheets, planning and clearer totals.

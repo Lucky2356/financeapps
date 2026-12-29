@@ -1,3 +1,5 @@
+import { addBooked, roundMoney as round } from "@/lib/utils";
+
 // «Итоги месяца» — короткий разбор прошедшего месяца в начале нового.
 //
 // Не отчёт на страницу, а пять чисел и одна фраза: сколько пришло, сколько
@@ -47,8 +49,6 @@ export type MonthRecap = {
   asOfDay: number | null;
 };
 
-const round = (value: number) => Math.round(value * 100) / 100;
-
 export function previousMonth(month: string): string {
   const [year, index] = month.split("-").map(Number);
   const date = new Date(year, index - 2, 1);
@@ -56,8 +56,8 @@ export function previousMonth(month: string): string {
 }
 
 function totals(rows: readonly RecapRow[]) {
-  const income = rows.filter((r) => r.type === "INCOME").reduce((s, r) => s + r.amount, 0);
-  const expense = rows.filter((r) => r.type === "EXPENSE").reduce((s, r) => s + r.amount, 0);
+  const income = rows.filter((r) => r.type === "INCOME").reduce((s, r) => addBooked(s, r.amount), 0);
+  const expense = rows.filter((r) => r.type === "EXPENSE").reduce((s, r) => addBooked(s, r.amount), 0);
   const rate = income > 0 ? Math.round(((income - expense) / income) * 100) : null;
   return { income: round(income), expense: round(expense), savedRate: rate };
 }
@@ -71,7 +71,7 @@ function byCategory(rows: readonly RecapRow[]) {
       color: row.color,
       amount: 0
     };
-    entry.amount += row.amount;
+    entry.amount = addBooked(entry.amount, row.amount);
     map.set(row.categoryId, entry);
   }
   return map;

@@ -1,3 +1,4 @@
+import { todayDay } from "@/lib/transactions/date";
 import { roundMoney } from "@/lib/utils";
 import { progressiveInvestmentTax } from "@/services/InvestmentTaxService";
 
@@ -53,7 +54,9 @@ export function buildRealizedTaxReport(
 ): RealizedTaxReport {
   const byYear = new Map<number, { gain: number; dividends: number }>();
 
+  const today = todayDay();
   for (const event of events) {
+    if (event.date.slice(0, 10) > today) continue;
     const year = Number(event.date.slice(0, 4));
     if (!Number.isFinite(year) || year < 1970) continue;
     const bucket = byYear.get(year) ?? { gain: 0, dividends: 0 };

@@ -1,3 +1,5 @@
+import { addBooked, roundMoney as round } from "@/lib/utils";
+
 // «Итоги года» — как «Итоги месяца», только за год.
 //
 // Сколько заработали, потратили и отложили; на что ушло больше всего; лучший и
@@ -39,14 +41,12 @@ export type YearRecap = {
 
 export type YearRow = RecapRow & { description?: string | null };
 
-const round = (value: number) => Math.round(value * 100) / 100;
-
 function sums(rows: readonly YearRow[]) {
   let income = 0;
   let expense = 0;
   for (const row of rows) {
-    if (row.type === "INCOME") income += row.amount;
-    else expense += row.amount;
+    if (row.type === "INCOME") income = addBooked(income, row.amount);
+    else expense = addBooked(expense, row.amount);
   }
   return { income: round(income), expense: round(expense), saved: round(income - expense) };
 }
@@ -89,7 +89,7 @@ export function buildYearRecap(input: {
       color: row.color,
       amount: 0
     };
-    entry.amount += row.amount;
+    entry.amount = addBooked(entry.amount, row.amount);
     byCategory.set(row.categoryId, entry);
     if (!biggest || row.amount > biggest.amount)
       biggest = {

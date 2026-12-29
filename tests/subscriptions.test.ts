@@ -47,6 +47,11 @@ describe("summarizeSubscriptions", () => {
     expect(summary.totalMonthly).toBe(700);
   });
 
+  it("divides the annual total only after adding all subscriptions", () => {
+    const rows = ["a", "b", "c"].map((id) => row({ id, amount: 100, frequency: "YEARLY" }));
+    expect(summarizeSubscriptions(rows)).toMatchObject({ totalMonthly: 25, totalAnnual: 300 });
+  });
+
   it("sorts by monthly cost descending", () => {
     const summary = summarizeSubscriptions([
       row({ id: "small", amount: 200 }),

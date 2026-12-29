@@ -1,3 +1,5 @@
+import { addBooked, roundMoney as round2 } from "@/lib/utils";
+
 // Pure period aggregation for the reports page: income/expense/savings for an
 import { countableAmount } from "@/lib/transactions/base-amount";
 // arbitrary date range, a monthly breakdown, top expense categories, and a
@@ -33,10 +35,6 @@ export type PeriodReport = {
   monthly: MonthlyRow[];
   topCategories: ReportCategoryRow[];
 };
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function emptyTotals(): PeriodTotals {
   return { income: 0, expense: 0, savings: 0, savingsRate: 0 };
@@ -74,16 +72,16 @@ export function buildPeriodReport(
     const monthKey = transaction.date.slice(0, 7);
     const bucket = monthly.get(monthKey) ?? { income: 0, expense: 0 };
     if (transaction.type === "INCOME") {
-      income += amount;
-      bucket.income += amount;
+      income = addBooked(income, amount);
+      bucket.income = addBooked(bucket.income, amount);
     } else if (transaction.type === "EXPENSE") {
-      expense += amount;
-      bucket.expense += amount;
+      expense = addBooked(expense, amount);
+      bucket.expense = addBooked(bucket.expense, amount);
       const category = categories.get(transaction.category.id) ?? {
         category: transaction.category.label,
         total: 0
       };
-      category.total += amount;
+      category.total = addBooked(category.total, amount);
       categories.set(transaction.category.id, category);
     }
     monthly.set(monthKey, bucket);
@@ -130,8 +128,8 @@ function yearTotals(transactions: ReportTransaction[], year: number, through: st
     // as raw units made the year-on-year block disagree with the period totals
     // beside it.
     const amount = Math.abs(countableAmount(transaction));
-    if (transaction.type === "INCOME") income += amount;
-    else if (transaction.type === "EXPENSE") expense += amount;
+    if (transaction.type === "INCOME") income = addBooked(income, amount);
+    else if (transaction.type === "EXPENSE") expense = addBooked(expense, amount);
   }
   return finalizeTotals(income, expense);
 }

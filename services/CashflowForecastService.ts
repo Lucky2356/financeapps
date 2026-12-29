@@ -3,7 +3,7 @@ import type { TransactionType } from "@/types/enums";
 import { addDays, differenceInCalendarDays, format, isAfter, isBefore, startOfDay } from "date-fns";
 import { enUS, ru } from "date-fns/locale";
 
-import { upcomingInterest } from "@/lib/accounts/interest";
+import { upcomingInterest, type InterestAccrual } from "@/lib/accounts/interest";
 import { isSettledDebt } from "@/lib/debts/settled";
 import { dayAsLocalDate, storedTransactionDate } from "@/lib/transactions/date";
 import { anchorDayOf, RecurringTransactionService } from "@/services/RecurringTransactionService";
@@ -22,6 +22,8 @@ export type CashflowForecastInput = {
   source: ForecastData["source"];
   currency: string;
   accounts: AccountRow[];
+  /** Credits already converted to the base currency after compounding. */
+  interestAccruals?: InterestAccrual[];
   recurringTransactions: RecurringTransactionRow[];
   goals: GoalRow[];
   /** Scheduled debt payments, including those entered manually. */
@@ -50,7 +52,7 @@ export class CashflowForecastService {
     // forecast understates every horizon balance.
     const events = [
       ...this.buildEvents(input.recurringTransactions, today, horizon),
-      ...this.buildInterestEvents(input.accounts, today, horizonDays, locale),
+      ...this.buildInterestEvents(input.accounts, today, horizonDays, locale, input.interestAccruals),
       ...this.buildDebtEvents(input.liabilities ?? [], today, horizon, locale)
     ].sort((left, right) => new Date(left.date).getTime() - new Date(right.date).getTime());
     const points = this.buildPoints(startingBalance, events, today, horizonDays, dfLocale);
@@ -106,7 +108,7 @@ export class CashflowForecastService {
       if (!item.isActive) continue;
 
       const anchorDay = anchorDayOf(item);
-      let cursor = startOfDay(new Date(item.nextDate));
+      let cursor = startOfDay(dayAsLocalDate(item.nextDate));
       // Срок прошёл, а платёж не подтверждён (автозапись выключена — так по
       // умолчанию): деньги со счёта ещё не ушли, но и в прогноз он больше не
       // попадал. Аренда, просроченная на день, пропадала из «Можно тратить» и
@@ -153,10 +155,13 @@ export class CashflowForecastService {
     accounts: AccountRow[],
     today: Date,
     horizonDays: number,
-    locale: Locale
+    locale: Locale,
+    accruals?: InterestAccrual[]
   ): ForecastEvent[] {
     const title = translate(locale, "forecast.interestEvent");
-    return upcomingInterest(accounts, today, horizonDays).map((accrual) => ({
+    const schedule = accruals?.filter((item) => item.daysUntil <= horizonDays)
+      ?? upcomingInterest(accounts, today, horizonDays);
+    return schedule.map((accrual) => ({
       id: `interest-${accrual.accountId}-${accrual.date.slice(0, 10)}`,
       date: accrual.date,
       title,
@@ -286,12 +291,17 @@ export class CashflowForecastService {
   ) {
     const t = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
     const warnings: ForecastData["warnings"] = [];
-    const firstNegativeEvent = this.findFirstNegativeBalance(input.startingBalance, input.events);
+    const firstNegativeEvent = input.startingBalance < 0
+      ? { date: storedTransactionDate(input.today) }
+      : this.findFirstNegativeBalance(input.startingBalance, input.events);
     const monthlyGoalPressure = input.goals.reduce(
-      (sum, goal) => sum + goal.monthlyContribution,
+      (sum, goal) => {
+        const remaining = Math.max(0, roundMoney(goal.targetAmount - goal.currentAmount));
+        return roundMoney(sum + Math.min(remaining, goal.monthlyContribution));
+      },
       0
     );
-    const net30 = input.plannedIncome30d - input.plannedExpense30d;
+    const net30 = roundMoney(input.plannedIncome30d - input.plannedExpense30d);
 
     if (firstNegativeEvent) {
       warnings.push({
@@ -324,7 +334,7 @@ export class CashflowForecastService {
       });
     }
 
-    if (input.plannedExpense90d > input.plannedIncome90d && input.plannedIncome90d > 0) {
+    if (input.plannedExpense90d > input.plannedIncome90d) {
       warnings.push({
         id: "negative-90d-flow",
         title: t("svc.fc.neg90.title"),

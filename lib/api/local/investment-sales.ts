@@ -52,6 +52,24 @@ export function addRealizedEvent(state: LocalState, body: unknown): RealizedInve
   };
   if (event.type === "DIVIDEND" && (!Number.isFinite(event.amount) || event.amount <= 0))
     throw new Error(moneyRangeText());
+  if (event.type === "DIVIDEND") {
+    const date = new Date(event.date + "T00:00:00Z");
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== event.date)
+      throw new Error(apiText("api.validation.date"));
+    if (input.payoutDate) {
+      const payout = String(input.payoutDate);
+      const record = new Date(payout + "T00:00:00Z");
+      if (!Number.isFinite(record.getTime()) || record.toISOString().slice(0, 10) !== payout || payout > event.date)
+        throw new Error(apiText("api.validation.date"));
+      if (state.realizedInvestmentEvents.some((e) =>
+        e.type === "DIVIDEND" && e.ticker === event.ticker && e.payoutDate === payout
+      )) throw new Error(apiText("api.inv.recheck"));
+      // The same calendar payout can be confirmed offline on two devices.
+      // Give both confirmations one merge identity, leaving manual entries alone.
+      event.id = "payout-" + encodeURIComponent(event.ticker) + "-" + payout;
+      event.payoutDate = payout;
+    }
+  }
   if (event.type === "SELL") {
     const day = new Date(event.date + "T00:00:00Z");
     if (
@@ -70,7 +88,7 @@ export function addRealizedEvent(state: LocalState, body: unknown): RealizedInve
       throw new Error(apiText("api.inv.quantityPositive"));
     if (
       event.sellPrice <= 0 ||
-      ![event.fee, event.buyPrice, event.quantity * event.sellPrice].every(Number.isFinite)
+      ![event.fee, event.quantity * event.buyPrice, event.quantity * event.sellPrice].every(Number.isFinite)
     )
       throw new Error(apiText("api.inv.salePrice"));
   }

@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useApiPageData } from "@/hooks/use-api-page-data";
+import { roundMoney } from "@/lib/utils";
 import { apiClient } from "@/lib/api/client";
 import { formatCurrency, formatInputDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
@@ -67,7 +68,7 @@ export function UpcomingPayouts() {
 
   function askReceived(payout: Payout) {
     setConfirm(payout);
-    setNetAmount(String(Math.round(payout.amount * (1 - TAX_WITHHELD) * 100) / 100));
+    setNetAmount(String(roundMoney(payout.amount * (1 - TAX_WITHHELD))));
     // Сегодня — по местному времени: toISOString дал бы вчера до трёх ночи
     // по Москве.
     setPaidOn(formatInputDate(new Date()));
@@ -88,6 +89,7 @@ export function UpcomingPayouts() {
         name: payout.name,
         amount: String(amount),
         grossAmount: String(Math.max(amount, payout.amount)),
+        payoutDate: payout.date,
         date: paidOn || formatInputDate(new Date()),
         currency: data.currency
       });
@@ -149,7 +151,7 @@ export function UpcomingPayouts() {
             {data.upcoming.map((payout) => (
               <li
                 key={`${payout.ticker}-${payout.date}-${payout.kind}`}
-                className="flex items-start justify-between gap-3 text-sm"
+                className="flex flex-wrap items-start justify-between gap-3 text-sm [overflow-wrap:anywhere]"
               >
                 <span className="flex min-w-0 items-start gap-2">
                   <CalendarClock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -161,7 +163,7 @@ export function UpcomingPayouts() {
                     </span>
                   </span>
                 </span>
-                <span className="shrink-0 font-medium tabular-nums text-success">
+                <span className="min-w-0 max-w-full font-medium tabular-nums text-success">
                   +{money(payout.amount)}
                 </span>
               </li>
@@ -196,6 +198,8 @@ export function UpcomingPayouts() {
               <Input
                 id="payout-date"
                 type="date"
+                min={confirm?.date}
+                max={formatInputDate(new Date())}
                 value={paidOn}
                 onChange={(event) => setPaidOn(event.target.value)}
               />
@@ -207,7 +211,13 @@ export function UpcomingPayouts() {
             </Button>
             <Button
               type="button"
-              disabled={confirm !== null && busy === `${confirm.ticker}-${confirm.date}`}
+              disabled={
+                !confirm ||
+                !paidOn ||
+                paidOn < confirm.date ||
+                paidOn > formatInputDate(new Date()) ||
+                busy === `${confirm.ticker}-${confirm.date}`
+              }
               onClick={() => confirm && void markReceived(confirm)}
             >
               {t("inv.pay.save")}

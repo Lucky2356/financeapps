@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // Данные только на устройстве — страница ничего не берёт на сборке.
 export default function Page() {
   return (
-    <div className="page-grid">
+    <div className="page-grid purchase-page">
       <div className="hidden md:block">
         <PageHeader titleKey="page.whatIf.title" descriptionKey="page.whatIf.desc" />
       </div>

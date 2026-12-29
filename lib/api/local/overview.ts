@@ -28,7 +28,6 @@ import type { DashboardData, TransactionRow } from "@/types/finance";
 import type { WhatIfBase } from "@/lib/whatif/simulate";
 import { type LocalState, recomputeLiability, monthStart } from "@/lib/api/local/state";
 import { debtInBase, ratesOf, sumInBase } from "@/lib/api/local/money";
-import { accountsPage } from "@/lib/api/local/ledger";
 import { budgetRows } from "@/lib/api/local/budgets";
 import { goalsPage } from "@/lib/api/local/goals";
 import { recurringPage } from "@/lib/api/local/recurring";
@@ -55,18 +54,20 @@ export function budgetsPage(state: LocalState, month?: string): BudgetsPageData 
 
 export function forecastPage(state: LocalState): ForecastPageData {
   const rates = ratesOf(state);
+  const schedule = recurringPage(state);
   const result = new CashflowForecastService().build(
     {
       source: "database",
       currency: state.currency,
       // Balances converted to the base currency first: the forecast adds them
       // up, and 1 000 $ counted as 1 000 ₽ corrupts every point on the chart.
-      accounts: accountsPage(state).accounts.map((account) => ({
+      accounts: schedule.accounts.map((account) => ({
         ...account,
         balance: convert(account.balance, account.currency, state.currency, rates),
         currency: state.currency
       })),
-      recurringTransactions: recurringPage(state).recurringTransactions,
+      recurringTransactions: schedule.recurringTransactions,
+      interestAccruals: schedule.interestAccruals,
       goals: goalsPage(state).goals,
       // Долги — тоже в основной валюте, как счета выше и шаблоны (inBase):
       // платёж 500 $ — это 45 000 ₽ расхода, а не 500.
@@ -182,7 +183,11 @@ export function allowancePage(state: LocalState): Allowance {
     upcoming: upcoming + aheadThisMonth,
     spentBeforeToday: sum(expenses.filter((row) => row.date.slice(0, 10) < today)),
     spentToday: sum(expenses.filter((row) => row.date.slice(0, 10) === today)),
-    spentYesterday: sum(expenses.filter((row) => row.date.slice(0, 10) === yesterday))
+    spentYesterday: sum(
+      (now.getDate() === 1 ? previousRows : expenses).filter(
+        (row) => row.type === "EXPENSE" && row.date.slice(0, 10) === yesterday
+      )
+    )
   });
 }
 

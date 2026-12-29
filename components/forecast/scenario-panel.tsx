@@ -86,7 +86,7 @@ export function ScenarioPanel() {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid items-end gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
           <div className="space-y-2">
             <Label htmlFor="sc-extra">{t("scenario.extraSavings")}</Label>
             <Input
@@ -114,12 +114,15 @@ export function ScenarioPanel() {
               min={1}
               max={months}
               value={oneTimeMonth}
-              onChange={(e) => setOneTimeMonth(Math.max(1, Number(e.target.value) || 1))}
+              onChange={(e) => setOneTimeMonth(Math.min(months, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))}
             />
           </div>
           <div className="space-y-2">
             <Label>{t("scenario.horizon")}</Label>
-            <Select value={String(months)} onValueChange={(v) => setMonths(Number(v))}>
+            <Select value={String(months)} onValueChange={(v) => {
+              setMonths(Number(v));
+              setOneTimeMonth((month) => Math.min(month, Number(v)));
+            }}>
               <SelectTrigger aria-label={t("scenario.horizon")}>
                 <SelectValue />
               </SelectTrigger>
@@ -133,7 +136,7 @@ export function ScenarioPanel() {
         </div>
 
         {result && (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
             <Stat
               label={t("scenario.baselineEnding")}
               value={formatCurrency(result.baselineEnding, c)}

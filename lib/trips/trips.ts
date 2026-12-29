@@ -1,3 +1,5 @@
+import { addBooked, dailyShare, roundMoney as round } from "@/lib/utils";
+
 // Режим поездки.
 //
 // В отпуске траты разбегаются: кафе, такси, сувениры — в чужой валюте и по
@@ -45,7 +47,6 @@ export type TripView = Trip & {
 };
 
 const DAY = 86_400_000;
-const round = (value: number) => Math.round(value * 100) / 100;
 const dayNumber = (iso: string) => Date.parse(`${iso.slice(0, 10)}T12:00:00Z`) / DAY;
 
 /** Метка из названия: «Турция 2026» → «турция-2026». */
@@ -84,7 +85,7 @@ export function tripView(
   rate = 1
 ): TripView {
   const mine = spends.filter((spend) => spend.tags?.includes(trip.tag));
-  const spent = round(mine.reduce((sum, spend) => sum + spend.amount, 0) * rate);
+  let spent = 0;
   const byCategory = new Map<string, { category: string; color?: string; amount: number }>();
   for (const spend of mine) {
     const entry = byCategory.get(spend.categoryId) ?? {
@@ -92,7 +93,9 @@ export function tripView(
       color: spend.color,
       amount: 0
     };
-    entry.amount += spend.amount * rate;
+    const converted = round(spend.amount * rate);
+    spent = addBooked(spent, converted);
+    entry.amount = addBooked(entry.amount, converted);
     byCategory.set(spend.categoryId, entry);
   }
   const days = Math.max(1, Math.round(dayNumber(trip.to) - dayNumber(trip.from)) + 1);
@@ -108,7 +111,7 @@ export function tripView(
     left,
     days,
     daysLeft,
-    perDayLeft: left !== null && active ? round(Math.max(left, 0) / daysLeft) : null,
+    perDayLeft: left !== null && active ? dailyShare(left, daysLeft) : null,
     byCategory: [...byCategory.entries()]
       .map(([categoryId, entry]) => ({ categoryId, ...entry, amount: round(entry.amount) }))
       .sort((a, b) => b.amount - a.amount),

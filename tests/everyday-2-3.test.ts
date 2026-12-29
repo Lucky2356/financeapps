@@ -140,7 +140,8 @@ describe("недельная сводка", () => {
     expect(recap.usual).toBe(2500);
     expect(recap.change).toBe(180);
     expect(recap.grew).toMatchObject({ category: "Кафе", amount: 4000, usual: 500 });
-    expect(recap.allowance).toBe(7000);
+    // Только 28–30 сентября, октябрь будет рассчитан отдельно.
+    expect(recap.allowance).toBe(3000);
   });
 });
 

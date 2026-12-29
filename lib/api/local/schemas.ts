@@ -261,6 +261,7 @@ export const realizedEventSchema = z.object({
   buyPrice: z.coerce.number().finite().min(0).default(0),
   amount: z.coerce.number().finite().min(0).default(0),
   grossAmount: z.coerce.number().finite().positive().optional(),
+  payoutDate: z.string().date().optional(),
   fee: z.coerce.number().finite().min(0).default(0),
   currency: z.enum(CURRENCY_CODES).default("RUB"),
   /**

@@ -26,6 +26,7 @@ const EMPTY: WeekRecap = {
   top: [],
   grew: null,
   allowance: null,
+  allowanceThrough: "",
   operations: 0
 };
 
@@ -109,7 +110,7 @@ export function WeekRecapCard({ currency }: { currency: string }) {
         ) : null}
         {data.allowance !== null ? (
           <p className="text-muted-foreground">
-            {t("week.allowance", { amount: money(data.allowance) })}
+            {t("week.allowance", { amount: money(data.allowance), date: date(data.allowanceThrough) })}
           </p>
         ) : null}
       </CardContent>

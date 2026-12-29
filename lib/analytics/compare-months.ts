@@ -1,3 +1,5 @@
+import { addBooked, roundMoney as round } from "@/lib/utils";
+
 // «Сравнение месяцев»: два месяца бок о бок по каждой статье.
 //
 // Что выросло, что упало и на сколько — в рублях и процентах, крупные
@@ -40,8 +42,6 @@ export type MonthComparison = {
   totals: { expenseA: number; expenseB: number; incomeA: number; incomeB: number };
 };
 
-const round = (value: number) => Math.round(value * 100) / 100;
-
 function lines(
   rows: readonly CompareRow[],
   a: string,
@@ -63,7 +63,7 @@ function lines(
       change: 0,
       percent: null
     };
-    line[side] += row.amount;
+    line[side] = addBooked(line[side], row.amount);
     if (a === b) line.b = line.a;
     map.set(row.categoryId, line);
   }
@@ -107,7 +107,7 @@ export function compareMonths(input: {
     inWindow
   );
   const sum = (list: CompareLine[], side: "a" | "b") =>
-    round(list.reduce((total, line) => total + line[side], 0));
+    round(list.reduce((total, line) => addBooked(total, line[side]), 0));
   return {
     a: input.a,
     b: input.b,

@@ -22,7 +22,8 @@ test("дата в будущем требует подтверждения и о
   await dialog.getByLabel("Категория").click();
   await page.getByRole("option", { name: "Продукты" }).click();
   // The year is one keystroke wide, and this is the keystroke.
-  await dialog.locator("#fab-date").fill("2027-03-15");
+  const year = await page.evaluate(() => new Date().getFullYear() + 1);
+  await dialog.locator("#fab-date").fill(`${year}-03-15`);
   await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
 
   // The question, in the owner's own words.
@@ -32,5 +33,8 @@ test("дата в будущем требует подтверждения и о
   // And afterwards the screen keeps saying it, on the month that does not hold it.
   const notice = page.getByTestId("future-dated-notice");
   await expect(notice).toBeVisible({ timeout: 20_000 });
-  await expect(notice).toContainText("будущем");
+  await expect(notice).toContainText("Будущих операций — 1");
+  await expect(notice).toContainText(/[-−]50\s?000\s?₽/);
+  await notice.getByRole("button", { name: "Показать их" }).click();
+  await expect(page).toHaveURL(/to=2999-12-31/);
 });

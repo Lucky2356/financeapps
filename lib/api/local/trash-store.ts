@@ -14,7 +14,7 @@ import type { LocalState } from "@/lib/api/local/state";
 import type { StoreContext } from "@/lib/api/local/store-context";
 import { apiText } from "@/lib/i18n/api-text";
 import { TRASH_SUFFIX } from "@/lib/storage/SyncingStorageAdapter";
-import { transferKeyOf } from "@/lib/transactions/transfers";
+import { displayDescription, transferKeyOf } from "@/lib/transactions/transfers";
 import {
   addToTrash,
   pruneTrash,
@@ -63,13 +63,29 @@ async function trashEntries(ctx: StoreContext): Promise<TrashEntry[]> {
 
 export async function trashList(ctx: StoreContext) {
   const entries = await trashEntries(ctx);
+  if (!entries.length) return { entries: [] };
+  const state = await ctx.state();
+  const currencies = new Map<string, string>();
+  for (const { collection, row } of entries) {
+    if (collection === "accounts" && typeof row.id === "string" && typeof row.currency === "string")
+      currencies.set(row.id, row.currency);
+  }
+  for (const account of state.accounts) currencies.set(account.id, account.currency);
+  const currencyOf = ({ collection, row }: TrashEntry) => {
+    if (typeof row.currency === "string") return row.currency;
+    if (collection === "transactions" || collection === "recurringTransactions") {
+      const accountId = (row.account as { id?: string } | undefined)?.id ?? row.accountId;
+      if (typeof accountId === "string") return currencies.get(accountId) ?? state.currency;
+    }
+    return state.currency;
+  };
   return {
     entries: entries.map((entry) => ({
       id: entry.id,
       collection: entry.collection,
-      title: trashTitle(entry),
+      title: entry.collection === "transactions" ? displayDescription(trashTitle(entry)) : trashTitle(entry),
       amount: trashAmount(entry),
-      currency: typeof entry.row.currency === "string" ? entry.row.currency : "RUB",
+      currency: currencyOf(entry),
       type: typeof entry.row.type === "string" ? entry.row.type : null,
       date: typeof entry.row.date === "string" ? entry.row.date : null,
       deletedAt: entry.deletedAt,
@@ -199,6 +215,16 @@ export async function restoreFromTrash(ctx: StoreContext, state: LocalState, ids
     const before = { ...holder };
     try {
       for (const entry of group) restoreOne(entry);
+      // Вторая запись могла быть окончательно удалена или вытеснена из корзины.
+      // Проверяем результат целиком, включая уже восстановленные операции.
+      const key = transferOf(group[0]);
+      if (key?.startsWith("transfer:")) {
+        const transferId = key.slice("transfer:".length);
+        const legs = state.transactions.filter((row) => transferKeyOf(row) === transferId);
+        if (legs.length !== 2) throw new Error(apiText("api.transfer.oneGone"));
+        if (legs[0].type === legs[1].type || legs[0].account.id === legs[1].account.id)
+          throw new Error(apiText("api.transfer.shape"));
+      }
       restored.push(...group.map((entry) => entry.id));
     } catch (error) {
       for (const key of Object.keys(holder)) if (!(key in before)) delete holder[key];

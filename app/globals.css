@@ -828,7 +828,54 @@ html [data-sonner-toaster][data-sonner-theme] {
 
 /* These cards share the page with a variable-width sidebar. Switch on the
    space actually available to the rows, including the selected text size. */
-.category-panel, .account-panel, .budget-panel { container-type: inline-size; }
+.category-panel, .account-panel, .budget-panel, .budget-summary { container-type: inline-size; }
+@container (max-width: 31rem) {
+  .budget-summary .budget-month { flex-direction: column-reverse; align-items: stretch; }
+}
+@container (max-width: 18rem) {
+  .budget-cards .limit-editor { flex-wrap: wrap; justify-content: flex-end; }
+  .budget-cards .limit-editor > div { flex-basis: 100%; }
+}
+.month-largest { container-type: inline-size; }
+@container (min-width: 32rem) {
+  .month-largest > li { grid-template-columns: 6rem 1fr 1fr auto; }
+  .month-largest > li > span { grid-area: auto; font-size: .875rem; }
+  .month-largest > li > span:nth-child(3) { text-align: left; }
+  .month-largest > li > span:last-child { min-width: 7rem; }
+}
+@container (max-width: 15rem) {
+  .month-largest > li { grid-template-columns: minmax(0,1fr); }
+  .month-largest > li > span { grid-area: auto; text-align: left; }
+  .month-largest > li > span:empty { display: none; }
+}
+.purchase-page, #year-recap, .report-tables > div { container-type: inline-size; }
+@container (min-width: 39rem) {
+  .purchase-page .purchase-layout { grid-template-columns: minmax(18rem,0.8fr) minmax(0,1.4fr); }
+}
+@container (max-width: 42rem) {
+  #year-recap .annual-detail { grid-template-columns: minmax(0,1fr); }
+}
+@container (max-width: 30rem) {
+  #year-recap .annual-overview { grid-template-columns: minmax(0,1fr); }
+  #year-recap .annual-overview dl {
+    border-left: 0;
+    border-top: 1px solid rgb(255 255 255 / 25%);
+    padding: .75rem 0 0;
+  }
+  .report-tables :is(td,th):not(:last-child) { padding-right: .4rem; }
+}
+@container (max-width: 22rem) {
+  .report-tables .overflow-x-auto { display: none; }
+  .report-tables .overflow-x-auto + .grid { display: grid; }
+}
+/* With enlarged text a second sidebar can leave less than a phone width. */
+.settings-layout { container-type: inline-size; }
+@container (max-width: 37rem) {
+  .settings-layout > aside, .settings-layout > div { grid-column: 1 / -1; }
+  .settings-layout > aside { position: static; }
+  .settings-layout > aside.hidden, .settings-layout > div.hidden { display: none; }
+  .settings-layout > div > div > button:first-child { display: inline-flex; }
+}
 @container (max-width: 25rem) {
   .category-panel .category-table { display: none; }
   .category-panel .category-cards { display: grid; }

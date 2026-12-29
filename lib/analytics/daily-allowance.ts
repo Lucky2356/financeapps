@@ -1,3 +1,5 @@
+import { dailyShare, roundMoney as round } from "@/lib/utils";
+
 // «Можно тратить сегодня».
 //
 // Одно число, ради которого такие приложения открывают каждый день: сколько
@@ -62,8 +64,6 @@ export type Allowance = {
   income: number;
 };
 
-const round = (value: number) => Math.round(value * 100) / 100;
-
 export function computeDailyAllowance(input: AllowanceInput): Allowance {
   const [year, month, day] = input.today.split("-").map(Number);
   const lastDay = new Date(year, month, 0).getDate();
@@ -73,7 +73,7 @@ export function computeDailyAllowance(input: AllowanceInput): Allowance {
   const income = useAverage ? input.averageIncome : Math.max(input.income, 0);
   const carryOver = round(input.carryOver ?? 0);
   const budget = round(income + carryOver - input.upcoming - input.spentBeforeToday);
-  const perDay = round(Math.max(budget, 0) / daysLeft);
+  const perDay = dailyShare(budget, daysLeft);
   const leftToday = round(perDay - input.spentToday);
 
   const status: Allowance["status"] =

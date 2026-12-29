@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/client";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatInputDate, formatCurrency, formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { type DividendIncomeSummary, upcomingDividends } from "@/lib/investments/dividends";
 import type { ExpectedDividend } from "@/types/finance";
@@ -108,11 +108,11 @@ export function DividendTracker() {
           </div>
           <div className="space-y-1">
             <Label htmlFor="div-date">{t("inv.div.payDate")}</Label>
-            <Input id="div-date" name="date" type="date" required />
+            <Input id="div-date" name="date" type="date" min={formatInputDate(new Date())} required />
           </div>
           <div className="space-y-1">
             <Label htmlFor="div-amount">{t("inv.div.amount")}</Label>
-            <Input id="div-amount" name="amount" type="number" step="any" min="0" required />
+            <Input id="div-amount" name="amount" type="number" step="any" min="0.01" required />
           </div>
           <div className="flex items-end">
             <Button type="submit" disabled={saving} className="w-full">
@@ -130,7 +130,7 @@ export function DividendTracker() {
                 key={dividend.id}
                 className="flex items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-1.5 text-sm"
               >
-                <span className="truncate">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {formatDate(dividend.date)} · {dividend.ticker} ·{" "}
                   {formatCurrency(dividend.amount, dividend.currency)}
                 </span>

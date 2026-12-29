@@ -134,7 +134,7 @@ export function MonthReport() {
           <CardTitle className="text-base capitalize">{name(month)}</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm [&_dd]:[overflow-wrap:anywhere]">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 text-sm [overflow-wrap:anywhere]">
             <div>
               <dt className="text-muted-foreground">{t("yr.income")}</dt>
               <dd className="text-lg font-semibold tabular-nums">{money(recap.income)}</dd>
@@ -175,7 +175,7 @@ export function MonthReport() {
               role="region"
               aria-label={t("mr.planFact")}
             >
-              <table className="w-full text-sm [&_td+td]:pl-3 [&_th+th]:pl-3 [&_td+td]:whitespace-nowrap">
+              <table className="w-full text-sm [&_td:first-child]:[overflow-wrap:anywhere] [&_td+td]:pl-3 [&_th+th]:pl-3 [&_td+td]:whitespace-nowrap">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="py-1.5 font-medium">{t("mr.category")}</th>
@@ -199,7 +199,7 @@ export function MonthReport() {
                               className="size-2.5 shrink-0 rounded-full"
                               style={{ backgroundColor: column.color }}
                             />
-                            {column.label}
+                            <span className="min-w-0">{column.label}</span>
                           </span>
                         </td>
                         {hasPlan && (
@@ -237,22 +237,22 @@ export function MonthReport() {
           {biggest.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("cmp.empty")}</p>
           ) : (
-            <ul className="divide-y text-sm">
+            <ul className="month-largest divide-y text-sm">
               {biggest.map((item) => (
                 <li
                   key={item.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[6rem_1fr_1fr_auto]"
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-center gap-x-3 gap-y-0.5 py-2"
                 >
-                  <span className="row-start-2 tabular-nums text-xs text-muted-foreground sm:row-start-auto sm:text-sm">
+                  <span className="row-start-2 [overflow-wrap:anywhere] tabular-nums text-xs text-muted-foreground">
                     {formatDate(item.date)}
                   </span>
-                  <span className="col-start-1 row-start-1 min-w-0 [overflow-wrap:anywhere] sm:col-start-auto sm:row-start-auto">
+                  <span className="col-start-1 row-start-1 min-w-0 [overflow-wrap:anywhere]">
                     {item.description || item.category.label}
                   </span>
-                  <span className="col-start-2 row-start-2 min-w-0 text-right text-xs text-muted-foreground [overflow-wrap:anywhere] sm:col-start-auto sm:row-start-auto sm:text-left sm:text-sm">
+                  <span className="col-start-2 row-start-2 min-w-0 text-right text-xs text-muted-foreground [overflow-wrap:anywhere]">
                     {item.description ? item.category.label : ""}
                   </span>
-                  <span className="col-start-2 row-start-1 max-w-36 text-right font-medium tabular-nums [overflow-wrap:anywhere] sm:col-start-auto sm:row-start-auto sm:min-w-28">
+                  <span className="col-start-2 row-start-1 max-w-36 text-right font-medium tabular-nums [overflow-wrap:anywhere]">
                     {money(inBase(item))}
                   </span>
                 </li>

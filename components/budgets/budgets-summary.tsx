@@ -61,10 +61,10 @@ export function BudgetsSummary({
   });
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-card [overflow-wrap:anywhere] [&_.stat-group>div:first-child]:mb-0 [&_h2]:sr-only [&_[data-testid=stat-grid]]:gap-px [&_[data-testid=stat-grid]]:border-t [&_[data-testid=stat-grid]]:bg-border/60 [&_[data-testid=stat-grid]>div]:rounded-none [&_[data-testid=stat-grid]>div]:py-3">
+    <section className="budget-summary overflow-hidden rounded-2xl bg-card [overflow-wrap:anywhere] [&_.stat-group>div:first-child]:mb-0 [&_h2]:sr-only [&_[data-testid=stat-grid]]:gap-px [&_[data-testid=stat-grid]]:border-t [&_[data-testid=stat-grid]]:bg-border/60 [&_[data-testid=stat-grid]>div]:rounded-none [&_[data-testid=stat-grid]>div]:py-3">
       <div className="grid gap-3 p-4 sm:p-5" aria-busy={loading}>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
+        <div className="budget-month flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-1">
             <span className="block text-sm text-muted-foreground">{t("bud.hero.label")}</span>
             {loading || limit > 0 ? (
               <strong className="num block text-3xl tracking-tight sm:text-4xl">
