@@ -203,7 +203,7 @@ export function CommandPalette() {
               id: `tx-${tx.id}`,
               label: tx.description || tx.category.label,
               hint: `${tx.type === "INCOME" ? "+" : "−"}${formatCurrency(tx.amount, data.accounts.find((a) => a.id === tx.account.id)?.currency ?? data.currency)} · ${tx.category.label}`,
-              href: `/transactions?q=${encodeURIComponent(q)}`,
+              href: "/transactions?period=all&q=" + encodeURIComponent(q) + "&focusTx=" + encodeURIComponent(tx.id),
               group: "transactions",
               icon: ReceiptText
             }))
@@ -257,6 +257,9 @@ export function CommandPalette() {
 
   // Стрелки и Enter — общий механизм, тот же, что в поиске бумаг.
   const { activeIndex, setActiveIndex, onKeyDown } = useListKeyboard(filtered, run, query);
+  useEffect(() => {
+    if (open) document.getElementById("command-result-" + activeIndex)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex, filtered]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -273,6 +276,12 @@ export function CommandPalette() {
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <input
             autoFocus
+            role="combobox"
+            aria-label={t("cmd.title")}
+            aria-controls="command-results"
+            aria-expanded={open}
+            aria-autocomplete="list"
+            aria-activedescendant={filtered.length ? "command-result-" + activeIndex : undefined}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
@@ -280,7 +289,7 @@ export function CommandPalette() {
             className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div className="max-h-80 overflow-y-auto p-1.5">
+        <div id="command-results" role="listbox" aria-label={t("cmd.title")} className="max-h-80 overflow-y-auto overscroll-contain p-1.5">
           {filtered.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
               {t("cmd.nothingFound")}
@@ -291,9 +300,13 @@ export function CommandPalette() {
               return (
                 <button
                   key={command.id}
+                  id={"command-result-" + index}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={index === activeIndex}
                   type="button"
                   onClick={() => run(command)}
-                  onMouseMove={() => setActiveIndex(index)}
+                  onMouseMove={(event) => { if (event.movementX || event.movementY) setActiveIndex(index); }}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm",
                     index === activeIndex ? "bg-primary/10 text-primary" : "text-foreground"

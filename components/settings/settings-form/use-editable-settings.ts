@@ -33,7 +33,10 @@ export function useEditableSettings(pageData: SettingsPageData, reload: () => Pr
   }
 
   // Auto-save: applies the change immediately (no Save button) and persists it.
-  async function persist(patch: Partial<EditableSettings>) {
+  async function persist(
+    patch: Partial<EditableSettings>,
+    conversion?: { expectedBase: string; expectedRate: number }
+  ) {
     const next = { ...settings, ...patch };
     setSettings(next);
     if (patch.theme) {
@@ -45,7 +48,7 @@ export function useEditableSettings(pageData: SettingsPageData, reload: () => Pr
     try {
       setStatus("saving");
       await apiClient.put("/settings", {
-        currency: next.currency,
+        ...(patch.currency ? { currency: patch.currency, ...conversion } : {}),
         demoMode: next.demoMode,
         riskProfileCode: next.riskProfileCode,
         emergencyFundMonthsTarget: String(next.emergencyFundMonthsTarget),
@@ -64,6 +67,7 @@ export function useEditableSettings(pageData: SettingsPageData, reload: () => Pr
       setStatus("saved");
       setTimeout(() => setStatus("idle"), 1500);
     } catch (error) {
+      if (patch.currency) setSettings((current) => ({ ...current, currency: settings.currency }));
       setStatus("idle");
       toast.error(error instanceof Error ? error.message : t("set.saveError"));
     }

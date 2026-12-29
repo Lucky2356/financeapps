@@ -99,7 +99,7 @@ function TransactionCard({
     <div className="ledger-entry relative overflow-hidden border-b last:border-b-0">
       {offset > 0 && <span aria-hidden className="absolute inset-y-0 right-0 flex w-16 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Pencil className="size-5" /></span>}
     <div
-      data-testid="tx-card"
+      data-testid="tx-card" data-ledger-row={transaction.id}
       onTouchStart={event => {
         const first = event.touches[0];
         touch.current = event.touches.length === 1 && !isMutating &&

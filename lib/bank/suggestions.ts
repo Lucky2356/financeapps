@@ -75,21 +75,22 @@ export function mergeSuggestions(
 }
 
 type Ref = { id: string };
-type Recorded = { amount: number; date: string; type: string; id?: string };
+type Recorded = { amount: number; date: string; type: string; id?: string; currency?: string; accountId?: string; accountName?: string };
 
 /** Операции, записанные кнопкой «Записать» из уведомления, — на этом телефоне. */
 export const BANK_RECORDED_KEY = "bank-recorded";
 
 function covers(row: Recorded, item: BankSuggestion): boolean {
-  const day = Date.parse(`${item.date}T12:00:00`);
+  if (row.currency && row.currency !== "RUB") return false;
+  if (item.card && row.accountName && !row.accountName.includes(item.card)) return false;
   return (
     row.type === item.type &&
     Math.abs(row.amount - item.amount) < 0.005 &&
-    Math.abs(Date.parse(`${row.date.slice(0, 10)}T12:00:00`) - day) <= 86_400_000
+    row.date.slice(0, 10) === item.date
   );
 }
 
-/** Уже записано руками: та же сумма, тот же тип, тот же или соседний день. */
+/** Уже записано руками: та же сумма, тот же тип, тот же день и совместимый счёт. */
 export function alreadyRecorded(item: BankSuggestion, ledger: readonly Recorded[]): boolean {
   return ledger.some((row) => covers(row, item));
 }
@@ -103,13 +104,16 @@ export function alreadyRecorded(item: BankSuggestion, ledger: readonly Recorded[
 export function pendingSuggestions(
   items: readonly BankSuggestion[],
   ledger: readonly Recorded[],
-  own: ReadonlySet<string> = new Set()
+  own: ReadonlySet<string> = new Set(),
+  accountFor?: (item: BankSuggestion) => string | null
 ): BankSuggestion[] {
   const free = ledger.filter((row) => !row.id || !own.has(row.id));
   const used = new Set<number>();
   const covered = new Set<string>();
   for (const item of [...items].sort((a, b) => a.at - b.at)) {
-    const index = free.findIndex((row, at) => !used.has(at) && covers(row, item));
+    const accountId = accountFor?.(item);
+    if (accountFor && !accountId) continue;
+    const index = free.findIndex((row, at) => !used.has(at) && (!accountId || row.accountId === accountId) && covers(row, item));
     if (index === -1) continue;
     used.add(index);
     covered.add(item.id);

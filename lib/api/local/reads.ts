@@ -103,7 +103,8 @@ async function searchSecurities({ searchParams }: ReadRequest) {
   const results = await createMarketDataProvider().searchSecurities(
     searchParams.get("q") ?? "",
     25,
-    kind && ASSET_KINDS.includes(kind as AssetKind) ? (kind as AssetKind) : undefined
+    kind && ASSET_KINDS.includes(kind as AssetKind) ? (kind as AssetKind) : undefined,
+    true
   );
   return { results };
 }

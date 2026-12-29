@@ -21,6 +21,12 @@ const note = (title: string, text: string, app = "Банк"): BankNotification =
 });
 
 describe("уведомления банка", () => {
+  it.each(["500.50", "500,50"])("входящий перевод %s", (amount) => {
+    expect(parseBankNotification(note("Банк", "Перевод " + amount + " ₽ от Ивана"))).toMatchObject({ type: "INCOME", amount: 500.5 });
+  });
+  it.each(["Оплата 500 ₽ отменена", "Покупка 1200 ₽ не выполнена", "Перевод между своими счетами 5000 ₽", "Перевод себе 150 ₽"])("не предлагает %s", (text) => {
+    expect(parseBankNotification(note("Банк", text))).toBeNull();
+  });
   it("SMS Сбера: карта, время, покупка, место, баланс", () => {
     const parsed = parseBankNotification(
       note("900", "ECMC1234 12:34 Покупка 1 250р KOFEMANIYA Баланс: 9 876.54р")
@@ -137,9 +143,11 @@ describe("предложения из уведомлений", () => {
     expect(addHandled(handled, base.id)).toEqual([base.id]);
   });
 
-  it("уже записанное руками — та же сумма и тип в соседний день", () => {
+  it("не скрывает совпадение суммы в соседний день, другой валюте или на другом счёте", () => {
+    expect(alreadyRecorded(base, [{ ...base, currency: "USD" }])).toBe(false);
+    expect(pendingSuggestions([base], [{ ...base, accountId: "other" }], new Set(), () => "card")).toEqual([base]);
     expect(alreadyRecorded(base, [{ amount: 450, date: "2026-10-04", type: "EXPENSE" }])).toBe(
-      true
+      false
     );
     expect(alreadyRecorded(base, [{ amount: 450, date: "2026-10-06", type: "EXPENSE" }])).toBe(
       false

@@ -61,6 +61,7 @@ const FUNCTIONS: Record<string, (args: number[]) => number> = {
 
 type Token =
   | { kind: "number"; value: number }
+  | { kind: "ref"; values: readonly number[]; text: boolean }
   | { kind: "op"; value: "+" | "-" | "*" | "/" }
   | { kind: "percent" }
   | { kind: "open" }
@@ -70,18 +71,26 @@ type Token =
 
 class FormulaError extends Error {}
 
-function tokenize(source: string): Token[] {
+export type FormulaReference = { values: readonly number[]; text: boolean };
+
+function tokenize(source: string, references: readonly FormulaReference[]): Token[] {
   const tokens: Token[] = [];
   let at = 0;
+  let nextRef = 0;
   while (at < source.length) {
     const char = source[at];
+    if (char === "@" && references[nextRef]) {
+      tokens.push({ kind: "ref", ...references[nextRef++] });
+      at++;
+      continue;
+    }
     if (/\s/.test(char)) {
       at += 1;
       continue;
     }
     // «=SUM(1, 2)» — запятая с пробелом за ней разделяет числа (так пишут в
     // английском Excel), а не десятичная: иначе выходило 1,2 вместо 3.
-    if (char === "," && /\s/.test(source[at + 1] ?? "")) {
+    if (char === "," && (/\s|@/.test(source[at + 1] ?? "") || tokens.at(-1)?.kind === "ref")) {
       tokens.push({ kind: "sep" });
       at += 1;
       continue;
@@ -93,7 +102,7 @@ function tokenize(source: string): Token[] {
       while (at < source.length) {
         const next = source[at];
         if (/[0-9]/.test(next)) raw += next;
-        else if (next === "," && /\s/.test(source[at + 1] ?? "")) break;
+        else if (next === "," && /\s|@/.test(source[at + 1] ?? "")) break;
         else if (next === "," || next === ".") raw += ".";
         else if (/\s/.test(next) && /[0-9]/.test(source[at + 1] ?? "")) {
           /* разделитель тысяч */
@@ -204,6 +213,10 @@ function parse(tokens: Token[]): number {
     if (token.kind === "number") {
       at += 1;
       value = token.value;
+    } else if (token.kind === "ref") {
+      if (token.text || token.values.length > 1) throw new FormulaError("Нужно одно число");
+      at++;
+      value = token.values[0] ?? 0;
     } else if (token.kind === "open") {
       at += 1;
       value = expression();
@@ -216,11 +229,23 @@ function parse(tokens: Token[]): number {
       if (peek()?.kind !== "open") throw new FormulaError(`После ${token.value} нужна «(»`);
       at += 1;
       const args: number[] = [];
+      const aggregate = /^(SUM|СУММ|MIN|МИН|MAX|МАКС|AVERAGE|СРЗНАЧ|COUNT|СЧЁТ|СЧЕТ)$/.test(
+        token.value
+      );
+      const argument = () => {
+        const first = peek();
+        const following = tokens[at + 1]?.kind;
+        if (aggregate && first?.kind === "ref" && (following === "sep" || following === "close")) {
+          // A direct reference excludes blanks and text. A1+0 is an expression.
+          for (const n of first.values) args.push(n);
+          at++;
+        } else args.push(expression());
+      };
       if (peek()?.kind !== "close") {
-        args.push(expression());
+        argument();
         while (peek()?.kind === "sep") {
           at += 1;
-          args.push(expression());
+          argument();
         }
       }
       if (peek()?.kind !== "close") throw new FormulaError("Не хватает «)»");
@@ -245,15 +270,19 @@ function parse(tokens: Token[]): number {
  * Посчитать ввод ячейки. Пустой ввод — null (ячейки нет), а не ноль: пустая
  * клетка и клетка с нулём в таблице различаются.
  */
-export function evaluate(input: string): FormulaResult | null {
+export function evaluate(
+  input: string,
+  freeRefs?: readonly FormulaReference[]
+): FormulaResult | null {
   const trimmed = input.replace(/ /g, " ").trim();
   if (!trimmed) return null;
   const source = trimmed.startsWith("=") ? trimmed.slice(1) : trimmed;
   if (!source.trim()) return null;
   try {
-    const value = parse(tokenize(source));
+    const value = parse(tokenize(source, freeRefs ?? []));
     if (!Number.isFinite(value)) return { ok: false, error: "Не число" };
-    return { ok: true, value: roundHalfAway(value) };
+    // Budget cells book money in cents. A free sheet can contain rates and ratios.
+    return { ok: true, value: freeRefs ? value : roundHalfAway(value) };
   } catch (cause) {
     return {
       ok: false,

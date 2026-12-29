@@ -5,13 +5,13 @@
 // это и есть «как в Excel», и без «=A1+B1» и «=СУММ(A1:A10)» он был
 // калькулятором в клетках — посчитать итог своего же списка в нём было нельзя.
 //
-// Ссылка подставляется в формулу числом, и дальше считает тот же evaluate,
-// что и везде. Диапазон превращается в список чисел через «;» — его и ждут
+// Ссылка передаётся отдельно от текста, без округления и потери точности.
+// Диапазон превращается в список чисел — его и ждут
 // СУММ, МИН, МАКС, СРЗНАЧ, СЧЁТ. Пустая клетка в арифметике — ноль, в
 // диапазоне не считается, как в Excel. Текст в арифметике — ошибка, в
 // диапазоне пропускается.
 
-import { evaluate } from "@/lib/sheet/formula";
+import { evaluate, type FormulaReference } from "@/lib/sheet/formula";
 
 export type FreeShown = { value: number | null; error: boolean; text?: string };
 
@@ -60,13 +60,24 @@ export function hasReferences(input: string): boolean {
   return false;
 }
 
-/** Число — строкой, которую поймёт разбор формулы (минус — в скобках). */
-function literal(value: number): string {
-  const text = Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(15)));
-  const plain = /e/i.test(text) ? value.toFixed(10).replace(/\.?0+$/, "") : text;
-  // Всегда в скобках: число, вставленное рядом с другим через пробел, иначе
-  // склеилось бы с ним в одно («2 000» — это две тысячи, а не 2 и 000).
-  return `(${plain})`;
+/** Highlight ranges without expanding large rectangles into individual keys. */
+export function referenceBoxes(input: string) {
+  const boxes = [];
+  if (!input.trim().startsWith("=")) return [];
+  for (const match of input.matchAll(REFERENCE)) {
+    if (!standsAlone(input, match.index, match.index + match[0].length)) continue;
+    const a = columnIndex(match[2]),
+      b = columnIndex(match[6] ?? match[2]);
+    const x = Number(match[4]) - 1,
+      y = Number(match[8] ?? match[4]) - 1;
+    boxes.push({
+      left: Math.min(a, b),
+      right: Math.max(a, b),
+      top: Math.min(x, y),
+      bottom: Math.max(x, y)
+    });
+  }
+  return boxes;
 }
 
 /** Ввод клетки без ссылок — как и прежде (см. freeValue в sheets.ts). */
@@ -83,6 +94,7 @@ export function evaluateFreeGrid(
 ): Map<string, FreeShown> {
   const done = new Map<string, FreeShown>();
   const visiting = new Set<string>();
+  const cycles = new Set<string>();
   let remaining = 1_000_000;
 
   function shown(key: string): FreeShown {
@@ -94,10 +106,15 @@ export function evaluateFreeGrid(
       done.set(key, result);
       return result;
     }
-    if (visiting.size >= 300 || visiting.has(key))
+    if (visiting.has(key)) {
+      const path = Array.from(visiting);
+      for (const member of path.slice(path.indexOf(key))) cycles.add(member);
       return { value: null, error: true, text: "cycle" };
+    }
+    if (visiting.size >= 300) return { value: null, error: true };
     visiting.add(key);
     const result = withReferences(input);
+    if (cycles.has(key)) result.text = "cycle";
     visiting.delete(key);
     done.set(key, result);
     return result;
@@ -105,6 +122,8 @@ export function evaluateFreeGrid(
 
   function withReferences(input: string): FreeShown {
     let broken = false;
+    if (input.includes("@")) return { value: null, error: true };
+    const refs: FormulaReference[] = [];
     const source = input.replace(REFERENCE, (whole, ...parts) => {
       const offset = parts[8] as number;
       if (!standsAlone(input, offset, offset + whole.length)) return whole;
@@ -112,9 +131,11 @@ export function evaluateFreeGrid(
       if (parts[5] === undefined) {
         const cell = shown(`${from.r}|${from.c}`);
         if (cell.error) broken = true;
-        // Пустая клетка — ноль; текст в арифметике — ошибка, как #ЗНАЧ! в Excel.
-        if (cell.value === null && (inputs.get(`${from.r}|${from.c}`) ?? "").trim()) broken = true;
-        return literal(cell.value ?? 0);
+        refs.push({
+          values: cell.value === null ? [] : [cell.value],
+          text: cell.value === null && !!inputs.get(`${from.r}|${from.c}`)?.trim()
+        });
+        return "@";
       }
       const to = { c: columnIndex(parts[5] as string), r: Number(parts[7]) - 1 };
       // Bound the entire recomputation, including repeated large ranges.
@@ -123,18 +144,19 @@ export function evaluateFreeGrid(
         broken = true;
         return "0";
       }
-      const numbers: string[] = [];
+      const numbers: number[] = [];
       for (let r = Math.min(from.r, to.r); r <= Math.max(from.r, to.r); r += 1) {
         for (let c = Math.min(from.c, to.c); c <= Math.max(from.c, to.c); c += 1) {
           const cell = shown(`${r}|${c}`);
           if (cell.error) broken = true;
-          if (cell.value !== null) numbers.push(literal(cell.value));
+          if (cell.value !== null) numbers.push(cell.value);
         }
       }
-      return numbers.join(";");
+      refs.push({ values: numbers, text: false });
+      return "@";
     });
     if (broken) return { value: null, error: true };
-    const result = evaluate(source);
+    const result = evaluate(source, refs);
     if (!result) return { value: null, error: false };
     return result.ok ? { value: result.value, error: false } : { value: null, error: true };
   }

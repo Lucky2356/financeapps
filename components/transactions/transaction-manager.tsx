@@ -2,7 +2,7 @@
 
 import { ReceiptText } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ReceiptPhotoDialog } from "@/components/transactions/receipt-photo-dialog";
 import { useAiSettings } from "@/hooks/use-ai-settings";
@@ -79,6 +79,22 @@ function TransactionList() {
       rowAmount,
       refresh
     });
+  const focusId = searchParams.get("focusTx");
+  useEffect(() => {
+    if (!focusId) return;
+    const row = pageData.transactions.find((item) => item.id === focusId);
+    if (!row) return;
+    const frame = requestAnimationFrame(() => {
+      const match = Array.from(document.querySelectorAll<HTMLElement>("[data-ledger-row]")).find(el => el.dataset.ledgerRow === row.id && el.offsetWidth);
+      match?.scrollIntoView?.({ block: "center" });
+      match?.classList.add("flash-new");
+      setEditingTransaction(row);
+      const params = new URLSearchParams(paramsString);
+      params.delete("focusTx");
+      router.replace("/transactions?" + params, { scroll: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusId, pageData.transactions, paramsString, router, setEditingTransaction]);
   const bulk = useBulkActions({
     pageData,
     visibleTransactions,
@@ -185,6 +201,7 @@ function TransactionList() {
             data={pageData}
             transaction={editingTransaction}
             pending={isMutating}
+            onRepeat={() => setEditingTransaction(null)}
             onSubmit={submitTransaction}
             onRefsReload={() => loadTransactions(true)}
           />

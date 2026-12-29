@@ -13,9 +13,45 @@ import {
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/context";
 import type { ExcelGrid } from "@/lib/sheet/excel-grid";
+import { checkText } from "./check-text";
+import { useAmountsHidden } from "@/components/amounts-toggle";
+
+function Comparison({ sheet }: { sheet: ExcelGrid }) {
+  const { locale } = useI18n();
+  const words = checkText(locale);
+  const hidden = useAmountsHidden();
+  const [limit, setLimit] = useState(20);
+  return (
+    <div className="w-full space-y-1 text-xs">
+      <p>
+        {words.cached} {sheet.compared}/{sheet.formulas} · {words.missing}{" "}
+        {sheet.formulas - sheet.compared}
+      </p>
+      {sheet.differences > 0 && (
+        <details open>
+          <summary className="cursor-pointer py-2 font-semibold">
+            {words.differences} · {sheet.differences}
+          </summary>
+          <ol className="max-h-44 overflow-y-auto tabular-nums">
+            {sheet.mismatches.slice(0, limit).map(({ address, expected, actual }) => (
+              <li key={address} className="py-1">
+                <strong>{address}</strong> {hidden ? "•••" : `${expected} → ${actual}`}
+              </li>
+            ))}
+          </ol>
+          {limit < sheet.differences && (
+            <Button variant="ghost" size="sm" onClick={() => setLimit(limit + 50)}>
+              {words.more}
+            </Button>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
 
 export function OpenExcel({ onImported }: { onImported: (id: string) => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,6 +67,10 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
       setSheets(readExcelGrid(await file.arrayBuffer()));
     } catch (reason) {
       const msg = reason instanceof Error ? reason.message : "";
+      if (msg.startsWith("cycle:")) {
+        setError(checkText(locale).cycle + " · " + msg.slice(6));
+        return;
+      }
       const cell = /^unsupported:([A-Z]+\d+)$/.exec(msg)?.[1];
       setError(
         cell ? t("wb.unsupported", { cell }) : t(msg === "limit" ? "wb.limit" : "wb.notSupported")
@@ -107,6 +147,7 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
                   <span className="text-muted-foreground">
                     {t("wb.preview", { rows: sheet.grid.length, count: sheet.formulas })}
                   </span>
+                  {sheet.formulas > 0 && <Comparison sheet={sheet} />}
                 </li>
               ))}
             </ul>
@@ -116,7 +157,9 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
               {t("wb.warning")}
             </p>
           )}
-          <p className="text-xs text-muted-foreground">{t("wb.note")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("wb.note")} {checkText(locale).ignoreHidden}
+          </p>
           {sheets.length > 0 && (
             <DialogFooter>
               <Button disabled={busy} onClick={() => void save()}>

@@ -138,9 +138,18 @@ export function reconcileSales(base: Book, mine: Book, theirs: Book, merged: Boo
             quantity: start.quantity
           }
         ];
-    let holding: PortfolioRow | undefined = trades.length
-      ? priced(start, sortLots([...opening, ...trades]))
+    // FIFO starts from ancestral lots, but market data comes from the
+    // edited position. A sale alone must not undo the other side's quote.
+    const changed = (row?: PortfolioRow) => row && (row.currentPrice !== start.currentPrice ||
+      row.accruedInterest !== start.accruedInterest);
+    const quote = changed(a) && changed(b) ? position(merged, ticker) ?? a
+      : changed(a) ? a : changed(b) ? b : undefined;
+    const openingPosition = quote
+      ? { ...start, currentPrice: quote.currentPrice, accruedInterest: quote.accruedInterest }
       : start;
+    let holding: PortfolioRow | undefined = trades.length
+      ? priced(openingPosition, sortLots([...opening, ...trades]))
+      : openingPosition;
     for (const event of order) {
       if (!holding || event.quantity > holding.quantity) stopMerge(ticker);
       const { left: remaining, taken, kept, average } = sellOldest(holding, event.quantity);

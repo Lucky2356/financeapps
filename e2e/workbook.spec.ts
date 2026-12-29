@@ -44,6 +44,15 @@ test.describe("ПК", () => {
     await expect(a3).toHaveText("6 000");
     await a3.click();
     await expect(page.getByTestId("free-formula-bar")).toHaveValue("=A1*2");
+    await expect(a1).toHaveClass(/outline-primary/);
+    await page.getByTestId("free-undo").click();
+    await expect(a3).toHaveText("");
+    await page.getByTestId("free-redo").click();
+    await expect(a3).toHaveText("6 000");
+    await page.getByTestId("workbook-check").click();
+    await expect(page.getByRole("dialog")).toContainText("Проверено листов · 2");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
 
     // Выделение A1:A3 — сумма выделенного внизу, как в строке состояния Excel.
     await a1.click();

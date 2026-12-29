@@ -26,7 +26,7 @@ import { ASSET_KINDS, type AssetKind } from "@/types/enums";
 const RECENT_KEY = "security-search-recent";
 const RECENT_LIMIT = 5;
 
-type Suggestion = { ticker: string; name: string };
+type Suggestion = { ticker: string; name: string; assetKind?: AssetKind };
 
 function readRecent(): Suggestion[] {
   try {
@@ -43,7 +43,7 @@ function rememberRecent(security: Suggestion): void {
     localStorage.setItem(
       RECENT_KEY,
       JSON.stringify(
-        [{ ticker: security.ticker, name: security.name }, ...kept].slice(0, RECENT_LIMIT)
+        [{ ticker: security.ticker, name: security.name, assetKind: security.assetKind }, ...kept].slice(0, RECENT_LIMIT)
       )
     );
   } catch {
@@ -63,17 +63,22 @@ export function SecuritySearch({
   placeholder?: string;
   owned?: Suggestion[];
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const unavailable = locale === "en" ? "Market data unavailable. Try again." : "Биржа не ответила. Повторите поиск.";
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<AssetKind | null>(null);
   // Найденное хранится вместе с запросом, которому отвечает. Иначе при очистке
   // и повторном наборе на четверть секунды показывалась бы прошлая выдача — как
   // будто приложение уже что-то нашло по новому запросу.
-  const [found, setFound] = useState<{ query: string; items: MarketSecurity[] }>({
-    query: "",
-    items: []
-  });
-  const [loading, setLoading] = useState(false);
+  const [found, setFound] = useState<MarketSecurity[] | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const request = useRef(0);
+  function resetResults() {
+    request.current += 1;
+    setFound(null);
+    setError("");
+  }
   // Читается сразу, а не эффектом: на сервере localStorage нет, поэтому проверка
   // на окно — так же, как в «Быстром старте».
   const [recent, setRecent] = useState<Suggestion[]>(() =>
@@ -82,48 +87,52 @@ export function SecuritySearch({
 
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 1) return;
-    let cancelled = false;
+    const id = ++request.current;
+    if (!q) return () => { request.current += 1; };
     const timer = setTimeout(() => {
-      setLoading(true);
       void (async () => {
         try {
           const data = await apiClient.get(
             `/investments/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ""}`
           );
-          if (!cancelled) setFound({ query: q, items: data.results ?? [] });
+          if (id === request.current)
+            setFound((data.results ?? []).filter(item => !kind || item.assetKind === kind));
         } catch {
-          if (!cancelled) setFound({ query: q, items: [] });
-        } finally {
-          if (!cancelled) setLoading(false);
+          if (id === request.current) setError(unavailable);
         }
       })();
     }, 250);
     return () => {
-      cancelled = true;
+      request.current += 1;
       clearTimeout(timer);
     };
-  }, [query, kind]);
+  }, [query, kind, attempt, unavailable]);
 
   // Пока не набрано ничего — то, что человек и так знает: сначала свои бумаги,
   // потом недавно искомые. Пустой список в поиске, которым пользуются часто,
   // это выброшенный экран.
   const seen = new Set<string>();
   const suggestions = [...owned, ...recent].filter((item) => {
+    if (kind && item.assetKind !== kind) return false;
     if (seen.has(item.ticker)) return false;
     seen.add(item.ticker);
     return true;
   });
 
   const showingSuggestions = query.trim().length === 0;
-  const results = found.query === query.trim() ? found.items : [];
+  const results = found ?? [];
   const rows: Array<MarketSecurity | Suggestion> = showingSuggestions ? suggestions : results;
 
   function choose(row: MarketSecurity | Suggestion) {
-    rememberRecent(row);
-    setRecent(readRecent());
+    const id = ++request.current;
+    setError("");
+    function select(security: MarketSecurity) {
+      rememberRecent(security);
+      setRecent(readRecent());
+      onSelect(security);
+    }
     if ("price" in row) {
-      onSelect(row);
+      select(row);
       return;
     }
     // Подсказка знает только тикер и название; остальное берётся тем же
@@ -132,8 +141,12 @@ export function SecuritySearch({
       const data = await apiClient
         .get(`/investments/search?q=${encodeURIComponent(row.ticker)}`)
         .catch(() => null);
-      const found = data?.results?.find((item) => item.ticker === row.ticker) ?? data?.results?.[0];
-      if (found) onSelect(found);
+      if (id !== request.current) return;
+      if (!data) return setError(unavailable);
+      const exact = data.results?.find(item =>
+        item.ticker === row.ticker && (!kind || item.assetKind === kind));
+      if (exact) select(exact);
+      else setError(locale === "en" ? `Ticker ${row.ticker} not found.` : `Тикер ${row.ticker} не найден.`);
     })();
   }
 
@@ -142,7 +155,8 @@ export function SecuritySearch({
   // «ищем» и «ничего не нашлось» выглядят одинаково пусто, и увидеть второе,
   // пока идёт первое, значит решить, что бумаги нет.
   let insteadOfRows: string | null = null;
-  if (loading && results.length === 0 && !showingSuggestions) insteadOfRows = t("inv.searching");
+  if (error && !showingSuggestions) insteadOfRows = error;
+  else if (!found && !showingSuggestions) insteadOfRows = t("inv.searching");
   else if (rows.length === 0) insteadOfRows = t("cmd.nothingFound");
 
   // Наведение мышью подсветку не двигает — как и в командной строке
@@ -154,7 +168,7 @@ export function SecuritySearch({
   // Подсвеченная стрелками строка обязана быть на виду, иначе клавиатура
   // работает вслепую на всём, что ниже пятой строки.
   useEffect(() => {
-    listRef.current?.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+    listRef.current?.children[activeIndex]?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex]);
 
   return (
@@ -163,7 +177,8 @@ export function SecuritySearch({
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { resetResults(); setQuery(e.target.value); }}
+          aria-label={placeholder ?? t("inv.searchPlaceholder")}
           onKeyDown={onKeyDown}
           placeholder={placeholder ?? t("inv.searchPlaceholder")}
           className="pl-9"
@@ -184,9 +199,9 @@ export function SecuritySearch({
             key={item ?? "all"}
             type="button"
             aria-pressed={kind === item}
-            onClick={() => setKind(item)}
+            onClick={() => { if (item !== kind) { resetResults(); setKind(item); } }}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+              "min-h-11 rounded-full px-3 py-1 text-sm font-medium transition-colors",
               kind === item
                 ? "bg-secondary text-primary"
                 : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -196,16 +211,23 @@ export function SecuritySearch({
           </button>
         ))}
       </div>
-      {rows.length > 0 || !showingSuggestions ? (
+      {error && showingSuggestions && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {rows.length > 0 || !showingSuggestions || kind ? (
         <div className="max-h-64 overflow-y-auto rounded-md border">
-          {showingSuggestions ? (
+          {showingSuggestions && rows.length ? (
             <p className="border-b px-3 py-1.5 text-xs text-muted-foreground">
               {t("inv.search.yours")}
             </p>
           ) : null}
           <div ref={listRef} data-testid="security-search-results">
             {insteadOfRows !== null ? (
-              <p className="px-3 py-4 text-center text-sm text-muted-foreground">{insteadOfRows}</p>
+              <p role="status" className="px-3 py-4 text-center text-sm text-muted-foreground">
+                {insteadOfRows}
+                {error && <button className="ml-2 min-h-11 underline" type="button"
+                  onClick={() => { resetResults(); setAttempt(value => value + 1); }}>
+                  {locale === "en" ? "Retry" : "Повторить"}
+                </button>}
+              </p>
             ) : (
               rows.map((row, index) => (
                 <button
@@ -221,7 +243,7 @@ export function SecuritySearch({
                   <span className="min-w-0">
                     <span className="font-semibold">{row.ticker}</span>{" "}
                     <span className="text-muted-foreground">{row.name}</span>
-                    {"assetKind" in row ? (
+                    {row.assetKind ? (
                       <span className="block text-xs text-muted-foreground">
                         {t(`inv.kind.${row.assetKind}`)}
                       </span>

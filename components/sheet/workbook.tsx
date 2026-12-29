@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { OpenExcel } from "@/components/sheet/open-excel";
 import { BudgetSheet } from "@/components/sheet/budget-sheet";
 import { FreeSheet } from "@/components/sheet/free-sheet";
+import { WorkbookCheck } from "@/components/sheet/workbook-check";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
@@ -258,6 +259,7 @@ export function Workbook() {
         </div>
 
         {!start && excel}
+        <WorkbookCheck sheets={data.sheets} open={open} />
       </div>
 
       {current.kind === "free" ? (

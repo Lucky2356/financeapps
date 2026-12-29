@@ -50,7 +50,7 @@ export function useSheetEdits({
   format: SheetFormat;
   count: SheetCount;
   save: (changes: CellChange[], options?: { undoable?: boolean }) => Promise<void>;
-  undoLast: () => void;
+  undoLast: (forward?: boolean) => void;
   setPhoneCell: Dispatch<SetStateAction<Position | null>>;
   setMonthIndex: Dispatch<SetStateAction<number | null>>;
 }) {
@@ -196,9 +196,9 @@ export function useSheetEdits({
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (editing || !selected) return;
     const ctrl = event.ctrlKey || event.metaKey;
-    if (ctrl && event.key.toLowerCase() === "z") {
+    if (ctrl && ["KeyZ", "KeyY"].includes(event.code)) {
       event.preventDefault();
-      undoLast();
+      undoLast(event.shiftKey || event.code === "KeyY");
       return;
     }
     if (ctrl && event.key.toLowerCase() === "c") {

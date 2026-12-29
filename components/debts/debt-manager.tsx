@@ -9,6 +9,9 @@ import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 
 import { apiClient } from "@/lib/api/client";
+import { CURRENCY_CODES } from "@/lib/currency";
+import { debtLabels } from "@/lib/debts/labels";
+import { estimatedPayoffDate } from "@/lib/debts/payment-steps";
 import type { LiabilitiesPageData } from "@/lib/data";
 import { paymentAmount } from "@/lib/debts/auto-pay";
 import { nextDueDate, dueAmount } from "@/lib/debts/planned";
@@ -73,14 +76,22 @@ function payoffHint(
 }
 
 function NextPayment({ debt }: { debt: LiabilitiesPageData["liabilities"][number] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const today = new Date();
   const due = nextDueDate(debt, today);
-  if (debt.settledAt || debt.balance <= 0 || (!due && !debt.remainingDue)) return null;
+  if (debt.settledAt || debt.balance <= 0 || debt.minPayment <= 0) return null;
+  const amount = due ? dueAmount(debt, due, today) : paymentAmount(debt, true);
+  const estimate = payoffService.estimate(debt.balance, debt.interestRate, debt.minPayment);
+  const end = due && estimate ? estimatedPayoffDate(debt, today, estimate.interest) : null;
   return (
-    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1 rounded-xl bg-muted/60 px-3 py-2 text-sm">
-      <span>{due ? t("debt.pay.due", { date: formatDate(due.toISOString()) }) : t("debt.pay.left")}</span>
-      <span className="font-semibold tabular-nums">{formatCurrency(due ? dueAmount(debt, due, today) : paymentAmount(debt, true), debt.currency)}</span>
+    <div className="mt-3 grid gap-1 rounded-xl bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-baseline justify-between gap-1">
+        <span>{due ? t("debt.pay.due", { date: formatDate(due.toISOString()) }) : debtLabels(locale).noDate}</span>
+        <span className="font-semibold tabular-nums">{formatCurrency(amount, debt.currency)}</span>
+      </div>
+      {end ? (
+        <p className="text-xs text-muted-foreground">{debtLabels(locale).payoff} · {formatDate(end.toISOString())}</p>
+      ) : null}
     </div>
   );
 }
@@ -103,6 +114,9 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
   async function submit(event: FormEvent<HTMLFormElement>, method: "POST" | "PUT") {
     event.preventDefault();
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries());
+    // Unchecked checkboxes are omitted by FormData. An omitted key in PUT
+    // means "preserve" for callers editing only other parts of a debt.
+    payload.settled ??= "false";
     await run(
       () =>
         method === "POST" ? apiClient.post("/debts", payload) : apiClient.put("/debts", payload),
@@ -178,7 +192,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
               {t("debt.add")}
             </Button>
           </DialogTrigger>
-          <DebtDialog title={t("debt.new")} onSubmit={(event) => submit(event, "POST")} />
+          <DebtDialog title={t("debt.new")} currency={pageData.currency} onSubmit={(event) => submit(event, "POST")} />
         </Dialog>
       </div>
 
@@ -313,6 +327,7 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
         {editing && (
           <DebtDialog
             title={t("debt.edit")}
+            currency={editing.currency}
             liability={editing}
             onSubmit={(event) => submit(event, "PUT")}
           />
@@ -324,14 +339,16 @@ export function DebtManager({ data }: { data: LiabilitiesPageData }) {
 
 function DebtDialog({
   title,
+  currency,
   liability,
   onSubmit
 }: {
   title: string;
+  currency: string;
   liability?: LiabilitiesPageData["liabilities"][number];
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // Auto-payment needs an account to charge and an expense category to file it
   // under; both are loaded lazily (they aren't part of the debts payload).
   const [autoPay, setAutoPay] = useState(liability?.autoPay ?? false);
@@ -376,8 +393,8 @@ function DebtDialog({
           </>
         )}
         <div className="space-y-2">
-          <Label>{t("common.name")}</Label>
-          <Input name="name" defaultValue={liability?.name ?? ""} maxLength={100} required />
+          <Label htmlFor="debt-name">{t("common.name")}</Label>
+          <Input id="debt-name" name="name" defaultValue={liability?.name ?? ""} maxLength={100} required />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">
@@ -396,11 +413,19 @@ function DebtDialog({
             </Select>
           </div>
           <div className="space-y-2">
-            <FieldLabel help={t("help.debt.balance")}>{t("debt.dialog.balance")}</FieldLabel>
+            <Label htmlFor="debt-currency">{t("common.currency")}</Label>
+            <select id="debt-currency" name="currency" defaultValue={currency} disabled={!!liability}
+              className="block h-11 w-full rounded-md border bg-background px-2">
+              {CURRENCY_CODES.map(code => <option key={code} value={code}>{code}</option>)}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <FieldLabel htmlFor="debt-balance" help={t("help.debt.balance")}>{t("debt.dialog.balance")}</FieldLabel>
             {/* step="0.01" (not 100): a coarse step makes the browser reject any
                 real-world amount that isn't a round hundred ("281285"). */}
             <AmountInput
               name="balance"
+              id="debt-balance"
               min="0"
               step="0.01"
               inputMode="decimal"
@@ -430,20 +455,24 @@ function DebtDialog({
             />
           </div>
           <div className="space-y-2">
-            <FieldLabel help={t("help.debt.payment")}>{t("debt.dialog.payment")}</FieldLabel>
+            <FieldLabel htmlFor="debt-payment" help={t("help.debt.payment")}>{t("debt.dialog.payment")}</FieldLabel>
             <AmountInput
               name="minPayment"
-              min="0"
+              id="debt-payment"
+              required={autoPay}
+              min={autoPay ? "0.01" : "0"}
               step="0.01"
               inputMode="decimal"
               defaultValue={liability?.minPayment ?? ""}
             />
           </div>
           <div className="space-y-2">
-            <FieldLabel help={t("help.debt.dueDay")}>{t("debt.dialog.dueDay")}</FieldLabel>
+            <FieldLabel htmlFor="debt-day" help={t("help.debt.dueDay")}>{t("debt.dialog.dueDay")}</FieldLabel>
             {/* `max` alone doesn't stop typing (27678890 got in), so clamp on blur. */}
             <Input
               name="dueDay"
+              id="debt-day"
+              required={autoPay}
               type="number"
               min="1"
               max="31"
@@ -508,31 +537,20 @@ function DebtDialog({
             </select>
           </div>
           <p className="text-xs text-muted-foreground">{t("ux.linkHelp")}</p>
-          {autoPay ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-2">
-                <FieldLabel help={t("help.debt.autoAccount")}>
-                  {t("debt.autoPay.account")}
-                </FieldLabel>
-                <Select
-                  name="paymentAccountId"
-                  defaultValue={liability?.paymentAccountId ?? accounts[0]?.id}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.id} value={account.id}>
-                        {account.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-            </div>
-          ) : null}
+          <div className="space-y-2">
+            <FieldLabel htmlFor="debt-account" help={t("help.debt.autoAccount")}>
+              {t("debt.autoPay.account")}
+            </FieldLabel>
+            <select key={String(loaded)} id="debt-account" name="paymentAccountId"
+              required={autoPay} defaultValue={liability?.paymentAccountId ?? ""}
+              className="block h-11 w-full rounded-md border bg-background px-2">
+              <option value="">{debtLabels(locale).noAccount}</option>
+              {accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+            </select>
+          </div>
+          {autoPay && <p className="text-sm text-muted-foreground" role="status">
+            {accounts.length ? debtLabels(locale).schedule : t("debt.pay.noAccount")}
+          </p>}
         </div>
         <DialogFooter>
           <Button type="submit" disabled={!loaded} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{t("common.save")}</Button>

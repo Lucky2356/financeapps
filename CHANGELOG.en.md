@@ -6,6 +6,22 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.10] — 2026-12-29
+
+More accurate calculations across devices, spreadsheets and purchase scenarios.
+
+### Fixed
+- **Sync.** Merging stops when base currencies differ. Concurrent sales retain updated quotes.
+- **Spreadsheets.** Calculations preserve intermediate precision. Counts and averages distinguish empty cells from zeros.
+- **Loans.** What-if payments stop when the loan is paid off. Fixed account filtering in forecasts, reopening debts and automatic payment validation.
+- **Bank notifications.** Improved recognition of incoming transfers, cancellations and internal transfers. Ruble amounts keep their original currency.
+- **Investments.** Search respects the selected asset class and verifies exact ticker matches.
+
+### Improved
+- **Transactions.** The currency moves below the amount on narrow screens. Open a specific search result or repeat an ordinary transaction with today's date and review before saving.
+- **Overview.** Clearer daily allowance, upcoming payments and changes in spending by category.
+- **Spreadsheets.** Added workbook checks and formula guidance.
+
 ## [2.19.9] — 2026-12-29
 
 Financial checks and layout improvements for smaller screens.

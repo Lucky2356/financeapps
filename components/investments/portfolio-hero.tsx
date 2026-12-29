@@ -31,7 +31,7 @@ export function PortfolioHero({
   detailed?: boolean;
   history?: InvestmentData["history"];
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const cost = portfolio.reduce((sum, p) => sum + holdingCost(p), 0);
   const value = portfolio.reduce((sum, p) => sum + p.currentValue, 0);
@@ -51,7 +51,7 @@ export function PortfolioHero({
     const span = Math.max(...values) - min;
     return (
       <section className="flex items-center justify-between gap-4 rounded-2xl bg-card px-4 py-4 sm:px-5 sm:py-5">
-        <div className="min-w-0">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm text-muted-foreground">{t("inv.hero.value")}</p>
           <p className="num mt-1 text-[clamp(1.75rem,7vw,2.5rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
             <AnimatedValue text={formatCurrency(value / rubPerUnit, currency)} />
@@ -67,6 +67,12 @@ export function PortfolioHero({
             {t("inv.invested")} <span className="font-medium text-foreground">{formatCurrency(cost / rubPerUnit, currency)}</span>
             
           </p>
+          {totals && (
+            <p className="num mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span>{locale === "en" ? "Realized P&L" : "Результат продаж"} <b className="font-medium text-foreground">{formatCurrency(totals.realized, currency)}</b></span>
+              <span>{locale === "en" ? "Payouts" : "Выплаты"} <b className="font-medium text-foreground">{formatCurrency(totals.dividends, currency)}</b></span>
+            </p>
+          )}
           {dayBase > 0 && <p className="num mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
             <span className="text-muted-foreground">{t("design.day")}</span>
             <span className={dayAbs >= 0 ? "text-success" : "text-destructive"}>

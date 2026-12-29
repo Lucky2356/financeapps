@@ -98,6 +98,7 @@ describe("биржа недоступна", () => {
     expect(await provider.getSecurities()).toEqual([]);
     expect(await provider.getSecurityByTicker("SBER")).toBeNull();
     expect(await provider.searchSecurities("SBER")).toEqual([]);
+    await expect(provider.searchSecurities("SBER", 25, undefined, true)).rejects.toThrow();
     expect(await provider.getHistoricalPrices("SBER", new Date(2026, 0, 1), new Date())).toEqual(
       []
     );

@@ -13,6 +13,7 @@ export type QuickAddRequest = {
   scanReceipt?: boolean;
   /** Подставить готовое — например, трату из уведомления банка. */
   prefill?: {
+    currency?: string;
     amount: number;
     description: string;
     date: string;

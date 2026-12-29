@@ -49,6 +49,7 @@ export function subscribed(source: string): boolean {
  * задать себе, заводя такое место.
  */
 const ON_DEMAND: Record<string, string> = {
+  "components/settings/settings-form/general-section.tsx": "курс читается при выборе валюты, а при подтверждении проверяется повторно",
   "components/ai/ai-budget-plan-card.tsx": "спрашивает модель по нажатию кнопки",
   "components/ai/ai-goal-plan-button.tsx": "спрашивает модель по нажатию кнопки",
   "components/ai/ai-quick-add.tsx": "разбирает строку, введённую человеком",

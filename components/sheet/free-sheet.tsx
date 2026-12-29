@@ -13,7 +13,7 @@
 // Ctrl+C / Ctrl+X / Ctrl+Z, строка формулы над листом — в ней видно и
 // правится то, что в клетке на самом деле, — и вставка строки или столбца.
 
-import { Columns3, Plus, Rows3, Undo2 } from "lucide-react";
+import { Columns3, Plus, Redo2, Rows3, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -27,7 +27,8 @@ import { useApiPageData } from "@/hooks/use-api-page-data";
 import { apiClient } from "@/lib/api/client";
 import { columnLetter, freeValue, type WorkbookPage } from "@/lib/api/local/sheets";
 import { useI18n } from "@/lib/i18n/context";
-import { evaluateFreeGrid } from "@/lib/sheet/free-grid";
+import { evaluateFreeGrid, referenceBoxes } from "@/lib/sheet/free-grid";
+import { checkText } from "./check-text";
 import {
   boxOf,
   inBox,
@@ -89,6 +90,10 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   const barHandled = useRef(false);
   // Что было в клетках до каждой правки — для Ctrl+Z.
   const [history, setHistory] = useState<Cell[][]>([]);
+  const [future, setFuture] = useState<Cell[][]>([]);
+  const [precise, setPrecise] = useState(false);
+  const [freeze, setFreeze] = useState(true);
+  const words = checkText(locale);
 
   useEffect(() => {
     const up = () => {
@@ -100,8 +105,11 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
 
   const number = useCallback(
     (value: number) =>
-      value.toLocaleString(locale === "en" ? "en-GB" : "ru-RU", { maximumFractionDigits: 2 }),
-    [locale]
+      value.toLocaleString(
+        locale === "en" ? "en-GB" : "ru-RU",
+        precise ? { maximumSignificantDigits: 15 } : { maximumFractionDigits: 2 }
+      ),
+    [locale, precise]
   );
 
   const save = useCallback(
@@ -111,6 +119,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
         return;
       }
       if (options.undoable !== false) {
+        setFuture([]);
         const before = cells.map((cell) => ({ ...cell, input: inputs.get(keyOf(cell)) ?? "" }));
         setHistory((was) => [...was.slice(-(UNDO_DEPTH - 1)), before]);
       }
@@ -136,6 +145,8 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
       try {
         await apiClient.post("/sheet", { sheetId, action: "setFree", cells });
       } catch (cause) {
+        setHistory([]);
+        setFuture([]);
         toast.error((cause as Error).message);
         await reload();
       }
@@ -143,10 +154,14 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
     [sheetId, reload, inputs, t]
   );
 
-  function undo() {
-    const last = history[history.length - 1];
+  function replay(redo: boolean) {
+    const last = (redo ? future : history).at(-1);
     if (!last) return;
-    setHistory((was) => was.slice(0, -1));
+    const inverse = last.map((cell) => ({ ...cell, input: inputs.get(keyOf(cell)) ?? "" }));
+    const pop = redo ? setFuture : setHistory;
+    const push = redo ? setHistory : setFuture;
+    pop((was) => was.slice(0, -1));
+    push((was) => [...was, inverse]);
     void save(last, { undoable: false });
   }
 
@@ -155,6 +170,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
       await apiClient.post("/sheet", { sheetId, ...body });
       // Строки и столбцы сдвинулись — прежние «до правки» указывают не туда.
       setHistory([]);
+      setFuture([]);
       await reload();
       onChanged();
     } catch (cause) {
@@ -232,9 +248,9 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
     if (event.key === "ArrowRight") return move(0, 1);
     if (event.key === "ArrowLeft") return move(0, -1);
     if (event.key === "Tab") return move(0, event.shiftKey ? -1 : 1);
-    if (ctrl && event.key.toLowerCase() === "z") {
+    if (ctrl && ["KeyZ", "KeyY"].includes(event.code)) {
       event.preventDefault();
-      undo();
+      replay(event.shiftKey || event.code === "KeyY");
       return;
     }
     if (ctrl && event.key.toLowerCase() === "a") {
@@ -299,6 +315,17 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   const cols = Array.from({ length: size.cols }, (_, index) => index);
   const address = selected ? `${columnLetter(selected.c)}${selected.r + 1}` : "";
   const barValue = barDraft ?? (selected ? (inputs.get(keyOf(selected)) ?? "") : "");
+  const references = useMemo(() => referenceBoxes(editing?.draft ?? barValue), [editing, barValue]);
+  const dependents = useMemo(() => {
+    const keys = new Set<string>();
+    if (selected && !hidden) {
+      for (const [key, input] of inputs) {
+        if (referenceBoxes(input).some((range) => inBox(range, selected.r, selected.c)))
+          keys.add(key);
+      }
+    }
+    return keys;
+  }, [selected, hidden, inputs]);
 
   const layout = useMemo(() => monthLayout(inputs, size.rows, size.cols), [inputs, size]);
   const view = mode ?? (phone ? "month" : "grid");
@@ -314,15 +341,19 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
       inner = cell.getBoundingClientRect();
     const left =
       outer.left +
-      (selected.c === 0 ? 0 : (container.querySelector("tbody td")?.clientWidth ?? 0)) +
-      40;
-    const top = outer.top + (layout ? 92 : 30);
+      (selected.c === 0 || !freeze ? 0 : (container.querySelector("tbody td")?.clientWidth ?? 0)) +
+      (container.querySelector("tbody th")?.clientWidth ?? 40);
+    const header = freeze ? (layout?.header ?? 0) : -1;
+    const top =
+      outer.top +
+      (container.querySelector("thead")?.clientHeight ?? 30) +
+      (container.querySelector(`tbody tr:nth-child(${header + 1})`)?.clientHeight ?? 0);
     if (inner.right > outer.right) container.scrollLeft += inner.right - outer.right + 3;
-    else if (inner.left < left && selected.c > 0) container.scrollLeft -= left - inner.left;
+    else if (inner.left < left && (!freeze || selected.c > 0))
+      container.scrollLeft -= left - inner.left;
     if (inner.bottom > outer.bottom) container.scrollTop += inner.bottom - outer.bottom + 4;
-    else if (inner.top < top && selected.r !== (layout?.header ?? -1))
-      container.scrollTop -= top - inner.top;
-  }, [selected, monthly, layout]);
+    else if (inner.top < top && selected.r !== header) container.scrollTop -= top - inner.top;
+  }, [selected, monthly, layout, freeze]);
   return (
     <div className="min-w-0 space-y-2" data-testid="free-sheet">
       <div className="flex flex-wrap items-center gap-2">
@@ -420,12 +451,33 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
           variant="ghost"
           className={QUIET_BUTTON}
           disabled={hidden || history.length === 0}
-          onClick={undo}
+          onClick={() => replay(false)}
           data-testid="free-undo"
         >
           <Undo2 className="size-4" />
           {t("wb.undo")}
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className={QUIET_BUTTON}
+          disabled={hidden || future.length === 0}
+          onClick={() => replay(true)}
+          data-testid="free-redo"
+        >
+          <Redo2 className="size-4" /> {words.redo}
+        </Button>
+        <label className="inline-flex min-h-10 items-center gap-2 text-sm">
+          <input type="checkbox" checked={precise} onChange={(e) => setPrecise(e.target.checked)} />
+          {words.precision}
+        </label>
+        {!monthly && (
+          <label className="inline-flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" checked={freeze} onChange={(e) => setFreeze(e.target.checked)} />
+            {words.freeze}
+          </label>
+        )}
       </div>
 
       {monthly ? (
@@ -529,7 +581,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
                       scope="row"
                       className={cn(
                         "sticky left-0 z-10 cursor-pointer border-b border-r bg-muted px-2 py-1 text-right text-xs font-semibold text-muted-foreground",
-                        layout?.header === r && "top-7 z-20",
+                        freeze && (layout?.header ?? 0) === r && "top-7 z-20",
                         box && r >= box.top && r <= box.bottom && "bg-secondary text-foreground"
                       )}
                       // Нажатие на номер — вся строка.
@@ -560,9 +612,18 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
                           className={cn(
                             "relative h-9 max-w-[16rem] border-b border-r px-2",
                             numeric ? "text-right" : "text-left",
-                            c === 0 && "sticky left-10 z-[5] bg-card font-medium",
-                            layout?.header === r && "sticky top-7 z-10 bg-muted py-2 font-semibold",
-                            layout?.header === r && c === 0 && "z-20",
+                            freeze && c === 0 && "sticky left-10 z-[5] bg-card font-medium",
+                            freeze &&
+                              (layout?.header ?? 0) === r &&
+                              "sticky top-7 z-10 bg-muted py-2 font-semibold",
+                            freeze && (layout?.header ?? 0) === r && c === 0 && "z-20",
+                            !hidden &&
+                              !isFocus &&
+                              references.some((range) => inBox(range, r, c)) &&
+                              "outline outline-2 -outline-offset-2 outline-primary bg-primary/10",
+                            !isFocus &&
+                              dependents.has(key) &&
+                              "outline-dashed outline-2 -outline-offset-2 outline-success",
                             input.startsWith("=") && "text-primary",
                             numeric && shown!.value! < 0 && "text-destructive",
                             shown?.error && "text-destructive",
@@ -584,8 +645,9 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
                             select({ r, c }, event.shiftKey);
                             gridRef.current?.focus();
                           }}
-                          onPointerEnter={() => {
-                            if (!dragging.current) return;
+                          onPointerMove={(event) => {
+                            if (!dragging.current || !(event.buttons & 1)) return;
+                            if (isFocus) return;
                             setSelection((was) =>
                               was ? { anchor: was.anchor, focus: { r, c } } : was
                             );
@@ -652,6 +714,21 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
             </table>
           </div>
 
+          {!hidden && selected && (references.length > 0 || dependents.size > 0) && (
+            <div className="flex flex-wrap gap-3 text-xs" role="status">
+              <span className="border-b-2 border-primary">
+                {words.references} · {references.length}
+              </span>
+              <span className="border-b-2 border-dashed border-success">
+                {words.dependents} · {dependents.size}
+              </span>
+              {values.get(keyOf(selected))?.text === "cycle" && (
+                <span className="text-destructive">
+                  {words.cycle} · {address}
+                </span>
+              )}
+            </div>
+          )}
           {/* Строка состояния, как в Excel: сумма выделенного — ради неё лист
           чаще всего и открывают. */}
           <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">

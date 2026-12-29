@@ -993,3 +993,11 @@ html [data-sonner-toaster][data-sonner-theme] {
   .rule-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .rule-fields > button { grid-column: auto; }
 }
+
+/* Reserve space for the entire amount, including at 150% text size. */
+.quick-entry-grid { container: quick-entry / inline-size; }
+.quick-amount-row { grid-template-columns: minmax(0, 1fr) auto; }
+@container quick-entry (width < 18rem) {
+  .quick-amount-row { grid-template-columns: minmax(0, 1fr); }
+  .quick-amount-row #fab-currency { width: 100%; }
+}

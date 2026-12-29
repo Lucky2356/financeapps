@@ -90,6 +90,39 @@ describe("две машины через сервер", () => {
     await desktop.sync.flush();
   });
 
+  it("разные валюты сохраняют обе версии до подтверждённого пересчёта", async () => {
+    await phone.app.post("/fx", { rates: { USD: 90 } });
+    await phone.sync.flush();
+    await desktop.sync.flush();
+    server.online = false;
+    const categoryId = (await desktop.app.get("/categories")).categories.find(c => c.kind === "INCOME")!.id;
+    await desktop.app.post("/plan", { month: "2026-03", categoryId, amount: "9000" });
+    await phone.app.put("/settings", { currency: "USD" });
+    await phone.sync.flush();
+    await desktop.sync.flush();
+    server.online = true;
+    for (let i = 0; i < 2; i++) {
+      await phone.sync.flush();
+      await desktop.sync.flush();
+      expect(desktop.sync.mergeProblem).toContain("RUB / USD");
+      expect((await phone.app.get("/settings")).currency).toBe("USD");
+      expect((await desktop.app.get("/settings")).currency).toBe("RUB");
+      expect((await desktop.app.get("/backup")).plans).toMatchObject([{ amount: 9000 }]);
+    }
+    await expect(desktop.app.put("/settings", {
+      currency: "USD", expectedBase: "RUB", expectedRate: 1 / 100
+    })).rejects.toThrow();
+    await desktop.app.put("/settings", {
+      currency: "USD", expectedBase: "RUB", expectedRate: 1 / 90
+    });
+    await desktop.sync.flush();
+    await phone.sync.flush();
+    for (const device of [phone, desktop]) {
+      expect((await device.app.get("/backup")).plans).toMatchObject([{ amount: 100 }]);
+      expect((await device.app.get("/settings")).currency).toBe("USD");
+    }
+  });
+
   it("повторная синхронизация после конфликта не теряет ни одну версию", async () => {
     const { id } = (await phone.app.get("/accounts")).accounts[0];
     const dest = await phone.app.post("/accounts", { name: "Запас", balance: 0 });

@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { isAndroidShell } from "@/lib/platform/device";
 import { apiClient } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/context";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,8 @@ const STEPS = [
 ];
 
 export function OnboardingTour() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [replay, setReplay] = useState(false);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [loadingSample, setLoadingSample] = useState(false);
@@ -69,6 +71,7 @@ export function OnboardingTour() {
 
   useEffect(() => {
     function replayOnboarding() {
+      setReplay(true);
       setStep(0);
       setOpen(true);
     }
@@ -93,7 +96,10 @@ export function OnboardingTour() {
   const current = STEPS[step];
   const Icon = current.icon;
   const isLast = step === STEPS.length - 1;
-  const description = t(current.descKey);
+  const phone = open && (isAndroidShell() || window.matchMedia?.("(pointer: coarse)")?.matches);
+  let description = t(current.descKey);
+  if (phone && step === 2) description = locale === "en" ? "Tap Transaction on Home. Choose an account and category, enter the amount and save." : "На главной нажмите «Операция». Выберите счёт и категорию, укажите сумму и сохраните запись.";
+  if (phone && isLast) description = locale === "en" ? "Tap the magnifying glass in the top bar to find a section, account or transaction." : "Нажмите на лупу вверху экрана, чтобы найти раздел, счёт или операцию.";
 
   return (
     <Dialog
@@ -112,7 +118,7 @@ export function OnboardingTour() {
         </DialogHeader>
 
         <div className="flex items-center justify-center gap-1.5 py-2">
-          {STEPS.map((_, index) => (
+          {replay && STEPS.map((_, index) => (
             <span
               key={index}
               className={
@@ -138,7 +144,7 @@ export function OnboardingTour() {
                 <Button
                   className="h-auto min-h-10 w-full whitespace-normal px-3 text-center sm:w-auto"
                   variant="outline"
-                  onClick={() => setStep(1)}
+                  onClick={() => replay ? setStep(1) : finish()}
                   disabled={loadingSample}
                 >
                   {t("ob.fromScratch")}

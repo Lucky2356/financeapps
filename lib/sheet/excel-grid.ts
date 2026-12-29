@@ -10,6 +10,8 @@ export type ExcelGrid = {
   grid: string[][];
   formulas: number;
   differences: number;
+  compared: number;
+  mismatches: Array<{ address: string; expected: number; actual: number }>;
 };
 const MAX_BYTES = 16 * 1024 * 1024;
 const all = (node: Document | Element, tag: string) =>
@@ -176,7 +178,16 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
     if (!grid.length) continue;
     space -= grid.length * cols;
     const values = evaluateFreeGrid(inputs, freeValue);
-    let differences = 0;
+    const circular: string[] = [];
+    for (const [key, cell] of values) {
+      if (cell.text !== "cycle") continue;
+      const [r, c] = key.split("|").map(Number);
+      circular.push(columnName(c) + (r + 1));
+      if (circular.length === 20) break;
+    }
+    if (circular.length)
+      throw new Error("cycle:" + attr(sheet, "name") + " · " + circular.join(", "));
+    const mismatches: ExcelGrid["mismatches"] = [];
     for (const [key, input] of inputs) {
       if (!input.startsWith("=")) continue;
       const value = values.get(key);
@@ -184,9 +195,24 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
         const [r, c] = key.split("|").map(Number);
         return unsupported(columnName(c) + (r + 1));
       }
-      if (cached.has(key) && Math.abs(cached.get(key)! - value.value) > 0.005) differences++;
+      const expected = cached.get(key);
+      if (
+        expected !== undefined &&
+        Math.abs(expected - value.value) > Math.max(1, Math.abs(expected)) * Number.EPSILON * 8
+      ) {
+        const [r, c] = key.split("|").map(Number);
+        mismatches.push({ address: columnName(c) + (r + 1), expected, actual: value.value });
+      }
     }
-    output.push({ name: attr(sheet, "name"), kind: "free", grid, formulas, differences });
+    output.push({
+      name: attr(sheet, "name"),
+      kind: "free",
+      grid,
+      formulas,
+      differences: mismatches.length,
+      compared: cached.size,
+      mismatches
+    });
   }
   if (!output.length) unsupported();
   return output;

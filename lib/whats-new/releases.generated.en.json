@@ -1,5 +1,55 @@
 [
   {
+    "version": "2.19.10",
+    "date": "2026-12-29",
+    "summary": "More accurate calculations across devices, spreadsheets and purchase scenarios.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "Merging stops when base currencies differ. Concurrent sales retain updated quotes."
+          },
+          {
+            "lead": "Spreadsheets.",
+            "text": "Calculations preserve intermediate precision. Counts and averages distinguish empty cells from zeros."
+          },
+          {
+            "lead": "Loans.",
+            "text": "What-if payments stop when the loan is paid off. Fixed account filtering in forecasts, reopening debts and automatic payment validation."
+          },
+          {
+            "lead": "Bank notifications.",
+            "text": "Improved recognition of incoming transfers, cancellations and internal transfers. Ruble amounts keep their original currency."
+          },
+          {
+            "lead": "Investments.",
+            "text": "Search respects the selected asset class and verifies exact ticker matches."
+          }
+        ]
+      },
+      {
+        "title": "Improved",
+        "items": [
+          {
+            "lead": "Transactions.",
+            "text": "The currency moves below the amount on narrow screens. Open a specific search result or repeat an ordinary transaction with today's date and review before saving."
+          },
+          {
+            "lead": "Overview.",
+            "text": "Clearer daily allowance, upcoming payments and changes in spending by category."
+          },
+          {
+            "lead": "Spreadsheets.",
+            "text": "Added workbook checks and formula guidance."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.9",
     "date": "2026-12-29",
     "summary": "Financial checks and layout improvements for smaller screens.",
@@ -372,39 +422,6 @@
           {
             "lead": "Privacy.",
             "text": "Hiding amounts also masks the original currency amount and immediately updates the Android widget. Improved accessibility of workbook controls and purchase fields."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.6",
-    "date": "2026-12-21",
-    "summary": "Improved scheduled payments, financial calculations and layouts on mobile and desktop.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Recurring transactions.",
-            "text": "Two updated devices posting the same occurrence offline now count it once. New schedule dates keep their calendar day across time zones."
-          },
-          {
-            "lead": "Investments.",
-            "text": "Sales respect purchase dates. Backdating or removing a sale recalculates the cost basis of later sales. Portfolio loading no longer displays an empty portfolio prompt."
-          },
-          {
-            "lead": "Backups.",
-            "text": "Ambiguous older sales pause the merge with an explanation to prevent counting both shares and proceeds."
-          },
-          {
-            "lead": "Deposits and debts.",
-            "text": "Forecasts include partial periods at maturity and leap years. Fixed extra payoff months and the amount suggested after a partial payment."
-          },
-          {
-            "lead": "Interface.",
-            "text": "Mobile filters and sorting share a dialog. Secondary desktop account actions are under the ellipsis. Improved header wrapping, report spacing, contrast and zoom."
           }
         ]
       }

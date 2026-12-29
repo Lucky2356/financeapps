@@ -16,6 +16,8 @@ import { CashflowForecastService } from "@/services/CashflowForecastService";
 import { categoryBreakdown, topCategories } from "@/lib/categories/breakdown";
 import { pickBestWorstMonth } from "@/lib/analytics/best-month";
 import { paymentAmount } from "@/lib/debts/auto-pay";
+import { instalment } from "@/lib/debts/instalment";
+import { paymentSteps } from "@/lib/debts/payment-steps";
 import { countableRows } from "@/lib/transactions/transfers";
 import { isDiscretionaryCategory } from "@/lib/categories/known";
 import { FinanceRecommendationService } from "@/services/FinanceRecommendationService";
@@ -471,7 +473,7 @@ export function whatIfBase(state: LocalState): WhatIfBase {
   // Долг без него (кредитка, закрытый) платежом в месяц не считается — его
   // платежи остаются обычным расходом, иначе они пропали бы вовсе.
   const scheduledDebts = new Set(
-    activeDebts(state.liabilities)
+    state.liabilities
       .filter((item) => item.minPayment > 0)
       .map((item) => item.id)
   );
@@ -497,6 +499,12 @@ export function whatIfBase(state: LocalState): WhatIfBase {
     .filter((key) => rows.some((row) => row.date.startsWith(key)));
   const keys = full.length > 0 ? full : [keyOf(0)];
   const total = sums(keys);
+  const rates = ratesOf(state);
+  const debtSchedule = paymentSteps(
+    activeDebts(state.liabilities).filter(item => item.balance > 0 && item.minPayment > 0)
+      .map(item => instalment(item, state.transactions, now)),
+    now, (amount, item) => convert(amount, item.currency, state.currency, rates)
+  );
   const open = state.accounts.filter((account) => !account.isArchived);
   return {
     currency: state.currency,
@@ -510,13 +518,8 @@ export function whatIfBase(state: LocalState): WhatIfBase {
     ),
     avgIncome: roundMoney(total.income / keys.length),
     avgExpense: roundMoney(total.expense / keys.length),
-    debtPayments: sumInBase(
-      state,
-      activeDebts(state.liabilities).map((item) => ({
-        balance: paymentAmount(item),
-        currency: item.currency
-      }))
-    ),
+    debtPayments: debtSchedule[0].amount,
+    debtSchedule,
     cushionTarget: state.emergencyFundMonthsTarget,
     goals: goalsPage(state)
       .goals.filter((goal) => goal.currentAmount < goal.targetAmount)

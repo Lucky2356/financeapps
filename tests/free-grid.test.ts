@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { freeValue } from "@/lib/api/local/sheets";
-import { evaluateFreeGrid, hasReferences, shiftReferences } from "@/lib/sheet/free-grid";
+import {
+  evaluateFreeGrid,
+  hasReferences,
+  shiftReferences,
+  referenceBoxes
+} from "@/lib/sheet/free-grid";
 
 // Свободный лист со ссылками на клетки: «=A1+B1», «=СУММ(A1:A10)».
 
@@ -21,6 +26,55 @@ function grid(cells: Record<string, string>) {
 }
 
 describe("ссылки в формулах свободного листа", () => {
+  it("выделяет абсолютные ссылки и обратные диапазоны, отличает цикл от его последствий", () => {
+    expect(referenceBoxes("=SUM($C$5:A2)+B1")).toEqual([
+      { left: 0, right: 2, top: 1, bottom: 4 },
+      { left: 1, right: 1, top: 0, bottom: 0 }
+    ]);
+    const at = grid({ A1: "=B1", B1: "=C1", C1: "=B1" });
+    expect(at("B1")?.text).toBe("cycle");
+    expect(at("C1")?.text).toBe("cycle");
+    expect(at("A1")?.text).toBeUndefined();
+    expect(at("A1")?.error).toBe(true);
+  });
+  it("сохраняет точность при подстановке ссылок до явного округления", () => {
+    const at = grid({
+      A1: "0,075",
+      B1: "100000",
+      C1: "=$A$1*B1",
+      A2: "=1/3",
+      B2: "=A2*3000",
+      C2: "=ROUND(A2;2)*3000",
+      A3: "=1/100000000000",
+      B3: "=A3*100000000000"
+    });
+    expect(at("C1")?.value).toBe(7500);
+    expect(at("B2")?.value).toBeCloseTo(1000, 10);
+    expect(at("C2")?.value).toBe(990);
+    expect(at("B3")?.value).toBeCloseTo(1, 10);
+  });
+
+  it("отличает пустые аргументы и текст от нуля даже в смешанных диапазонах", () => {
+    const at = grid({
+      B1: "100",
+      C1: "текст",
+      D1: "0",
+      E1: "=COUNT(A1;B1)",
+      F1: "=COUNT(A1:B1)",
+      G1: "=AVERAGE(A1;B1)",
+      H1: "=СРЗНАЧ(A1;B1;C1;D1)",
+      I1: "=SUM(A2:A3;B1)",
+      J1: "=AVERAGE(A1+0;B1)",
+      K1: "=AVERAGE(A1;C1)"
+    });
+    expect(at("E1")?.value).toBe(1);
+    expect(at("F1")?.value).toBe(1);
+    expect(at("G1")?.value).toBe(100);
+    expect(at("H1")?.value).toBe(50);
+    expect(at("I1")?.value).toBe(100);
+    expect(at("J1")?.value).toBe(50);
+    expect(at("K1")?.error).toBe(true);
+  });
   it("складывает клетки и диапазоны", () => {
     const at = grid({
       A1: "Хлеб",

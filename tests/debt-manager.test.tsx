@@ -46,16 +46,51 @@ describe("DebtManager", () => {
 
     await user.click((await screen.findAllByRole("button", { name: "Добавить долг" }))[0]);
     await user.type(await screen.findByRole("textbox"), "Ипотека");
+    await user.selectOptions(screen.getByLabelText("Валюта"), "USD");
     await user.type((await screen.findAllByRole("spinbutton"))[0], "2000000");
     await user.click(screen.getByRole("button", { name: "Сохранить" }));
 
     await waitFor(() =>
       expect(apiClientMock.post).toHaveBeenCalledWith(
         "/debts",
-        expect.objectContaining({ name: "Ипотека", balance: "2000000" })
+        expect.objectContaining({ name: "Ипотека", balance: "2000000", currency: "USD" })
       )
     );
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("reopens a settled debt from the edit form without changing its currency", async () => {
+    const user = userEvent.setup();
+    const data: LiabilitiesPageData = {
+      ...emptyData,
+      liabilities: [{
+        id: "loan", name: "Loan", kind: "LOAN", balance: 1200, originalAmount: 1200,
+        interestRate: 0, minPayment: 1200, progress: 0, currency: "USD",
+        settledAt: "2026-02-02"
+      }]
+    };
+    apiClientMock.get.mockResolvedValue(data);
+    renderWithConfirm(<DebtManager data={data} />);
+    await user.click(await screen.findByRole("button", { name: "Редактировать обязательство" }));
+    expect(await screen.findByLabelText("Валюта")).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /Погашен/ }));
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() => expect(apiClientMock.put).toHaveBeenCalledWith(
+      "/debts", expect.objectContaining({ id: "loan", settled: "false" })
+    ));
+  });
+
+  it("requires a positive payment and a due day only for automatic posting", async () => {
+    const user = userEvent.setup();
+    renderWithConfirm(<DebtManager data={emptyData} />);
+    await user.click((await screen.findAllByRole("button", { name: "Добавить долг" }))[0]);
+    const payment = await screen.findByLabelText("Платёж в месяц");
+    const day = screen.getByLabelText("День платежа");
+    expect(day).not.toBeRequired();
+    await user.click(screen.getByRole("checkbox", { name: /Проводить платёж автоматически/ }));
+    expect(day).toBeRequired();
+    expect(payment).toBeRequired();
+    expect(payment).toHaveAttribute("min", "0.01");
   });
 
   it("renders a payoff estimate for an existing liability", async () => {

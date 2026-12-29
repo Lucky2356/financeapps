@@ -34,7 +34,8 @@ import { matchRule } from "@/lib/categorization-rules";
 import { suggestCategoryId } from "@/lib/category-suggest";
 import type { TransactionsPageData } from "@/lib/data";
 import { formatInputDate } from "@/lib/format";
-import { displayDescription } from "@/lib/transactions/transfers";
+import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
+import { displayDescription, isTransfer } from "@/lib/transactions/transfers";
 import { useI18n } from "@/lib/i18n/context";
 
 export function TransactionDialog({
@@ -44,6 +45,7 @@ export function TransactionDialog({
   transaction,
   pending,
   onSubmit,
+  onRepeat,
   onRefsReload
 }: {
   title: string;
@@ -51,10 +53,11 @@ export function TransactionDialog({
   data: TransactionsPageData;
   transaction?: TransactionsPageData["transactions"][number];
   pending?: boolean;
+  onRepeat?: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onRefsReload?: () => Promise<void>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const type = transaction?.type ?? "EXPENSE";
   const [selectedType, setSelectedType] = useState(type);
   const matchingCategories = useMemo(
@@ -262,6 +265,16 @@ export function TransactionDialog({
           ) : null}
         </div>
         <DialogFooter>
+          {transaction && onRepeat && !isTransfer(transaction) && !transaction.investmentSale && !transaction.liabilityId && !transaction.splitGroupId && !transaction.original && data.accounts.some(a => a.id === transaction.account.id) && (
+            <Button type="button" variant="outline" disabled={pending} onClick={() => {
+              onRepeat();
+              requestAnimationFrame(() => requestQuickAdd({
+                type: transaction.type,
+                prefill: { amount: transaction.amount, description: transaction.description ?? "",
+                  date: formatInputDate(new Date()), categoryId: transaction.category.id, accountId: transaction.account.id }
+              }));
+            }}>{locale === "en" ? "Repeat today" : "Повторить сегодня"}</Button>
+          )}
           <Button type="submit" disabled={pending}>
             {pending ? t("tx.dialog.saving") : transaction ? t("common.save") : t("common.add")}
           </Button>

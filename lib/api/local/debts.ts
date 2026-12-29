@@ -1,4 +1,6 @@
 import { instalment } from "@/lib/debts/instalment";
+import { debtLabels } from "@/lib/debts/labels";
+import { displayLocale } from "@/lib/i18n/display-locale";
 // Долги: запись кредита или займа, платёж, автоплатежи и страница «Долги».
 
 import type { LiabilitiesPageData } from "@/lib/data";
@@ -61,6 +63,10 @@ export function upsertLiability(state: LocalState, body: unknown, method: "POST"
   ) as LiabilityRow["kind"];
   const balance = debtAmount(input.balance);
   const dueDayRaw = Number(input.dueDay);
+  const validDay = Number.isInteger(dueDayRaw) && dueDayRaw >= 1 && dueDayRaw <= 31;
+  const minPayment = debtAmount(input.minPayment);
+  const autoPay = String(input.autoPay) === "true";
+  if (autoPay && (!validDay || !minPayment)) throw new Error(debtLabels(displayLocale()).schedule);
   if (input.paymentCategoryId && input.paymentCategoryId !== existing?.paymentCategoryId &&
       !state.categories.some((item) => item.id === input.paymentCategoryId && item.kind === "EXPENSE"))
     throw new Error(apiText("api.debt.link"));
@@ -72,15 +78,13 @@ export function upsertLiability(state: LocalState, body: unknown, method: "POST"
     balance,
     originalAmount: Math.max(debtAmount(input.originalAmount), balance),
     interestRate: debtRate(input.interestRate),
-    minPayment: debtAmount(input.minPayment),
-    ...(Number.isInteger(dueDayRaw) && dueDayRaw >= 1 && dueDayRaw <= 31
-      ? { dueDay: dueDayRaw }
-      : {}),
+    minPayment,
+    ...(validDay ? { dueDay: dueDayRaw } : {}),
     currency: isSupportedCurrency(input.currency ?? "") ? input.currency : existing?.currency ?? state.currency,
     // Auto-payment settings (v5). Keep lastPaidMonth from the existing record
     // so editing a liability never re-opens an already posted month.
     // FormData sends the checkbox value as the string "true" when ticked.
-    autoPay: String(input.autoPay) === "true",
+    autoPay,
     ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
     ...(input.paymentCategoryId ? { paymentCategoryId: input.paymentCategoryId } : {}),
     ...(existing?.lastPaidMonth ? { lastPaidMonth: existing.lastPaidMonth } : {}),

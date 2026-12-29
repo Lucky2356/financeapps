@@ -1,6 +1,9 @@
 "use client";
 
 import { SlidersHorizontal } from "lucide-react";
+import { toast } from "sonner";
+import { apiClient } from "@/lib/api/client";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 import { MenuSectionRows } from "@/components/settings/menu-sections";
 import type {
@@ -18,7 +21,7 @@ import {
 import type { DevicePreferences } from "@/components/settings/settings-form/use-device-preferences";
 import { Segmented } from "@/components/ui/segmented";
 import { SelectItem } from "@/components/ui/select";
-import { currencyLabel, SUPPORTED_CURRENCIES, type CurrencyCode } from "@/lib/currency";
+import { convert, currencyLabel, SUPPORTED_CURRENCIES, type CurrencyCode } from "@/lib/currency";
 import type { AccountsPageData } from "@/lib/data";
 import { useI18n } from "@/lib/i18n/context";
 import {
@@ -55,6 +58,29 @@ export function generalSection(t: Translate, props: GeneralSectionProps): Sectio
 
 function GeneralSection({ settings, persist, prefs, accounts }: GeneralSectionProps) {
   const { t, locale, setLocale } = useI18n();
+  const confirm = useConfirm();
+  async function changeCurrency(currency: CurrencyCode) {
+    if (currency === settings.currency) return;
+    try {
+      const { currency: from, currencyRates } = await apiClient.get("/import");
+      if (!from || !currencyRates || from !== settings.currency) {
+        toast.error(t("set.saveError"));
+        return;
+      }
+      const rate = convert(1, from, currency, currencyRates);
+      const exchange = `1 ${from} = ${rate.toLocaleString(locale, { maximumSignificantDigits: 10 })} ${currency}`;
+      const en = locale === "en";
+      if (await confirm({
+        title: en ? "Change the book currency?" : "Сменить валюту книги?",
+        description: en
+          ? `${exchange}. Plans, limits, goals and capital history will be converted at the saved rate. Account currencies stay unchanged.`
+          : `${exchange}. Планы, лимиты, цели и история капитала будут пересчитаны по сохранённому курсу. Валюты счетов не изменятся.`,
+        confirmLabel: en ? "Convert" : "Пересчитать"
+      })) await persist({ currency }, { expectedBase: from, expectedRate: rate });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("set.saveError"));
+    }
+  }
   const {
     homeTransfers,
     setHomeTransfers,
@@ -76,7 +102,7 @@ function GeneralSection({ settings, persist, prefs, accounts }: GeneralSectionPr
           label={t("set.currency")}
           help={t("set.help.currency")}
           value={settings.currency}
-          onValueChange={(value) => void persist({ currency: value as CurrencyCode })}
+          onValueChange={(value) => void changeCurrency(value as CurrencyCode)}
         >
           {SUPPORTED_CURRENCIES.map((item) => (
             <SelectItem key={item.code} value={item.code}>

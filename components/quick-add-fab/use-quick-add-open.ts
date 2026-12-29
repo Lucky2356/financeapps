@@ -159,6 +159,7 @@ export function useQuickAddOpen({
     // месте, человеку остаётся проверить категорию и нажать «Добавить».
     const prefill = request.prefill;
     if (prefill) {
+      form.setEntryCurrency(prefill.currency ?? "");
       const written = String(prefill.amount);
       setAmount(written);
       setDescription(prefill.description);

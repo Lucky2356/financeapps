@@ -71,6 +71,9 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
     </Select>
   );
   const lines = data.expense.filter((line) => line.a > 0 || line.b > 0);
+  const delta = data.totals.expenseA - data.totals.expenseB;
+  const driver = lines.filter((line) => line.change * delta > 0)
+    .sort((left, right) => Math.abs(right.change) - Math.abs(left.change))[0];
 
   return (
     <Card data-testid="compare-months" id="compare-months" tabIndex={-1} className="scroll-mt-24">
@@ -95,6 +98,12 @@ export function CompareMonthsCard({ currency }: { currency: string }) {
             <span className="text-muted-foreground"> · {t("cmp.asOf", { day: data.asOfDay })}</span>
           ) : null}
         </p>
+        {driver && data.a === a && data.b === b && (
+          <p className="text-sm [overflow-wrap:anywhere]" aria-live="polite">
+            {locale === "en" ? (delta > 0 ? "Largest increase" : "Largest decrease") : (delta > 0 ? "Больше всего выросли расходы" : "Больше всего сократились расходы")}
+            {" · "}<b>{driver.category}</b>{" · "}{driver.change > 0 ? "+" : ""}{money(driver.change)}
+          </p>
+        )}
         {lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("cmp.empty")}</p>
         ) : (

@@ -16,6 +16,8 @@
 // правится в окне: в клетку шириной в палец формулу не напечатать.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { checkText } from "./check-text";
+import { Button } from "@/components/ui/button";
 
 import { cellBarInfo } from "@/components/sheet/budget-sheet/cell-bar-info";
 import { SheetColumnDialog } from "@/components/sheet/budget-sheet/column-dialog-host";
@@ -69,6 +71,9 @@ export function BudgetSheet({ sheetId = "main" }: { sheetId?: string }) {
     save,
     act,
     undoLast,
+    canUndo,
+    canRedo,
+    resetHistory,
     addMonthsAfter,
     copyFromPrevious,
     clearWholeMonth,
@@ -245,6 +250,21 @@ export function BudgetSheet({ sheetId = "main" }: { sheetId?: string }) {
         addMonthsAfter={addMonthsAfter}
         exportCsv={() => exportCsv(display, computed.rows, words)}
       />
+      {(canUndo || canRedo) && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={!canUndo} onClick={() => undoLast()}>
+            {t("wb.undo")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!canRedo}
+            onClick={() => undoLast(true)}
+          >
+            {checkText(locale).redo}
+          </Button>
+        </div>
+      )}
 
       {helpOpen ? (
         <SheetHelp
@@ -410,6 +430,7 @@ export function BudgetSheet({ sheetId = "main" }: { sheetId?: string }) {
         categories={categories}
         hasSheet
         onImported={async () => {
+          resetHistory();
           await Promise.all([reload(), reloadRefs()]);
         }}
       />

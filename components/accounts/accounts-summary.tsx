@@ -14,7 +14,7 @@ import { useI18n } from "@/lib/i18n/context";
 // kind of account it sits in. Reads its own copy of the page data because the
 // static export ships an empty server snapshot.
 export function AccountsSummary({ data }: { data: AccountsPageData }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // Пока первое чтение не вернулось — заглушки вместо «0 ₽» (см. HeroCard).
   const { data: pageData, ready } = useApiPageData(data, "/accounts");
   const loading = !ready;
@@ -74,6 +74,14 @@ export function AccountsSummary({ data }: { data: AccountsPageData }) {
         value={formatCurrency(pageData.totalBalance, currency)}
         caption={t("acc.hero.caption", { count: pageData.accounts.length })}
       />
+      {ready && pageData.accounts.length > 0 && (
+        <dl className="grid gap-3 rounded-xl bg-card p-4 sm:grid-cols-3">
+          {[[locale === "en" ? "Cash and cards" : "Наличные и карты", sumOf(["CASH","DEBIT_CARD"])],
+            [t("accountType.SAVINGS"), sumOf(["SAVINGS"])],
+            [locale === "en" ? "Brokerage cash" : "Деньги у брокера", sumOf(["BROKERAGE"])]
+          ].map(([label, amount]) => <div key={label} className="min-w-0"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{formatCurrency(Number(amount), currency)}</dd></div>)}
+        </dl>
+      )}
       <details className="group rounded-xl bg-card px-4 open:pb-3">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium">
           {t("acc.grouped")} <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />

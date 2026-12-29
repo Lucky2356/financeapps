@@ -254,13 +254,13 @@ describe("слияние книг", () => {
     });
 
     it("настройку берёт тот, кто её менял", () => {
-      const base: Book = { theme: "system", currency: "RUB", transactions: [] };
-      const mine: Book = { theme: "dark", currency: "RUB", transactions: [] };
-      const theirs: Book = { theme: "system", currency: "USD", transactions: [] };
+      const base: Book = { theme: "system", density: "comfortable", transactions: [] };
+      const mine: Book = { theme: "dark", density: "comfortable", transactions: [] };
+      const theirs: Book = { theme: "system", density: "compact", transactions: [] };
 
       const { state } = mergeBooks(base, mine, theirs);
       expect(state.theme).toBe("dark");
-      expect(state.currency).toBe("USD");
+      expect(state.density).toBe("compact");
     });
 
     it("обе стороны меняли одну настройку — берётся чужая, и обе сойдутся", () => {

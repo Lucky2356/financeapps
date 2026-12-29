@@ -56,6 +56,29 @@ beforeEach(() => {
 });
 
 describe("строка формулы и выбор клетки", () => {
+  it("отмена и повтор работают вместе и новая правка сбрасывает повтор", async () => {
+    render(
+      <I18nProvider>
+        <FreeSheet sheetId="s1" onChanged={() => undefined} />
+      </I18nProvider>
+    );
+    const grid = screen.getByTestId("free-grid");
+    const bar = screen.getByTestId("free-formula-bar");
+    function type(value: string) {
+      fireEvent.pointerDown(cell("A1"), { button: 0 });
+      fireEvent.change(bar, { target: { value } });
+      fireEvent.keyDown(bar, { key: "Enter" });
+    }
+    type("=100/3");
+    fireEvent.keyDown(grid, { code: "KeyZ", ctrlKey: true });
+    expect(cell("A1")).toHaveTextContent("");
+    fireEvent.keyDown(grid, { code: "KeyY", ctrlKey: true });
+    expect(cell("A1")).toHaveTextContent("33,33");
+    fireEvent.click(screen.getByTestId("free-undo"));
+    type("10");
+    expect(screen.getByTestId("free-redo")).toBeDisabled();
+    expect(cell("A1")).toHaveTextContent("10");
+  });
   it("Enter в строке формулы пишет один раз, и следующая правка клетки сохраняется", async () => {
     render(
       <I18nProvider>

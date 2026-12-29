@@ -84,7 +84,7 @@ export function TransactionTable({
                 <DayHeader desktop group={dayStarts.get(transaction.id)!} />
               </TableCell></TableRow>
             )}
-            <TableRow className={cn(dayStarts.has(transactions[index + 1]?.id ?? "") && "border-0", isJustAdded(transaction) && "flash-new")}>
+            <TableRow data-ledger-row={transaction.id} className={cn(dayStarts.has(transactions[index + 1]?.id ?? "") && "border-0", isJustAdded(transaction) && "flash-new")}>
               <TableCell>
                 <input
                   type="checkbox"

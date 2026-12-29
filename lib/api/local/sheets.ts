@@ -60,7 +60,14 @@ export type SheetTab = { id: string; name: string; kind: SheetKind };
 export type FreeSheetData = {
   rows: number;
   cols: number;
-  cells: Array<{ r: number; c: number; input: string; value: number | null; error: boolean }>;
+  cells: Array<{
+    r: number;
+    c: number;
+    input: string;
+    value: number | null;
+    error: boolean;
+    cycle?: boolean;
+  }>;
 };
 
 export type WorkbookPage = {
@@ -224,7 +231,14 @@ export function readFree(state: BookState, sheetId: string): FreeSheetData {
     cells: cells
       .map((cell) => {
         const value = shown.get(`${cell.r}|${cell.c}`) ?? { value: null, error: false };
-        return { r: cell.r, c: cell.c, input: cell.input, value: value.value, error: value.error };
+        return {
+          r: cell.r,
+          c: cell.c,
+          input: cell.input,
+          value: value.value,
+          error: value.error,
+          ...(value.text === "cycle" ? { cycle: true } : {})
+        };
       })
       .sort((a, b) => a.r - b.r || a.c - b.c)
   };
@@ -242,7 +256,7 @@ export function freeValue(input: string): { value: number | null; error: boolean
   if (!text.startsWith("=") && (!looksLikeMath || looksLikeTextNumber(text))) {
     return { value: null, error: false };
   }
-  const result = evaluate(text);
+  const result = evaluate(text, []);
   if (!result) return { value: null, error: false };
   if (result.ok) return { value: result.value, error: false };
   return { value: null, error: text.startsWith("=") };

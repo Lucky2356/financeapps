@@ -1,4 +1,6 @@
 import { unpaidForMonth } from "@/lib/debts/auto-pay";
+import { debtLabels } from "@/lib/debts/labels";
+import { paymentCurrency } from "@/lib/format";
 import type { TransactionType } from "@/types/enums";
 import { addDays, differenceInCalendarDays, format, isAfter, isBefore, startOfDay } from "date-fns";
 import { enUS, ru } from "date-fns/locale";
@@ -53,7 +55,7 @@ export class CashflowForecastService {
     const events = [
       ...this.buildEvents(input.recurringTransactions, today, horizon),
       ...this.buildInterestEvents(input.accounts, today, horizonDays, locale, input.interestAccruals),
-      ...this.buildDebtEvents(input.liabilities ?? [], today, horizon, locale)
+      ...this.buildDebtEvents(input.liabilities ?? [], input.accounts, today, horizon, locale)
     ].sort((left, right) => new Date(left.date).getTime() - new Date(right.date).getTime());
     const points = this.buildPoints(startingBalance, events, today, horizonDays, dfLocale);
     const plannedIncome30d = this.sumEvents(events, "INCOME", 30, today);
@@ -80,6 +82,7 @@ export class CashflowForecastService {
       events,
       warnings: this.buildWarnings(
         {
+          currency: input.currency,
           startingBalance,
           forecast30dBalance,
           forecast90dBalance,
@@ -175,11 +178,13 @@ export class CashflowForecastService {
   /** Forecasting a payment never posts it to an account. */
   private buildDebtEvents(
     liabilities: LiabilityRow[],
+    accounts: AccountRow[],
     today: Date,
     horizon: Date,
     locale: Locale
   ): ForecastEvent[] {
     const title = translate(locale, "forecast.debtEvent");
+    const names = new Map(accounts.map((account) => [account.id, account.name]));
     const events: ForecastEvent[] = [];
 
     for (const liability of liabilities) {
@@ -217,7 +222,7 @@ export class CashflowForecastService {
           amount,
           type: "EXPENSE" as TransactionType,
           category: title,
-          account: liability.name
+          account: names.get(liability.paymentAccountId ?? "") ?? debtLabels(locale).noAccount
         });
       }
     }
@@ -275,6 +280,7 @@ export class CashflowForecastService {
 
   private buildWarnings(
     input: {
+      currency: string;
       startingBalance: number;
       forecast30dBalance: number;
       forecast90dBalance: number;
@@ -292,7 +298,7 @@ export class CashflowForecastService {
     const t = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
     const warnings: ForecastData["warnings"] = [];
     const firstNegativeEvent = input.startingBalance < 0
-      ? { date: storedTransactionDate(input.today) }
+      ? { date: storedTransactionDate(input.today), balance: input.startingBalance }
       : this.findFirstNegativeBalance(input.startingBalance, input.events);
     const monthlyGoalPressure = input.goals.reduce(
       (sum, goal) => {
@@ -306,10 +312,10 @@ export class CashflowForecastService {
     if (firstNegativeEvent) {
       warnings.push({
         id: "negative-balance",
-        title: t("svc.fc.negBalance.title"),
+        title: t("svc.fc.negBalance.title") + " · " + format(dayAsLocalDate(firstNegativeEvent.date), "d MMMM", { locale: dfLocale }),
         description: t("svc.fc.negBalance.desc", {
           date: format(dayAsLocalDate(firstNegativeEvent.date), "d MMMM", { locale: dfLocale })
-        }),
+        }) + " " + debtLabels(locale).shortage + " " + paymentCurrency(-firstNegativeEvent.balance, input.currency) + ".",
         severity: "CRITICAL"
       });
     }
@@ -361,7 +367,7 @@ export class CashflowForecastService {
     for (const event of events) {
       if (event.type === "INCOME") balance = roundMoney(balance + event.amount);
       if (event.type === "EXPENSE") balance = roundMoney(balance - event.amount);
-      if (balance < 0) return event;
+      if (balance < 0) return { date: event.date, balance };
     }
 
     return null;

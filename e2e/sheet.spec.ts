@@ -48,6 +48,14 @@ test.describe("ПК", () => {
     // Ctrl+Z — как было.
     await page.keyboard.press("Control+z");
     await expect(cell(page, "2026-09", "total")).toHaveText("59 984");
+    await page.keyboard.press("Control+y");
+    await expect(cell(page, "2026-09", "total")).toHaveText("54 984");
+    await page.keyboard.press("Control+z");
+    await expect(cell(page, "2026-09", "total")).toHaveText("59 984");
+    await page.keyboard.press("Control+Shift+z");
+    await expect(cell(page, "2026-09", "total")).toHaveText("54 984");
+    await page.keyboard.press("Control+z");
+    await expect(cell(page, "2026-09", "total")).toHaveText("59 984");
 
     // Вставка блока из Excel в выделенное место.
     await cell(page, "2026-10", "Подписки").click();

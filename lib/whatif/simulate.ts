@@ -1,4 +1,5 @@
 import { roundMoney as round } from "@/lib/utils";
+import type { PaymentStep } from "@/lib/debts/payment-steps";
 
 // «Что если»: как крупная покупка или кредит скажутся на деньгах — до покупки.
 //
@@ -19,6 +20,7 @@ export type WhatIfBase = {
   avgExpense: number;
   /** Платежи по долгам в месяц, уже идущие. */
   debtPayments: number;
+  debtSchedule?: PaymentStep[];
   /** Сколько месяцев подушки человек себе поставил целью. */
   cushionTarget: number;
   goals: Array<{
@@ -130,12 +132,16 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   const cushionAfter = cushion(Math.max(0, savingsAfter), perMonth + payment);
 
   const start = base.liquid + base.savings;
-  const pathBefore: number[] = [];
-  const pathAfter: number[] = [];
-  for (let month = 0; month <= HORIZON; month += 1) {
-    pathBefore.push(round(start + freeBefore * month));
+  const pathBefore: number[] = [round(start)];
+  const pathAfter: number[] = [round(start - upfront)];
+  const schedule = base.debtSchedule ?? [{ offset: 0, amount: base.debtPayments }];
+  let step = 0;
+  for (let month = 1; month <= HORIZON; month += 1) {
+    if (schedule[step + 1]?.offset === month - 1) step++;
+    const free = round(base.avgIncome - base.avgExpense - schedule[step].amount);
+    pathBefore.push(round(pathBefore[month - 1] + free));
     const paid = cumulative[Math.min(month, cumulative.length - 1)];
-    pathAfter.push(round(start - upfront + freeBefore * month - paid));
+    pathAfter.push(round(pathBefore[month] - upfront - paid));
   }
 
   // На цели идёт то, что остаётся; не хватает — взносы урезаются поровну. И до
@@ -145,22 +151,34 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   const planned = base.goals.reduce((sum, goal) => sum + Math.max(0, goal.monthly), 0);
   const scaleOf = (free: number) =>
     planned > 0 && free < planned ? Math.max(0, free) / planned : planned > 0 ? 1 : 0;
-  const scaleBefore = scaleOf(freeBefore);
-  const scaleAfter = scaleOf(freeAfter);
+  // Combine changes in the old debts with the actual (rounded) payments
+  // of the proposed loan. Beyond the last change we can extrapolate directly.
+  const offsets = new Set(schedule.map(row => row.offset));
+  for (let i = 1; i < cumulative.length; i++) offsets.add(i);
+  step = 0;
+  const spans = [...offsets].sort((a, b) => a - b).map((offset, index, list) => {
+    if (schedule[step + 1]?.offset === offset) step++;
+    const free = round(base.avgIncome - base.avgExpense - schedule[step].amount);
+    const due = offset + 1 < cumulative.length ? round(cumulative[offset + 1] - cumulative[offset]) : 0;
+    return { offset, length: (list[index + 1] ?? Infinity) - offset,
+      before: scaleOf(free), after: scaleOf(round(free - due)), free, due };
+  });
+  function reach(goal: WhatIfBase["goals"][number], mode: "before" | "after") {
+    let saved = goal.saved;
+    for (const span of spans) {
+      const contribution = goal.monthly * span[mode];
+      const count = monthsToGoal(goal.target, saved, contribution);
+      if (count !== null && count <= span.length) return span.offset + count;
+      if (!Number.isFinite(span.length)) break;
+      saved += contribution * span.length;
+    }
+    return null;
+  }
   const goals = base.goals.map((goal) => ({
     id: goal.id,
     title: goal.title,
-    before: monthsToGoal(goal.target, goal.saved, goal.monthly * scaleBefore),
-    after: (() => {
-      const first = monthsToGoal(goal.target, goal.saved, goal.monthly * scaleAfter);
-      if (!credit || (first !== null && first <= months)) return first;
-      const rest = monthsToGoal(
-        goal.target,
-        goal.saved + goal.monthly * scaleAfter * months,
-        goal.monthly * scaleBefore
-      );
-      return rest === null ? null : months + rest;
-    })()
+    before: reach(goal, "before"),
+    after: reach(goal, "after")
   }));
 
   const reasons: WhatIfResult["reasons"] = [];
@@ -176,9 +194,10 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
       vars: { short: -remaining }
     });
   }
-  if (freeAfter < 0 && principal > 0) {
+  const gap = spans.reduce((max, span) => span.due > 0 ? Math.max(max, span.due - span.free) : max, 0);
+  if (gap > 0 && principal > 0) {
     verdict = "danger";
-    reasons.push({ key: "wi.reason.negative", vars: { gap: round(-freeAfter) } });
+    reasons.push({ key: "wi.reason.negative", vars: { gap: round(gap) } });
   } else if (freeBefore < 0) {
     // Уже существующий дефицит не мешает оплатить разовую покупку.
     reasons.push({ key: "wi.reason.existing", vars: { gap: -freeBefore } });

@@ -58,6 +58,10 @@ export function BudgetManager({
   // date is the only one that means anything here.
   const [ownMonth, setOwnMonth] = useState(() => format(new Date(), "yyyy-MM"));
   const selectedMonth = month ?? ownMonth;
+  const today = new Date();
+  const daysLeft = selectedMonth === format(today, "yyyy-MM")
+    ? new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() - today.getDate() + 1
+    : 0;
   const apiPath = `/budgets?month=${selectedMonth}` as const;
   const { data: pageData, reload } = useApiPageData(data, apiPath);
 
@@ -267,6 +271,7 @@ export function BudgetManager({
                   </TableCell>
                   <TableCell>
                     <BudgetForm
+                      daysLeft={daysLeft}
                       budget={budget}
                       currency={pageData.currency}
                       onSave={saveLimit}
@@ -323,6 +328,7 @@ export function BudgetManager({
               </div>
               <div className="mt-3">
                 <BudgetForm
+                  daysLeft={daysLeft}
                   budget={budget}
                   currency={pageData.currency}
                   onSave={saveLimit}
@@ -339,12 +345,14 @@ export function BudgetManager({
 }
 
 function BudgetForm({
+  daysLeft,
   budget,
   currency,
   onSave,
   onReset,
   onToggleRollover
 }: {
+  daysLeft: number;
   budget: BudgetsPageData["budgets"][number];
   currency: string;
   onSave: (categoryId: string, limit: number) => void;
@@ -454,14 +462,19 @@ function BudgetForm({
       {left !== null ? (
         <p
           className={cn(
-            "text-xs tabular-nums",
-            left < 0 ? "font-medium text-destructive" : "text-muted-foreground"
+            "text-sm font-medium tabular-nums [overflow-wrap:anywhere]",
+            left < 0 ? "text-destructive" : "text-foreground"
           )}
           data-testid="limit-left"
         >
           {left < 0
             ? t("bud.overBy", { amount: paymentCurrency(-left, currency) })
             : t("bud.leftAmount", { amount: paymentCurrency(left, currency) })}
+          {daysLeft > 0 && left > 0 && (
+            <span className="block text-xs font-normal text-muted-foreground" data-testid="limit-daily">
+              {t("bud.tile.perDay")} · {paymentCurrency(Math.floor(Math.round(left * 100) / daysLeft) / 100, currency)}
+            </span>
+          )}
         </p>
       ) : showSuggestion ? (
         <button

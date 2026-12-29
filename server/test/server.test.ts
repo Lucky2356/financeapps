@@ -118,6 +118,7 @@ async function restart(options: Partial<Parameters<typeof createApp>[0]>): Promi
 }
 
 describe("служба", () => {
+  let historyFolder: string | undefined;
   // Служба поднимается заново на каждую проверку. Дороже, чем чистить базу
   // между ними, и честнее: счётчики частоты живут в памяти службы, и проверка,
   // израсходовавшая попытки, тихо ломала бы следующую — причём ломала бы
@@ -131,6 +132,11 @@ describe("служба", () => {
 
   afterEach(async () => {
     await app.stop();
+    // SQLite keeps the DB open until stop. Windows rejects earlier cleanup.
+    if (historyFolder) {
+      rmSync(historyFolder, { recursive: true, force: true, maxRetries: 3 });
+      historyFolder = undefined;
+    }
   });
 
   describe("журнал", () => {
@@ -668,10 +674,7 @@ describe("служба", () => {
 
     beforeEach(() => {
       folder = mkdtempSync(join(tmpdir(), "financeapps-history-"));
-    });
-
-    afterEach(() => {
-      rmSync(folder, { recursive: true, force: true });
+      historyFolder = folder;
     });
 
     /** Поднять службу на той же базе — после того, как её остановили. */

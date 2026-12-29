@@ -41,7 +41,7 @@ const TONE: Record<Allowance["status"], string> = {
 };
 
 export function DailyAllowanceCard({ currency }: { currency: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { data } = useApiPageData(EMPTY, "/allowance");
   const [open, setOpen] = useState(false);
 
@@ -97,6 +97,7 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
           )}
         />
       </button>
+      {!open && data.upcoming > 0 && <p className="px-4 pb-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">{locale === "en" ? "Upcoming payments" : "Предстоящие платежи"} · <span className="font-medium tabular-nums text-foreground">{money(data.upcoming)}</span></p>}
       <Expand open={open}>
         <CardContent className="space-y-3 border-t pt-3">
           {over ? (

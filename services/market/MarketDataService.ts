@@ -50,5 +50,5 @@ export interface MarketDataService {
   updateMarketPrices(): Promise<void>;
   // Search the full exchange universe by ticker or name (for adding anything
   // listed). `kind` narrows the search to one type of asset.
-  searchSecurities(query: string, limit?: number, kind?: AssetKind): Promise<MarketSecurity[]>;
+  searchSecurities(query: string, limit?: number, kind?: AssetKind, reportFailure?: boolean): Promise<MarketSecurity[]>;
 }

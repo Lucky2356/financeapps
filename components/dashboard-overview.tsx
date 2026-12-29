@@ -115,6 +115,7 @@ export function DashboardOverview({
 
   return (
     <section className="space-y-2 sm:space-y-3">
+      {afterCapital}
       {/* The one painted card in the app — the home screen's privilege. */}
       <div className="relative">
       <HeroCard
@@ -140,7 +141,6 @@ export function DashboardOverview({
         </div>
       </Expand>
       </div>
-      {afterCapital}
       <StatGrid title={t("dash.widget.overview")} actions={reportLinks}>
         {tiles.map((tile) => (
           <StatTile

@@ -41,8 +41,8 @@ const script = "routes-" + buildId + ".js";
 const routes = {};
 const pages = [];
 const decoder = new TextDecoder("utf-8", { fatal: true });
-function add(path) {
-  routes["/" + path] = decoder.decode(readFileSync(join(root, path)));
+function add(path, key = path) {
+  routes["/" + key] = decoder.decode(readFileSync(join(root, path)));
 }
 
 // Paths in the export are URL paths, including on the Windows runner.
@@ -54,8 +54,19 @@ for (const source of readdirSync("app", { recursive: true })) {
   pages.push(home ? "/" : "/" + page);
   add(page + ".txt");
   const prefix = home ? "" : page + "/";
-  for (const file of readdirSync(join(root, prefix))) {
-    if (file.startsWith("__next.") && file.endsWith(".txt")) add(prefix + file);
+  for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
+    const file = entry.name;
+    if (!file.startsWith("__next.")) continue;
+    if (file.endsWith(".txt")) add(prefix + file);
+    else if (entry.isDirectory()) {
+      // Windows export emits __next.accounts/__PAGE__.txt while Next
+      // requests __next.accounts.__PAGE__.txt on every platform.
+      for (const child of readdirSync(join(root, prefix, file), { recursive: true })) {
+        if (!child.endsWith(".txt")) continue;
+        const segment = child.replaceAll("\\", "/");
+        add(prefix + file + "/" + segment, prefix + file + "." + segment.replaceAll("/", "."));
+      }
+    }
   }
 }
 if (!routes["/index.txt"] || !routes["/transactions.txt"]) throw new Error("Incomplete export");

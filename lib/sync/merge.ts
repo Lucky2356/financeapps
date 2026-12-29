@@ -27,6 +27,9 @@
 // видна, и её удалят второй раз за секунду; пропавшая правка не видна никак.
 
 import { checkMoneyMerge } from "@/lib/sync/check-money-merge";
+import { getClientLocale } from "@/lib/i18n/client-locale";
+import { MergeBlockedError } from "@/lib/sync/merge-blocked";
+import { isSupportedCurrency } from "@/lib/currency";
 import { combinePurchases } from "@/lib/sync/portfolio-merge";
 import { checkUnbasedSales, reconcileSales } from "@/lib/sync/reconcile-sales";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
@@ -402,6 +405,17 @@ function mergeNested(base: Book | null, mine: Book, theirs: Book, conflicts: Row
  * не деньги; строки, где лежат деньги, разбираются выше и по-другому.
  */
 export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeReport {
+  // Plans and limits are bare amounts in the book's base currency. Never
+  // merge their rows independently of a concurrent currency change.
+  const local = mine.currency;
+  const remote = theirs.currency;
+  if (typeof local === "string" && typeof remote === "string" && local !== remote) {
+    const pair = isSupportedCurrency(local) && isSupportedCurrency(remote)
+      ? ` (${local} / ${remote})` : "";
+    throw new MergeBlockedError(getClientLocale() === "en"
+      ? `Different base currencies${pair}. Sync paused. Both copies are kept. Save a backup on each device. In Settings, choose the same currency, confirm the conversion rate and retry sync.`
+      : `Разные валюты книг${pair}. Синхронизация приостановлена, обе версии сохранены. Сделайте копию на каждом устройстве. В настройках выберите одинаковую валюту, подтвердите курс пересчёта и повторите синхронизацию.`);
+  }
   const conflicts: RowConflict[] = [];
   if (!base) checkUnbasedSales(mine, theirs);
   const inputs = checkMoneyMerge(base, mine, theirs);

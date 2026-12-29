@@ -173,10 +173,10 @@ export function QuickAddFab({
               canTransfer={activeAccounts.length >= 2}
             />
 
-            <form id="quick-entry" onSubmit={handleSubmit} className="grid min-w-0 gap-2">
+            <form id="quick-entry" onSubmit={handleSubmit} className="quick-entry-grid grid min-w-0 gap-2">
               <div className="space-y-2">
                 <Label htmlFor="fab-amount">{t("common.amount")}</Label>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                <div className="quick-amount-row grid items-center gap-2">
                 <AmountInput
                   id="fab-amount"
                   name="amount"

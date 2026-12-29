@@ -56,6 +56,11 @@ export function updateSettings(state: LocalState, body: unknown) {
   // { theme }) does not reset every other setting to its default.
   const raw = (body ?? {}) as Record<string, unknown>;
   const input = toFormObject(body);
+  if (input.currency && raw.expectedRate !== undefined &&
+      (raw.expectedBase !== state.currency ||
+       Number(raw.expectedRate) !== convert(1, state.currency, input.currency, ratesOf(state)))) {
+    throw new Error(apiText("api.edit.stale"));
+  }
   if (raw.demoMode !== undefined) {
     state.demoMode = raw.demoMode === true || raw.demoMode === "true" || raw.demoMode === "on";
   }

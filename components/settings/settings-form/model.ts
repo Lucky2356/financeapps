@@ -56,7 +56,10 @@ export function toEditable(data: SettingsPageData): EditableSettings {
 }
 
 /** Автосохранение настройки: применить сразу и записать (см. useEditableSettings). */
-export type Persist = (patch: Partial<EditableSettings>) => Promise<void>;
+export type Persist = (
+  patch: Partial<EditableSettings>,
+  conversion?: { expectedBase: string; expectedRate: number }
+) => Promise<void>;
 
 /** Перевод строки по ключу — тот же `t`, что отдаёт useI18n. */
 export type Translate = ReturnType<typeof useI18n>["t"];

@@ -554,7 +554,7 @@ export class MoexMarketDataProvider implements MarketDataService {
     return rows;
   }
 
-  async searchSecurities(query: string, limit = 20, kind?: AssetKind): Promise<MarketSecurity[]> {
+  async searchSecurities(query: string, limit = 20, kind?: AssetKind, reportFailure = false): Promise<MarketSecurity[]> {
     if (!query.trim()) return [];
     try {
       const snapshot = await this.getSnapshot();
@@ -601,7 +601,8 @@ export class MoexMarketDataProvider implements MarketDataService {
       });
 
       return matches;
-    } catch {
+    } catch (error) {
+      if (reportFailure) throw error;
       return [];
     }
   }

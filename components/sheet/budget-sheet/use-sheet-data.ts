@@ -49,6 +49,7 @@ export function useSheetData({
   }, [loaded]);
 
   const [undo, setUndo] = useState<CellChange[][]>([]);
+  const [redo, setRedo] = useState<CellChange[][]>([]);
   const [facts, setFacts] = useState<Facts>({});
 
   const computed = useMemo(() => computeSheet(sheet), [sheet]);
@@ -83,6 +84,7 @@ export function useSheetData({
     async (changes: CellChange[], options: { undoable?: boolean } = {}) => {
       if (changes.length === 0) return;
       if (options.undoable !== false) {
+        setRedo([]);
         const before = changes.map((change) => ({
           ...change,
           input:
@@ -107,6 +109,8 @@ export function useSheetData({
       try {
         await apiClient.post("/sheet", { sheetId, action: "setCells", cells: changes });
       } catch (cause) {
+        setUndo([]);
+        setRedo([]);
         toast.error((cause as Error).message);
         await reload();
       }
@@ -117,6 +121,8 @@ export function useSheetData({
   async function act(body: Record<string, unknown>, done?: string) {
     try {
       const result = await apiClient.post("/sheet", { ...body, sheetId });
+      setUndo([]);
+      setRedo([]);
       await reload();
       if (done) toast.success(done);
       return result;
@@ -126,10 +132,19 @@ export function useSheetData({
     }
   }
 
-  function undoLast() {
-    const last = undo[undo.length - 1];
+  function undoLast(forward = false) {
+    const last = (forward ? redo : undo).at(-1);
     if (!last) return;
-    setUndo((stack) => stack.slice(0, -1));
+    const inverse = last.map((change) => ({
+      ...change,
+      input:
+        sheet.cells.find((cell) => cell.month === change.month && cell.columnId === change.columnId)
+          ?.input ?? ""
+    }));
+    const pop = forward ? setRedo : setUndo;
+    const push = forward ? setUndo : setRedo;
+    pop((stack) => stack.slice(0, -1));
+    push((stack) => [...stack, inverse]);
     void save(last, { undoable: false });
   }
 
@@ -202,6 +217,12 @@ export function useSheetData({
     save,
     act,
     undoLast,
+    canUndo: undo.length > 0,
+    canRedo: redo.length > 0,
+    resetHistory: () => {
+      setUndo([]);
+      setRedo([]);
+    },
     addMonthsAfter,
     copyFromPrevious,
     clearWholeMonth,

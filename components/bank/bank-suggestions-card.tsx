@@ -84,14 +84,18 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
     (ledger?.transactions ?? []).map((row) => ({
       id: row.id,
       amount: row.amount,
+      accountId: row.account.id,
+      accountName: row.account.label,
+      currency: row.accountCurrency ?? ledger?.currency ?? currency,
       date: row.date,
       type: row.type
     })),
-    new Set(parseHandled(readMine(BANK_RECORDED_KEY)))
+    new Set(parseHandled(readMine(BANK_RECORDED_KEY))),
+    (item) => target(item).accountId
   );
   if (pending.length === 0) return null;
 
-  const money = (value: number) => formatCurrency(value, currency);
+  const money = (value: number) => formatCurrency(value, "RUB");
   const when = (item: BankSuggestion) =>
     new Date(item.at).toLocaleString(locale === "en" ? "en-GB" : "ru-RU", {
       day: "numeric",
@@ -119,12 +123,20 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
     });
   }
 
+  function destination(item: BankSuggestion) {
+    const { accountId, categoryId } = target(item);
+    const account = refs?.accounts.find((a) => a.id === accountId);
+    const category = refs?.categories.find((c) => c.id === categoryId);
+    return [account?.name, category?.label].filter(Boolean).join(" · ");
+  }
+
   function edit(item: BankSuggestion) {
     const { accountId, categoryId } = target(item);
     forget(item.id);
     requestQuickAdd({
       type: item.type,
       prefill: {
+        currency: "RUB",
         amount: item.amount,
         description: item.merchant,
         date: item.date,
@@ -198,13 +210,14 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
               className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2"
               data-testid="bank-suggestion"
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-36">
                 <p className="truncate font-medium">
                   {item.merchant || (item.type === "INCOME" ? t("bank.income") : t("bank.expense"))}
                 </p>
                 <p className="truncate text-xs text-muted-foreground" title={item.source}>
                   {when(item)} · {item.app}
                 </p>
+                <p className="break-words text-xs text-muted-foreground">{destination(item)}</p>
               </div>
               <span
                 className={
@@ -220,7 +233,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={busy === item.id}
+                  disabled={busy !== null}
                   onClick={() => void record(item)}
                   data-testid="bank-record"
                 >

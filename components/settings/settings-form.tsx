@@ -96,15 +96,12 @@ export function SettingsForm({ data }: { data: SettingsPageData }) {
 
   const themeName = t(`set.theme.${settings.theme}`);
   const summary = [settings.currency, locale === "ru" ? "Русский" : "English", themeName].join(" · ");
-  const trimmedQuery = query.trim().toLowerCase();
-  const matches = trimmedQuery
-    ? sections.filter(
-        (s) =>
-          s.label.toLowerCase().includes(trimmedQuery) ||
-          s.summary.toLowerCase().includes(trimmedQuery) ||
-          s.keywords.toLowerCase().includes(trimmedQuery)
-      )
-    : [];
+  const normalize = (value: string) => value.toLowerCase().replaceAll("ё", "е").trim();
+  const trimmedQuery = normalize(query);
+  const matches = trimmedQuery ? sections.filter((section) => {
+    const haystack = normalize([section.label, section.summary, section.keywords, section.lead].join(" "));
+    return trimmedQuery.split(/\s+/).every((word) => haystack.includes(word));
+  }) : [];
   const current = (trimmedQuery ? matches[0] : sections.find(section => section.id === activeId)) ?? sections[0];
 
   function open(id: string) {
