@@ -1,6 +1,6 @@
 [
   {
-    "version": "2.19.8",
+    "version": "2.19.9",
     "date": "2026-12-29",
     "summary": "Financial checks and layout improvements for smaller screens.",
     "kind": "fixes",
@@ -26,7 +26,7 @@
           },
           {
             "lead": "Layout.",
-            "text": "The active mobile tab stays visible after switching sections. Limits, What if, settings, analytics and reports adapt to the available space with larger fonts."
+            "text": "The active mobile tab stays visible after switching sections. Family budgets, the forecast calendar, limits, What if, settings, analytics and reports adapt to the available space with larger fonts."
           }
         ]
       }

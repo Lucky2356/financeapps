@@ -127,7 +127,8 @@ describe("цифры после разбора №282", () => {
   });
 
   it("семья не считает тратой старый перевод с пометкой в описании", async () => {
-    const client = createClient();
+    const storage = new MemoryStorageAdapter();
+    const client = new LocalApiClient(storage);
     const account = await client.post("/accounts", { name: "Карта", balance: "50000" });
     const category = await expenseCategory(client);
     const sasha = await client.post("/family", { action: "addMember", name: "Саша" });
@@ -139,7 +140,7 @@ describe("цифры после разбора №282", () => {
       date: "2026-10-03",
       memberId: sasha.id
     });
-    // Перевод из версий до 1.10.0: связь половин — только пометка в описании.
+    // При вводе нового расхода скопированная пометка не должна его скрывать.
     await client.post("/transactions", {
       type: "EXPENSE",
       amount: "20000",
@@ -150,7 +151,20 @@ describe("цифры после разбора №282", () => {
       memberId: sasha.id
     });
 
-    const family = await client.get("/family?month=2026-10");
+    const entered = await client.get("/family?month=2026-10");
+    expect(entered.picture.perMember[0].personal).toBe(20_700);
+
+    // Reopen a persisted pre-1.10 transfer. Only the stored description
+    // identifies it, without passing through the current entry form.
+    const key = "localFinanceState_profile-default";
+    const saved = await storage.getItem<{ transactions: Array<{ amount: number }> }>(key);
+    await storage.setItem(key, {
+      ...saved,
+      transactions: saved!.transactions.map((row) =>
+        row.amount === 20_000 ? { ...row, description: "В копилку [transfer:old-1]" } : row
+      )
+    });
+    const family = await new LocalApiClient(storage).get("/family?month=2026-10");
     expect(family.picture.perMember[0].personal).toBe(700);
     expect(family.picture.unassigned).toBe(0);
   });

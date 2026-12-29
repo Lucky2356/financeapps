@@ -72,3 +72,24 @@ test("the setup checklist stays legible at tablet width without changing the des
   await page.setViewportSize({ width: 1366, height: 900 });
   await expect(sidebar).toHaveAttribute("data-collapsed", "false");
 });
+
+test("month controls and family names fit the card even at 150% on a narrow phone", async ({ page }) => {
+  await seedExampleData(page);
+  for (const route of ["/forecast", "/cashback", "/family"]) {
+    await openSettled(page, route);
+    await page.addStyleTag({ content: "html { font-size: 150% !important }" });
+    const field = page.getByTestId("family-name");
+    const control = route === "/family" ? field : page.getByRole("button", { name: "Следующий месяц" });
+    await expect(control).toBeVisible();
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport({ ratio: 0.99 });
+    if (route === "/family") {
+      await field.fill("Длинное имя участника семьи");
+      await page.getByTestId("family-add").click();
+      await expect(page.getByTestId("family-members")).toContainText("Длинное имя");
+      await expect(page.getByTestId("family-month")).toBeVisible();
+    } else {
+      await control.click();
+    }
+  }
+});

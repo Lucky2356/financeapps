@@ -141,7 +141,7 @@ export function FamilyScreen() {
         aria-label={t("family.name")}
         placeholder={t("family.namePlaceholder")}
         maxLength={40}
-        className="w-48 flex-1 sm:flex-none"
+        className="min-w-0 max-w-full flex-[1_1_10rem] sm:w-48 sm:flex-none"
         value={newName}
         onChange={(event) => setNewName(event.target.value)}
         data-testid="family-name"
@@ -174,7 +174,7 @@ export function FamilyScreen() {
   const meKnown = members.some((member) => member.id === me);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 [overflow-wrap:anywhere]">
       <Card>
         <CardHeader>
           <CardTitle>{t("family.members")}</CardTitle>
@@ -184,7 +184,7 @@ export function FamilyScreen() {
             {members.map((member) => (
               <li key={member.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <Dot color={member.color} />
-                <span className="min-w-0 flex-1 truncate font-medium">
+                <span className="min-w-0 flex-[1_1_7rem] font-medium [overflow-wrap:anywhere]">
                   {member.name}
                   {member.since ? (
                     <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -249,7 +249,7 @@ export function FamilyScreen() {
         >
           <ChevronLeft className="size-4" />
         </Button>
-        <span className="min-w-40 text-center font-semibold capitalize" data-testid="family-month">
+        <span className="w-40 min-w-0 text-center font-semibold capitalize [overflow-wrap:anywhere]" data-testid="family-month">
           {monthLabel}
         </span>
         <Button
@@ -264,18 +264,18 @@ export function FamilyScreen() {
       </div>
 
       {picture ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="family-spend">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] [overflow-wrap:anywhere]" data-testid="family-spend">
           {picture.perMember.map((row) => (
             <Card key={row.id} data-testid="family-person">
               <CardContent className="space-y-3 pt-5">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Dot color={row.color} />
                   <span className="font-medium">{row.name}</span>
                   <span className="ml-auto text-lg font-semibold tabular-nums">
                     {money(row.total)}
                   </span>
                 </div>
-                <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+                <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] gap-x-2 gap-y-1 text-sm tabular-nums">
                   <dt className="text-muted-foreground">{t("family.personal")}</dt>
                   <dd className="text-right">{money(row.personal)}</dd>
                   <dt className="text-muted-foreground">{t("family.share")}</dt>

@@ -119,7 +119,7 @@ export function CashbackScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 max-w-full items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
@@ -128,7 +128,7 @@ export function CashbackScreen() {
           >
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-32 text-center font-semibold" data-testid="cashback-month">
+          <span className="w-32 min-w-0 text-center font-semibold [overflow-wrap:anywhere]" data-testid="cashback-month">
             {monthLabel(month, locale, "long")}
           </span>
           <Button

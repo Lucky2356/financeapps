@@ -88,11 +88,11 @@ export function CashflowCalendar({
           узком телефоне не помещаются: без переноса последняя кнопка сжималась
           и выезжала за край. Переключатель уходит на вторую строку целиком. */}
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-        <CardTitle className="flex items-center gap-1.5">
+        <CardTitle className="flex max-w-full flex-wrap items-center gap-1.5">
           {t("cal.title")}
           <InfoHint text="tip.cal.title" />
         </CardTitle>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 max-w-full items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
@@ -101,7 +101,7 @@ export function CashflowCalendar({
           >
             <ChevronLeft className="size-4" />
           </Button>
-          <span className="min-w-32 text-center text-sm font-medium capitalize">
+          <span className="w-32 min-w-0 text-center text-sm font-medium capitalize [overflow-wrap:anywhere]">
             {format(month, "LLLL yyyy", { locale: dfLocale })}
           </span>
           <Button
@@ -136,7 +136,7 @@ export function CashflowCalendar({
                 type="button"
                 onClick={() => setSelected(isSelected ? null : key)}
                 className={cn(
-                  "flex min-h-14 flex-col items-stretch gap-0.5 rounded-md border p-1 text-left transition-colors hover:bg-muted/50",
+                  "flex min-h-14 flex-col items-stretch gap-0.5 rounded-md border px-0.5 py-1 text-left sm:px-1 transition-colors hover:bg-muted/50",
                   !isSameMonth(day, month) && "opacity-40",
                   isSelected && "border-primary ring-1 ring-primary",
                   isToday && !isSelected && "border-primary/60"
@@ -218,20 +218,20 @@ export function CashflowCalendar({
             {selectedMarkers?.map((marker) => (
               <div key={marker.id} className="flex items-center gap-2 text-sm">
                 <span className={cn("size-2 shrink-0 rounded-full", MARKER_DOT[marker.kind])} />
-                <span className="min-w-0 truncate">{marker.title}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{marker.title}</span>
               </div>
             ))}
             {selectedBucket?.events.map((event) => (
-              <div key={event.id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate">
+              <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 text-sm [overflow-wrap:anywhere]">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {event.title}
                   <span className="ml-2 text-xs text-muted-foreground">{event.category}</span>
                 </span>
                 <span
                   className={
                     event.type === "INCOME"
-                      ? "shrink-0 font-medium text-success"
-                      : "shrink-0 font-medium text-destructive"
+                      ? "ml-auto max-w-full font-medium text-success"
+                      : "ml-auto max-w-full font-medium text-destructive"
                   }
                 >
                   {event.type === "INCOME" ? "+" : "−"}
