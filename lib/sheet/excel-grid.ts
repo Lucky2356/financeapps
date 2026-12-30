@@ -2,7 +2,8 @@
 // (including blank cells) so references still point at the same inputs.
 import { strFromU8, unzipSync } from "fflate";
 import { columnIndex, columnName, evaluateFreeGrid } from "@/lib/sheet/free-grid";
-import { freeValue, scientificLiteral } from "@/lib/api/local/sheets";
+import { ambiguousNumber, freeValue, scientificLiteral } from "@/lib/api/local/sheets";
+import { sheetNumber } from "@/lib/sheet/formula";
 
 export type ExcelGrid = {
   name: string;
@@ -41,7 +42,8 @@ export function excelFormula(raw: string, dr: number, dc: number, address: strin
   const source = raw
     .toUpperCase()
     .replace(/,/g, ";")
-    .replace(/(\$?)([A-Z]{1,3})(\$?)(\d+)/g, (_, fixedC, letters, fixedR, digits) => {
+    // A reference must start a token. The E3 of 1E3 belongs to a number.
+    .replace(/(?<![A-Z0-9.$])(\$?)([A-Z]{1,3})(\$?)(\d+)/g, (_, fixedC, letters, fixedR, digits) => {
       const c = columnIndex(letters) + (fixedC ? 0 : dc),
         r = Number(digits) + (fixedR ? 0 : dr);
       if (c < 0 || r < 1 || c >= 200 || r > 2000) unsupported(address);
@@ -147,7 +149,11 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
         if (!origin) return unsupported(addr);
         text = excelFormula(origin.source, r - origin.r, c - origin.c, addr);
         formulas++;
-        if (raw && Number.isFinite(Number(raw))) cached.set(r + "|" + c, Number(raw));
+        if (raw && Number.isFinite(Number(raw))) {
+          const expected = sheetNumber(raw.trim());
+          if (expected === null) unsupported(addr);
+          cached.set(r + "|" + c, expected);
+        }
       } else if (type === "s" || type === "inlineStr" || type === "str") {
         text =
           type === "s"
@@ -158,7 +164,7 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
                   .join("")
               : raw;
         if (text === undefined) unsupported(addr);
-        if (text.trim().startsWith("=") || scientificLiteral(text) || freeValue(text).value !== null)
+        if (text.trim().startsWith("=") || ambiguousNumber(text) || freeValue(text).value !== null)
           text = "'" + text;
       } else if (type === "b") text = raw === "1" ? "TRUE" : "FALSE";
       else if (type === "e") unsupported(addr);
@@ -173,9 +179,8 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
         const literal = raw.trim();
         if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(literal))
           unsupported(addr);
-        const numeric = Number(literal);
-        if (!Number.isFinite(numeric) || (Number.isInteger(numeric) && !Number.isSafeInteger(numeric)))
-          unsupported(addr);
+        const numeric = sheetNumber(literal);
+        if (numeric === null) unsupported(addr);
         if (scientificLiteral(literal) || freeValue(literal).value !== numeric)
           text = "=" + literal;
         if (freeValue(text).value !== numeric) unsupported(addr);
@@ -211,7 +216,8 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
       const expected = cached.get(key);
       if (
         expected !== undefined &&
-        Math.abs(expected - value.value) > Math.max(1, Math.abs(expected)) * Number.EPSILON * 8
+        Math.abs(expected - value.value) >
+          Math.min(0.005, Math.max(1, Math.abs(expected)) * Number.EPSILON * 8)
       ) {
         const [r, c] = key.split("|").map(Number);
         mismatches.push({ address: columnName(c) + (r + 1), expected, actual: value.value });

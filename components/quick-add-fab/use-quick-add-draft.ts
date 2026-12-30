@@ -51,6 +51,10 @@ export function useQuickAddDraft(form: QuickAddForm, preserveDraft: boolean) {
       rate: form.rateOverride?.value,
       categoryId,
       accountId,
+      accountCurrency: form.activeAccounts.find(a => a.id === accountId)?.currency,
+      toAccountCurrency: type === "TRANSFER"
+        ? form.activeAccounts.find(a => a.id === form.toAccountId)?.currency : undefined,
+      reviewCurrency: form.reviewCurrency ?? undefined,
       toAccountId: type === "TRANSFER" && (form.activeAccounts.length > 2 || hasContent({ amount, description, tags }))
         ? form.toAccountId : undefined,
       splitParts: form.splitParts.length ? form.splitParts : undefined,
@@ -97,6 +101,7 @@ export function useQuickAddDraft(form: QuickAddForm, preserveDraft: boolean) {
     form.setAutoSuggested(false);
     form.setCategoryId(lastOfType(ledger, type)?.category.id ?? "");
     form.setRestored(false);
+    form.setReviewCurrency(null);
   }
 
   function discardChanges() {

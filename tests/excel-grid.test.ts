@@ -6,6 +6,49 @@ import { evaluateFreeGrid } from "@/lib/sheet/free-grid";
 import { freeValue, readFree } from "@/lib/api/local/sheets";
 
 describe("editable Excel import", () => {
+  function importCells(xml: string) {
+    const bytes = zipSync({
+      "xl/workbook.xml": strToU8('<workbook xmlns:r="r"><sheet name="A" r:id="r1"/></workbook>'),
+      "xl/_rels/workbook.xml.rels": strToU8(
+        '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>'
+      ),
+      "xl/worksheets/sheet1.xml": strToU8("<worksheet>" + xml + "</worksheet>")
+    });
+    return readExcelGrid(Uint8Array.from(bytes).buffer)[0];
+  }
+  it("shifts real references but never the exponent in shared formulas, even without a cache", () => {
+    const book = importCells(`
+      <c r="A1"><f t="shared" si="1" ref="A1:A2">1E3</f></c>
+      <c r="A2"><f t="shared" si="1"/></c>
+      <c r="A3"><f>SUM(A1:A2)</f><v>2000</v></c>
+      <c r="B1"><f t="shared" si="2">A1+1.25E3+1E-2</f><v>2250.01</v></c>
+      <c r="B2"><f t="shared" si="2"/><v>2250.01</v></c>`);
+    expect(book).toMatchObject({ compared: 3, differences: 0 });
+    expect(book.grid[1]).toEqual(["=1E3", "=A2+1.25E3+1E-2"]);
+    expect(excelFormula("1E3+E3+$E$3", 1, 1, "B2")).toBe("=1E3+F4+$E$3");
+  });
+  it("compares 80 shared formulas with an independent integer-cent ledger", () => {
+    const rows = Array.from({ length: 80 }, (_, i) => {
+      const cents = BigInt((i - 40) * 12345);
+      const expected = cents * BigInt(3) + BigInt(100000);
+      const formula = i === 0 ? '<f t="shared" si="0" ref="B1:B80">A1*3+1E3</f>' : '<f t="shared" si="0"/>';
+      return `<c r="A${i + 1}"><v>${Number(cents) / 100}</v></c>
+        <c r="B${i + 1}">${formula}<v>${Number(expected) / 100}</v></c>`;
+    });
+    expect(importCells(rows.join(""))).toMatchObject({ formulas: 80, compared: 80, differences: 0 });
+  });
+  it("rejects lossy input and unsafe sums before they can replace a workbook", () => {
+    for (const raw of ["1000000000000000.01", "1.00000000000000001E15", "9007199254740993"]) {
+      expect(() => importCells(`<c r="A1"><v>${raw}</v></c>`)).toThrow("unsupported:A1");
+    }
+    for (const formula of ["SUM(A1:A2)", "A1+A2", "A1+0.01", "A1+A2-A2", "SUM(A1,A2,-20)"]) {
+      expect(() => importCells(`<c r="A1"><v>9007199254740991</v></c>
+        <c r="A2"><v>20</v></c><c r="B1"><f>${formula}</f></c>`)).toThrow("unsupported:B1");
+    }
+    const book = importCells(`<c r="A1"><v>9007199254740971</v></c>
+      <c r="A2"><v>20</v></c><c r="B1"><f>A1+A2</f><v>9007199254740990</v></c>`);
+    expect(book.mismatches).toEqual([{ address: "B1", actual: 9007199254740991, expected: 9007199254740990 }]);
+  });
   it("does not reinterpret untyped legacy codes until explicitly chosen", () => {
     const freeCells = ["1E3", "20", "=SUM(A1:A2)"].map((input, r) => ({
       id: "s|" + r + "|0", sheetId: "s", r, c: 0, input

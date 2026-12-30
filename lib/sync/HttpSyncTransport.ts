@@ -302,6 +302,8 @@ export class HttpSyncTransport implements SyncTransport {
           silence = setTimeout(stopConnection, this.silenceMs);
         };
         try {
+          await ensureLocalNetwork(this.credentials.base);
+          if (control.signal.aborted) return;
           listen();
           const response = await shellFetch(
             `${this.credentials.base.replace(/\/+$/, "")}${ROUTES.events}`,

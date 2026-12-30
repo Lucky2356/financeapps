@@ -25,8 +25,18 @@ export function localServer(base: string): boolean {
 }
 
 export async function ensureLocalNetwork(base: string) {
-  if (!localServer(base) || !isAndroidShell()) return;
+  if (!isAndroidShell()) return;
+  let host = "";
+  if (!localServer(base)) {
+    try {
+      host = new URL(base).hostname.toLowerCase().replace(/\.$/, "");
+    } catch {
+      return;
+    }
+    if (!host || host === "localhost" || host.endsWith(".localhost") ||
+        host.startsWith("[") || /^[0-9.]+$/.test(host)) return;
+  }
   const { invoke } = await import("@tauri-apps/api/core");
-  const result = await invoke<{ granted: boolean }>("plugin:installer|local_network");
+  const result = await invoke<{ granted: boolean }>("plugin:installer|local_network", { host });
   if (!result.granted) throw new Error(apiText("api.sync.lanPermission"));
 }

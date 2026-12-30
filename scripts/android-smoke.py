@@ -56,6 +56,29 @@ def wait_for(*labels):
     raise AssertionError((labels, seen[:30]))
 
 
+def compare_book(before):
+    # Check the numeric forecast as well as the profile marker. Loaded amounts
+    # arrive asynchronously after the WebView has mounted the dashboard.
+    checkpoint = Path("sample-forecast.txt")
+    for _ in range(10):
+        wait_for("30-day forecast", "Прогноз на 30 дней")
+        root = ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml"))
+        texts = [n.get("text") or n.get("content-desc", "") for n in root.iter("node")]
+        for i, text in enumerate(texts):
+            if text not in ("30-day forecast", "Прогноз на 30 дней"):
+                continue
+            value = next((v for v in texts[i+1:] if v), "")
+            if "₽" not in value or not re.search("[1-9]", value):
+                continue
+            if before:
+                checkpoint.write_text(value, encoding="utf-8")
+            elif value != checkpoint.read_text(encoding="utf-8"):
+                raise AssertionError("Forecast changed after upgrading the example book")
+            print("Synthetic 30-day forecast:", value)
+            return
+    raise AssertionError("Missing forecast in example book")
+
+
 def launch():
     subprocess.run(["adb", "shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity"], timeout=60, check=True)
 
@@ -66,6 +89,7 @@ mode = sys.argv[1]
 if mode == "upgrade":
     launch()
     wait_for("Back to my data", "К своим данным")
+    compare_book(False)
     screenshot("upgraded")
     assert PACKAGE in shell("dumpsys", "activity", "top")
     print("Signed upgrade retained the example book")
@@ -90,6 +114,7 @@ if mode != "restart":
         a, b, c, d = map(int, re.findall(r"\d+", button.get("bounds")))
         shell("input", "tap", str((a+c)//2), str((b+d)//2))
         wait_for("Back to my data", "К своим данным")
+        compare_book(True)
         screenshot("seeded")
         if shell("getprop", "ro.build.version.sdk") != "37":
             shell("am", "force-stop", PACKAGE)

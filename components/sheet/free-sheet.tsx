@@ -25,7 +25,7 @@ import { QUIET_BUTTON } from "@/components/sheet/sheet-types";
 import { Button } from "@/components/ui/button";
 import { useApiPageData } from "@/hooks/use-api-page-data";
 import { apiClient } from "@/lib/api/client";
-import { columnLetter, freeValue, scientificLiteral, type WorkbookPage } from "@/lib/api/local/sheets";
+import { ambiguousNumber, columnLetter, freeValue, type WorkbookPage } from "@/lib/api/local/sheets";
 import { useI18n } from "@/lib/i18n/context";
 import { evaluateFreeGrid, referenceBoxes } from "@/lib/sheet/free-grid";
 import { checkText } from "./check-text";
@@ -57,9 +57,9 @@ const keyOf = ({ r, c }: Position) => `${r}|${c}`;
 
 function firstAmbiguous(inputs: ReadonlyMap<string, string>) {
   for (const [key, input] of inputs) {
-    if (!scientificLiteral(input) || freeValue(input).error) continue;
+    if (!ambiguousNumber(input)) continue;
     const [r, c] = key.split("|").map(Number);
-    return { r, c, input: input.trim() };
+    return { r, c, input: input.trim(), numeric: freeValue("=" + input.trim()).value };
   }
   return null;
 }
@@ -377,18 +377,22 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
               type="button"
               variant="outline"
               className="min-h-11"
-              onClick={() => void save([{ ...ambiguous, input: "'" + ambiguous.input }])}
+              onClick={() => void save([{ r: ambiguous.r, c: ambiguous.c, input: "'" + ambiguous.input }])}
             >
               {words.asText}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal break-all"
-              onClick={() => void save([{ ...ambiguous, input: "=" + ambiguous.input }])}
-            >
-              {words.asNumber} · {Number(ambiguous.input).toString()}
-            </Button>
+            {ambiguous.numeric === null ? (
+              <p>{words.unsafe}</p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-11 max-w-full whitespace-normal break-all"
+                onClick={() => void save([{ r: ambiguous.r, c: ambiguous.c, input: "=" + ambiguous.input }])}
+              >
+                {words.asNumber} · {ambiguous.numeric}
+              </Button>
+            )}
           </div>
         </div>
       )}

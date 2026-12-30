@@ -41,6 +41,19 @@ jobs:
       - name: Unit tests + coverage thresholds
         run: npm run test:coverage
 
+      - name: Compare a complete synthetic book from v2.19.12 after upgrade
+        run: |
+          set -euo pipefail
+          base=00307f1b29166d62d9602d46c580f54a3c102197
+          git fetch --depth=1 origin "$base"
+          previous="$(mktemp -d)"
+          git archive "$base" | tar -x -C "$previous"
+          ln -s "$PWD/node_modules" "$previous/node_modules"
+          cp tests/upgrade-21913.test.ts "$previous/tests/"
+          book="$RUNNER_TEMP/upgrade-21912.json"
+          (cd "$previous" && UPGRADE_EXPORT="$book" node_modules/.bin/vitest run --no-cache tests/upgrade-21913.test.ts)
+          UPGRADE_SOURCE="$book" node_modules/.bin/vitest run --no-cache tests/upgrade-21913.test.ts
+
       # Служба проверяется отдельно и своим прогонщиком: у неё ноль
       # зависимостей, и тянуть в неё vitest значило бы завести первую.
       - name: Проверки службы

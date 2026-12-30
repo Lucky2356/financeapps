@@ -56,6 +56,25 @@ beforeEach(() => {
 });
 
 describe("строка формулы и выбор клетки", () => {
+  it.each(["1000000000000000", "9007199254740993"])("предупреждает о старой ячейке %s без типа", (input) => {
+    render(
+      <I18nProvider>
+        <FreeSheet sheetId="s1" onChanged={() => undefined} />
+      </I18nProvider>
+    );
+    fireEvent.pointerDown(cell("A1"), { button: 0 });
+    const bar = screen.getByTestId("free-formula-bar");
+    fireEvent.change(bar, { target: { value: input } });
+    fireEvent.keyDown(bar, { key: "Enter" });
+    expect(screen.getByText(/Исходный тип ячейки неизвестен/)).toBeVisible();
+    if (input === "1000000000000000") {
+      fireEvent.click(screen.getByRole("button", { name: /Считать числом/ }));
+      expect(writes().at(-1)).toMatchObject({ cells: [{ r: 0, c: 0, input: "=" + input }] });
+    } else {
+      expect(screen.queryByRole("button", { name: /Считать числом/ })).toBeNull();
+      expect(screen.getByText(/без потери точности/)).toBeVisible();
+    }
+  });
   it("предлагает выбор типа, сохраняет его и позволяет отменить", () => {
     render(
       <I18nProvider>

@@ -18,7 +18,11 @@ export type FormulaResult = { ok: true; value: number } | { ok: false; error: st
  */
 export function roundHalfAway(value: number, digits = 2): number {
   if (!Number.isFinite(value)) return value;
-  const scaled = Math.round(shiftDecimal(Number(Math.abs(value).toPrecision(15)), digits));
+  if (Number.isSafeInteger(value) && digits >= 0) return value;
+  // Trimming binary noise to 15 digits must not discard real cents.
+  const magnitude = Math.abs(value);
+  const clean = magnitude >= 1e13 ? magnitude : Number(magnitude.toPrecision(15));
+  const scaled = Math.round(shiftDecimal(clean, digits));
   const result = shiftDecimal(scaled, -digits);
   return result === 0 ? 0 : Math.sign(value) * result;
 }
@@ -37,9 +41,37 @@ function shiftDecimal(value: number, by: number): number {
   return Number(`${mantissa}e${Number(exponent) + by}`);
 }
 
+class FormulaError extends Error {}
+
+// From 2^46 onward adjacent doubles are more than one cent apart.
+// Keep exact integers, but never silently turn a fractional amount into one.
+const CENT_LIMIT = 2 ** 46;
+export function sheetNumber(raw: string): number | null {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return null;
+  if (value !== 0 && Math.abs(value) < CENT_LIMIT) return value;
+  if (!Number.isSafeInteger(value)) return null;
+  const [mantissa, exponent = "0"] = raw.split(/[eE]/);
+  const significant = mantissa.replace(/[+-]/, "").replace(".", "").replace(/0+$/, "");
+  if (value === 0) return significant === "" ? 0 : null;
+  const decimal = mantissa.replace(/[+-]/, "").split(".")[0].length + Number(exponent);
+  return significant.length > decimal ? null : value;
+}
+
+function checked(value: number, left: number, right: number) {
+  if (
+    !Number.isFinite(value) ||
+    (Math.abs(value) >= CENT_LIMIT &&
+      (!Number.isSafeInteger(value) || !Number.isInteger(left) || !Number.isInteger(right)))
+  )
+    throw new FormulaError("Недостаточно точности для расчёта");
+  return value;
+}
+
+const sum = (args: number[]) => args.reduce((total, n) => checked(total + n, total, n), 0);
 const FUNCTIONS: Record<string, (args: number[]) => number> = {
-  SUM: (args) => args.reduce((sum, value) => sum + value, 0),
-  СУММ: (args) => args.reduce((sum, value) => sum + value, 0),
+  SUM: sum,
+  СУММ: sum,
   // Циклом, а не Math.min(...args): диапазон свободного листа бывает в сотни
   // тысяч чисел, и разворот в аргументы падал с RangeError. Пустой — ноль, как
   // в Excel.
@@ -51,8 +83,8 @@ const FUNCTIONS: Record<string, (args: number[]) => number> = {
   ОКРУГЛ: ([value, digits = 0]) => roundHalfAway(value, digits),
   // Для диапазонов свободного листа (см. free-grid.ts): среднее и сколько
   // чисел. Среднее пустого — ошибка (деления на ноль), как #ДЕЛ/0! в Excel.
-  AVERAGE: (args) => args.reduce((sum, value) => sum + value, 0) / args.length,
-  СРЗНАЧ: (args) => args.reduce((sum, value) => sum + value, 0) / args.length,
+  AVERAGE: (args) => sum(args) / args.length,
+  СРЗНАЧ: (args) => sum(args) / args.length,
   COUNT: (args) => args.length,
   СЧЁТ: (args) => args.length,
   СЧЕТ: (args) => args.length,
@@ -68,8 +100,6 @@ type Token =
   | { kind: "close" }
   | { kind: "sep" }
   | { kind: "name"; value: string };
-
-class FormulaError extends Error {}
 
 export type FormulaReference = { values: readonly number[]; text: boolean };
 
@@ -115,8 +145,15 @@ function tokenize(source: string, references: readonly FormulaReference[]): Toke
         at += 1;
       }
       if ((raw.match(/\./g) ?? []).length > 1) throw new FormulaError(`Непонятное число «${raw}»`);
-      const value = Number(raw);
-      if (!Number.isFinite(value)) throw new FormulaError(`Непонятное число «${raw}»`);
+      if (/[eE]/.test(source[at] ?? "")) {
+        const exponent = /^[eE][+-]?\d+/.exec(source.slice(at))?.[0];
+        if (exponent) {
+          raw += exponent;
+          at += exponent.length;
+        }
+      }
+      const value = sheetNumber(raw);
+      if (value === null) throw new FormulaError(`Непонятное число «${raw}»`);
       tokens.push({ kind: "number", value });
       continue;
     }
@@ -190,7 +227,7 @@ function parse(tokens: Token[]): number {
       if (token?.kind !== "op" || (token.value !== "+" && token.value !== "-")) return value;
       at += 1;
       const right = term();
-      value = token.value === "+" ? value + right : value - right;
+      value = checked(token.value === "+" ? value + right : value - right, value, right);
     }
   }
 
@@ -202,7 +239,7 @@ function parse(tokens: Token[]): number {
       at += 1;
       const right = factor();
       if (token.value === "/" && right === 0) throw new FormulaError("Деление на ноль");
-      value = token.value === "*" ? value * right : value / right;
+      value = checked(token.value === "*" ? value * right : value / right, value, right);
     }
   }
 
@@ -270,13 +307,13 @@ function parse(tokens: Token[]): number {
       }
       if (peek()?.kind !== "close") throw new FormulaError("Не хватает «)»");
       at += 1;
-      value = fn(args);
+      value = checked(fn(args), 0, 0);
     } else {
       throw new FormulaError("Лишний знак в формуле");
     }
     while (peek()?.kind === "percent") {
       at += 1;
-      value /= 100;
+      value = checked(value / 100, value, 100);
     }
     return value;
   }

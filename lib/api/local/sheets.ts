@@ -16,7 +16,7 @@
 // приставки листа, — над ним работает прежний код, а результат вставляется
 // обратно на место. Код таблицы и не знает, что листов много.
 
-import { evaluate } from "@/lib/sheet/formula";
+import { evaluate, sheetNumber } from "@/lib/sheet/formula";
 import { evaluateFreeGrid, shiftReferences } from "@/lib/sheet/free-grid";
 import {
   importSheet,
@@ -250,6 +250,11 @@ export function scientificLiteral(input: string): boolean {
   return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(input.trim());
 }
 
+export function ambiguousNumber(input: string): boolean {
+  const text = input.trim();
+  return scientificLiteral(text) || /^\d{16,}$/.test(text);
+}
+
 /**
  * Что показать в клетке свободного листа. Число и формула (`=СУММ(…)`,
  * `1200*3`) — числом; всё прочее — текстом как есть. Ошибка — только у того,
@@ -261,9 +266,8 @@ export function freeValue(input: string): { value: number | null; error: boolean
   const explicit = text.startsWith("=");
   const literal = explicit ? text.slice(1).trim() : text;
   if (scientificLiteral(literal)) {
-    const value = Number(literal);
-    if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(literal.split(/[eE]/)[0])))
-      return { value: null, error: true };
+    const value = sheetNumber(literal);
+    if (value === null) return { value: null, error: true };
     return { value: explicit ? value : null, error: false };
   }
   const looksLikeMath = /^[=+\-]?[\d\s.,()+\-*/%=;А-Яа-яA-Za-z]*$/.test(text) && /\d/.test(text);

@@ -50,6 +50,11 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 @InvokeArg
+class NetworkArgs {
+  var host: String = ""
+}
+
+@InvokeArg
 class SlotArgs {
   var slot: String = "main"
 }
@@ -149,11 +154,33 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun localNetwork(invoke: Invoke) {
-    activity.runOnUiThread {
-      (activity as MainActivity).allowLocalNetwork { granted ->
-        val result = JSObject()
-        result.put("granted", granted)
-        invoke.resolve(result)
+    val host = invoke.parseArgs(NetworkArgs::class.java).host
+    fun finish(granted: Boolean) {
+      val result = JSObject()
+      result.put("granted", granted)
+      invoke.resolve(result)
+    }
+    fun ask() {
+      activity.runOnUiThread { (activity as MainActivity).allowLocalNetwork(::finish) }
+    }
+    if (Build.VERSION.SDK_INT < 37 ||
+        ContextCompat.checkSelfPermission(activity, "android.permission.ACCESS_LOCAL_NETWORK") ==
+          PackageManager.PERMISSION_GRANTED) {
+      finish(true)
+    } else if (host.isEmpty()) {
+      ask()
+    } else {
+      // Only a hostname crosses the bridge. Resolve using the device's DNS
+      // (including private DNS zones) off the main thread. The HTTP client
+      // still uses the original URL and verifies its TLS certificate.
+      java.util.concurrent.ForkJoinPool.commonPool().execute {
+        val local = runCatching {
+          java.net.InetAddress.getAllByName(host).any { address ->
+            address.isSiteLocalAddress || address.isLinkLocalAddress ||
+              (address is java.net.Inet6Address && (address.address[0].toInt() and 0xfe) == 0xfc)
+          }
+        }.getOrDefault(false)
+        if (local) ask() else finish(true)
       }
     }
   }

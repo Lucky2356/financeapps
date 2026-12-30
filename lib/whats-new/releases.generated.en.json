@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.19.13",
+    "date": "2026-12-31",
+    "summary": "Review amounts when restoring drafts and import Excel sheets more accurately.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Spreadsheet.",
+            "text": "Shared formulas preserve exponents when shifted. Long numbers on older sheets can be reviewed. Import flags cells at risk of losing precision."
+          },
+          {
+            "lead": "Bank notifications.",
+            "text": "Transaction times no longer inflate amounts. Improved detection of incoming transfers, transfers to yourself and receipt delivery messages."
+          },
+          {
+            "lead": "Drafts.",
+            "text": "If the account disappeared or its currency changed, select the account again and review the amount, including split expenses."
+          },
+          {
+            "lead": "Android 17.",
+            "text": "Sync now checks addresses from the device DNS resolver for custom domains."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.12",
     "date": "2026-12-30",
     "summary": "Updated for Android 16 and 17 and added checks for existing Excel sheets.",
@@ -410,35 +439,6 @@
           {
             "lead": "Before updating.",
             "text": "Save a backup on each device. If existing balances disagree, check them against your statement. Updating does not automatically rewrite earlier transactions."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.17.0",
-    "date": "2026-12-22",
-    "summary": "A faster ledger, clearer investment history and more legible forms at large text sizes.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Transactions.",
-            "text": "The first pages of long histories now load without sorting the entire ledger. Day and period totals still include every matching operation. Transfers between two active accounts preselect the only possible destination for review."
-          },
-          {
-            "lead": "Finance.",
-            "text": "The dashboard and analytics share one monthly calculation. Long loans include the partial final payment without walking through every month."
-          },
-          {
-            "lead": "Investments.",
-            "text": "The chart waits for prices for every holding. Saved snapshots take priority. Keyboard navigation works in the holdings table and the purchase history loads when expanded."
-          },
-          {
-            "lead": "Interface.",
-            "text": "Adjusted small-screen spacing and wrapping, chart animations and reduced motion. The privacy toggle also masks amounts on chart axes and investment tooltips."
           }
         ]
       }

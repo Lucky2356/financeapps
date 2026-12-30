@@ -79,6 +79,7 @@ export function useQuickAddForm({
   const [skipTrip, setSkipTrip] = useState(false);
   // Форму заполнил черновик: недописанное с прошлого раза.
   const [restored, setRestored] = useState(false);
+  const [reviewCurrency, setReviewCurrency] = useState<string | null>(null);
 
   // The server props are empty on the desktop static build — the real accounts
   // and categories live in the client API (LocalApiClient/IndexedDB).
@@ -128,7 +129,7 @@ export function useQuickAddForm({
     setAccountId,
     // When there is only one possible destination show it immediately.
     // The form still needs explicit submission and displays both accounts.
-    toAccountId: type === "TRANSFER" && activeAccounts.length === 2 &&
+    toAccountId: type === "TRANSFER" && reviewCurrency === null && activeAccounts.length === 2 &&
       activeAccounts.some(a => a.id === accountId)
       ? activeAccounts.find(a => a.id !== accountId)?.id ?? ""
       : toAccountId,
@@ -171,6 +172,8 @@ export function useQuickAddForm({
     setSkipTrip,
     restored,
     setRestored,
+    reviewCurrency,
+    setReviewCurrency,
     refs,
     reloadRefs,
     setRefs,

@@ -47,13 +47,20 @@ const INCOME =
   /зачислен|пополнен|поступлен|перевод от|вам перевели|возврат|кэшбэк|cashback|refund/i;
 // Входящий перевод, где «от кого» стоит после суммы — так пишет Сбер:
 // «СЧЁТ1234 10:00 Перевод 500р от Ивана И. Баланс: 12 300р».
-const TRANSFER_IN = /перевод(?:[^.;]|\.(?=\d))*?(?:р(?:уб)?\.)?\sот\s/i;
+const TRANSFER_IN = /перевод(?:[^.;]|\.(?=\d))*?(?:(?:р(?:уб)?|ru[br]|₽)\.)?\sот\s/i;
+// Слова «с моей карты» сами по себе не исключают перевода другому человеку.
+const OWN_TRANSFER =
+  /перевод[^;]*?(?:со? (?:вашего|вашей|моего|моей|своего|своей) (?:сч[её]та|карты) на вашу?|на мо[йю]) (?:сч[её]т|карт)/i;
 // Слова, при которых это точно трата, даже если где-то рядом «от».
 const SPENT = /покупк|оплат|списан|спис\.|снятие|выдача налич|payment|purchase|debit/i;
 // Не трата и не доход: отказ, код, недостаточно средств, «ожидается».
 const SKIP =
   /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись)|прош(?:[её]л|л))|неуспеш|между\s+(?:своими|моими|вашими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|код|пароль|code|password|declined|ожидает|запланир|предодобр|кредитн(?:ый|ого) лимит/i;
-const EXTRA_FAILURE = /не удалось (?:отправить (?:электронный )?чек|начислить бонусы)(?![а-яё])/gi;
+const EXTRA_FAILURE = /не удалось (?:отправить (?:вам )?(?:электронный )?чек|начислить бонусы)(?![а-яё])/gi;
+// Перед суммой «12:45 500 ₽» минуты выглядят как разряд тысяч. Убирать
+// метки времени нужно до поиска денег, сохраняя исходный текст для сверки.
+const DATE_TIME =
+  /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?)(?=[T ]\d)|(?:\b|T)\d{1,2}:\d{2}(?::\d{2})?\b/gi;
 // Куски, которые не место: остаток, карта, время, дата.
 const BALANCE = new RegExp(
   String.raw`(?:баланс|доступно|остаток|ост\.?|бал\.?|balance)\s*:?\s*` + MONEY,
@@ -118,6 +125,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const source = [item.title, item.text].filter(Boolean).join(". ").replace(/\s+/g, " ").trim();
   if (!source || SKIP.test(source.replace(EXTRA_FAILURE, ""))) return null;
   const transferIn = TRANSFER_IN.test(source);
+  if (!transferIn && OWN_TRANSFER.test(source)) return null;
   // «Перевод 500р от Ивана» — деньги пришли, хотя слово «перевод» есть и у трат.
   const expense = EXPENSE.test(source) && !(transferIn && !SPENT.test(source));
   const income = INCOME.test(source) || transferIn;
@@ -126,7 +134,8 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const type: BankSuggestion["type"] =
     income && (!expense || /возврат|refund/i.test(source)) ? "INCOME" : "EXPENSE";
 
-  const withoutBalance = source.replace(BALANCE, " ");
+  const withoutDate = source.replace(DATE_TIME, " ");
+  const withoutBalance = withoutDate.replace(BALANCE, " ");
   const money = new RegExp(MONEY, "i").exec(withoutBalance);
   if (!money) return null;
   const amount = toNumber(money[1]);
@@ -137,7 +146,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
     id: hash(`${item.package}|${item.at}|${source}`),
     type,
     amount,
-    merchant: merchantOf(source, money[0]),
+    merchant: merchantOf(withoutDate, money[0]),
     card: card ? (card[1] ?? card[2] ?? card[3] ?? null) : null,
     date: dayOf(item.at),
     at: item.at,

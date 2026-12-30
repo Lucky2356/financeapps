@@ -55,7 +55,7 @@ export function useQuickAddSuggestions(form: QuickAddForm) {
       written.amount = String(parsed.amount);
       setAmount(written.amount);
     }
-    if (parsed.accountId && ours(accountId, filledIn.accountId)) {
+    if (parsed.accountId && form.reviewCurrency === null && ours(accountId, filledIn.accountId)) {
       written.accountId = parsed.accountId;
       setAccountId(parsed.accountId);
     }

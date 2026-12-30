@@ -122,6 +122,9 @@ export function QuickAddFab({
   } = form;
   const shortcuts = open && !splitParts.length ? categoryShortcuts(filteredCategories, form.ledger, type) : [];
   const sourceCurrency = activeAccounts.find(a => a.id === accountId)?.currency;
+  const review = form.reviewCurrency !== null;
+  const needsAccount = review && (!sourceCurrency ||
+    (type === "TRANSFER" && !activeAccounts.some(a => a.id === toAccountId && a.id !== accountId)));
   const { openDialog, scanReceipt, preserveDraft } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
   const { markRecorded, startOver, closing, closeWithDraft, failed, discardChanges } =
@@ -179,6 +182,13 @@ export function QuickAddFab({
           <div className="-mx-1 grid min-h-0 min-w-0 gap-3 overflow-y-auto overscroll-contain px-1 py-1">
           <div className="grid gap-2">
             {restored ? <DraftBanner onDiscard={startOver} /> : null}
+            {review && (
+              <p role="alert" className="rounded-xl border p-3 text-sm">
+                {form.reviewCurrency
+                  ? t("qa.draft.checkAccount", { currency: form.reviewCurrency })
+                  : t("qa.draft.unknownCurrency")}
+              </p>
+            )}
             {preserveDraft && <p role="status" className="text-sm text-muted-foreground">{t("qa.draft.kept")}</p>}
             <QuickAddTypeSwitch
               type={type}
@@ -186,7 +196,7 @@ export function QuickAddFab({
               canTransfer={activeAccounts.length >= 2}
             />
 
-            <form id="quick-entry" onSubmit={closing ? event => event.preventDefault() : handleSubmit} className="quick-entry-grid grid min-w-0 gap-2">
+            <form id="quick-entry" onSubmit={closing || needsAccount ? event => event.preventDefault() : handleSubmit} className="quick-entry-grid grid min-w-0 gap-2">
               <div className="space-y-2">
                 <Label htmlFor="fab-amount">{t("common.amount")}</Label>
                 <div className="quick-amount-row grid items-center gap-2">
@@ -201,7 +211,7 @@ export function QuickAddFab({
                   value={amount}
                   onValueChange={setAmount}
                 />
-                {type === "TRANSFER" ? <span className="text-sm font-medium">{sourceCurrency}</span> : (
+                {type === "TRANSFER" ? <span className="text-sm font-medium">{sourceCurrency || form.reviewCurrency}</span> : (
                   <Select value={form.entryCurrency || sourceCurrency || "RUB"}
                     onValueChange={keepChoice(value => { form.setEntryCurrency(value); form.setRateOverride(null); })}>
                     <SelectTrigger id="fab-currency" aria-label={t("fx.entry")} className="w-[5.5rem]">
@@ -311,6 +321,17 @@ export function QuickAddFab({
               ) : null}
 
               <ExchangeField form={form} />
+              {review && !needsAccount && (
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    key={JSON.stringify([type, accountId, toAccountId, sourceCurrency, form.entryCurrency])}
+                    type="checkbox"
+                    required
+                    className="size-5 shrink-0"
+                  />
+                  {t("qa.draft.confirmAccount")}
+                </label>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="fab-date">{t("common.date")}</Label>
                 {/* Дата — десять знаков; на всю ширину диалога поле было
@@ -396,7 +417,7 @@ export function QuickAddFab({
               {t("qa.receipt.scan")}
             </Button>
           ) : null}
-          {type !== "TRANSFER" ? (
+          {type !== "TRANSFER" && !review ? (
             <FavoriteChips
               key={type}
               currency={sourceCurrency}
@@ -414,7 +435,7 @@ export function QuickAddFab({
                 <Button type="button" variant="outline" disabled={busy || closing} onClick={() => void closeWithDraft()}>
                   {t(failed ? "qa.draft.retry" : "tx.dialog.cancel")}
                 </Button>
-                <Button type="submit" form="quick-entry" disabled={busy || closing} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
+                <Button type="submit" form="quick-entry" disabled={busy || closing || needsAccount} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
               </DialogFooter>
         </DialogContent>
       </Dialog>

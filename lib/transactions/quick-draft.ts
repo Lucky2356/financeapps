@@ -3,6 +3,8 @@
 // закрыто не записью, содержимое откладывается, и следующее открытие в течение
 // получаса возвращает его.
 
+import { isSupportedCurrency } from "@/lib/currency";
+
 export type QuickDraftType = "INCOME" | "EXPENSE" | "TRANSFER";
 
 export type QuickDraft = {
@@ -16,6 +18,10 @@ export type QuickDraft = {
   rate?: string;
   categoryId: string;
   accountId: string;
+  accountCurrency?: string;
+  toAccountCurrency?: string;
+  /** Empty string means a legacy draft with unknown currency. */
+  reviewCurrency?: string;
   toAccountId?: string;
   splitParts?: { categoryId: string; amount: string }[];
   description: string;
@@ -67,6 +73,9 @@ export function readDraft(raw: string | null, now: number): QuickDraft | null {
     ...(parsed.pair ? { pair: text(parsed.pair), rate: text(parsed.rate) } : {}),
     categoryId: text(parsed.categoryId),
     accountId: text(parsed.accountId),
+    ...(isSupportedCurrency(text(parsed.accountCurrency)) ? { accountCurrency: parsed.accountCurrency } : {}),
+    ...(isSupportedCurrency(text(parsed.toAccountCurrency)) ? { toAccountCurrency: parsed.toAccountCurrency } : {}),
+    ...(typeof parsed.reviewCurrency === "string" ? { reviewCurrency: parsed.reviewCurrency } : {}),
     description: text(parsed.description),
     tags: text(parsed.tags),
     date: text(parsed.date)
@@ -79,6 +88,25 @@ export function readDraft(raw: string | null, now: number): QuickDraft | null {
     }));
   }
   return hasContent(draft) ? draft : null;
+}
+
+/** Never apply a different account's units to previously entered amounts. */
+export function draftAccounts(
+  draft: QuickDraft,
+  accounts: readonly { id: string; currency: string; isArchived?: boolean }[]
+) {
+  const valid = (id?: string, currency?: string) =>
+    Boolean(id && currency && accounts.some(a => a.id === id && !a.isArchived && a.currency === currency));
+  const transfer = draft.type === "TRANSFER";
+  const original = (transfer ? "" : draft.entryCurrency) || draft.accountCurrency || "";
+  const changed = !valid(draft.accountId, draft.accountCurrency) ||
+    (transfer && Boolean(draft.toAccountId) && !valid(draft.toAccountId, draft.toAccountCurrency));
+  return {
+    accountId: changed ? "" : draft.accountId,
+    toAccountId: changed || !transfer ? "" : draft.toAccountId ?? "",
+    entryCurrency: transfer ? "" : original,
+    reviewCurrency: draft.reviewCurrency ?? (changed ? original : null)
+  };
 }
 
 const day = (ms: number) => {

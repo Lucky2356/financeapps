@@ -14,7 +14,7 @@ import {
   takeQuickAddRequest,
   type QuickAddRequest
 } from "@/lib/transactions/quick-add-request";
-import { draftDate, DRAFT_KEY, readDraft } from "@/lib/transactions/quick-draft";
+import { draftAccounts, draftDate, DRAFT_KEY, readDraft } from "@/lib/transactions/quick-draft";
 
 import {
   lastOfType,
@@ -130,6 +130,7 @@ export function useQuickAddOpen({
     setManualCategory(false);
     setAutoSuggested(false);
     setRestored(false);
+    form.setReviewCurrency(null);
     // Недописанное с прошлого раза: закрыли окно случайно — набранное на месте.
     // Ярлык другого типа («Доход») и съёмка чека начинают с чистого.
     const draft = readDraft(readMine(DRAFT_KEY), Date.now());
@@ -139,8 +140,12 @@ export function useQuickAddOpen({
     if (draft && !separate) {
       setType(draft.type);
       setAmount(draft.amount);
-      form.setEntryCurrency(draft.entryCurrency ?? "");
-      if (draft.pair && draft.rate !== undefined)
+      const restored = draftAccounts(draft, fresh ? available : []);
+      setAccountId(restored.accountId);
+      form.setToAccountId(restored.toAccountId);
+      form.setEntryCurrency(restored.entryCurrency);
+      form.setReviewCurrency(restored.reviewCurrency);
+      if (restored.accountId && draft.pair && draft.rate !== undefined)
         form.setRateOverride({ pair: draft.pair, value: draft.rate });
       setDescription(draft.description);
       setTags(draft.tags);
@@ -153,13 +158,7 @@ export function useQuickAddOpen({
       } else if (draft.type !== openedType) {
         setCategoryId(lastOfType(recent, draft.type)?.category.id ?? "");
       }
-      if (draft.type === "TRANSFER") {
-        const destination = usable(draft.toAccountId ?? null);
-        // If a saved account disappeared, do not silently transfer to a different one.
-        setAccountId(draft.toAccountId && !destination ? "" : usable(draft.accountId) ?? "");
-        form.setToAccountId(destination ?? "");
-      } else {
-        if (usable(draft.accountId)) setAccountId(draft.accountId);
+      if (draft.type !== "TRANSFER") {
         if (draft.splitParts) {
           const valid = new Set((fresh ?? refs).categories
             .filter(category => category.kind === draft.type)

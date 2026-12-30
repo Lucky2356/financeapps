@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.13] — 2026-12-31
+
+Review amounts when restoring drafts and import Excel sheets more accurately.
+
+### Fixed
+- **Spreadsheet.** Shared formulas preserve exponents when shifted. Long numbers on older sheets can be reviewed. Import flags cells at risk of losing precision.
+- **Bank notifications.** Transaction times no longer inflate amounts. Improved detection of incoming transfers, transfers to yourself and receipt delivery messages.
+- **Drafts.** If the account disappeared or its currency changed, select the account again and review the amount, including split expenses.
+- **Android 17.** Sync now checks addresses from the device DNS resolver for custom domains.
+
 ## [2.19.12] — 2026-12-30
 
 Updated for Android 16 and 17 and added checks for existing Excel sheets.
