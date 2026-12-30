@@ -32,6 +32,11 @@ test("быстрый ввод и перевод с ручным курсом н�
   await page.getByRole("option", { name: /USD Wallet/ }).click();
   await rate.fill("95,00");
   await expect(dialog).toContainText("100,00 USD");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Быстрое добавление операции" }).click();
+  await expect(dialog.locator("#fab-to-account")).toContainText("USD Wallet");
+  await expect(dialog).toContainText("100,00 USD");
   await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
   await expect(dialog).toBeHidden();
   await openSettled(page, "/accounts");

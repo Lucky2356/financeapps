@@ -3,9 +3,46 @@ import { describe, expect, it } from "vitest";
 import { strToU8, zipSync } from "fflate";
 import { excelFormula, readExcelGrid } from "@/lib/sheet/excel-grid";
 import { evaluateFreeGrid } from "@/lib/sheet/free-grid";
-import { freeValue } from "@/lib/api/local/sheets";
+import { freeValue, readFree } from "@/lib/api/local/sheets";
 
 describe("editable Excel import", () => {
+  it("does not reinterpret untyped legacy codes until explicitly chosen", () => {
+    const freeCells = ["1E3", "20", "=SUM(A1:A2)"].map((input, r) => ({
+      id: "s|" + r + "|0", sheetId: "s", r, c: 0, input
+    }));
+    const read = () => readFree({ freeCells }, "s");
+    expect(read().cells[2].value).toBe(20);
+    expect(freeCells[0].input).toBe("1E3");
+    freeCells[0].input = "=1E3";
+    expect(read().cells[2].value).toBe(1020);
+    freeCells[0].input = "'1E3";
+    expect(read().cells[2].value).toBe(20);
+  });
+  it("includes large Excel numbers while keeping identifiers as text", () => {
+    const read = (literal: string) => {
+      const bytes = zipSync({
+        "xl/workbook.xml": strToU8('<workbook xmlns:r="r"><sheet name="A" r:id="r1"/></workbook>'),
+        "xl/_rels/workbook.xml.rels": strToU8(
+          '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>'
+        ),
+        "xl/worksheets/sheet1.xml": strToU8(`<worksheet>
+          <c r="A1" t="n"><v>${literal}</v></c><c r="A2"><v>20</v></c>
+          <c r="A3" t="str"><v>${literal}</v></c><c r="B1"><f>SUM(A1:A3)</f></c>
+        </worksheet>`)
+      });
+      return readExcelGrid(Uint8Array.from(bytes).buffer)[0];
+    };
+    const cells = new Map<string, string>();
+    read("1000000000000000").grid.forEach((row, r) =>
+      row.forEach((v, c) => cells.set(r + "|" + c, v))
+    );
+    const values = evaluateFreeGrid(cells, freeValue);
+    expect(values.get("0|1")?.value).toBe(1000000000000020);
+    expect(values.get("2|0")?.value).toBeNull();
+    expect(freeValue("1000000000000000").value).toBeNull();
+    expect(() => read("9007199254740993")).toThrow("unsupported:A1");
+    expect(() => read("1E-999")).toThrow("unsupported:A1");
+  });
   it("includes scientific numbers in uncached totals and preserves explicit text", () => {
     const bytes = zipSync({
       "xl/workbook.xml": strToU8(

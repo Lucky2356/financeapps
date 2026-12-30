@@ -25,7 +25,7 @@ import { QUIET_BUTTON } from "@/components/sheet/sheet-types";
 import { Button } from "@/components/ui/button";
 import { useApiPageData } from "@/hooks/use-api-page-data";
 import { apiClient } from "@/lib/api/client";
-import { columnLetter, freeValue, type WorkbookPage } from "@/lib/api/local/sheets";
+import { columnLetter, freeValue, scientificLiteral, type WorkbookPage } from "@/lib/api/local/sheets";
 import { useI18n } from "@/lib/i18n/context";
 import { evaluateFreeGrid, referenceBoxes } from "@/lib/sheet/free-grid";
 import { checkText } from "./check-text";
@@ -54,6 +54,15 @@ const EMPTY: WorkbookPage = {
 const UNDO_DEPTH = 50;
 
 const keyOf = ({ r, c }: Position) => `${r}|${c}`;
+
+function firstAmbiguous(inputs: ReadonlyMap<string, string>) {
+  for (const [key, input] of inputs) {
+    if (!scientificLiteral(input) || freeValue(input).error) continue;
+    const [r, c] = key.split("|").map(Number);
+    return { r, c, input: input.trim() };
+  }
+  return null;
+}
 
 export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: () => void }) {
   const { t, locale } = useI18n();
@@ -308,6 +317,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   }
 
   const values = useMemo(() => evaluateFreeGrid(inputs, freeValue), [inputs]);
+  const ambiguous = useMemo(() => firstAmbiguous(inputs), [inputs]);
   const stats =
     box && (box.bottom > box.top || box.right > box.left) ? selectionStats(box, values) : null;
 
@@ -356,6 +366,32 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   }, [selected, monthly, layout, freeze]);
   return (
     <div className="min-w-0 space-y-2" data-testid="free-sheet">
+      {ambiguous && !hidden && (
+        <div role="status" className="space-y-2 rounded-xl border bg-card p-3 text-sm">
+          <strong className="break-all">
+            {columnLetter(ambiguous.c)}{ambiguous.r + 1} · {ambiguous.input}
+          </strong>
+          <p>{words.ambiguous}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => void save([{ ...ambiguous, input: "'" + ambiguous.input }])}
+            >
+              {words.asText}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 max-w-full whitespace-normal break-all"
+              onClick={() => void save([{ ...ambiguous, input: "=" + ambiguous.input }])}
+            >
+              {words.asNumber} · {Number(ambiguous.input).toString()}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {layout && (
           <Segmented

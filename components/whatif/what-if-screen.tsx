@@ -390,7 +390,7 @@ export function WhatIfScreen() {
                   {t(
                     short
                       ? "wi.short"
-                      : mode === "cash"
+                      : mode === "cash" && result.verdict === "ok"
                         ? "wi.enough"
                         : `wi.verdict.${result.verdict}`
                   )}
@@ -416,14 +416,14 @@ export function WhatIfScreen() {
                 t("wi.cushion"),
                 Number.isFinite(result.cushionBefore)
                   ? t("wi.monthsShort", { count: oneDigit(result.cushionBefore) })
-                  : base.debtPayments > 0 || base.debtSchedule?.some(step => step.amount > 0)
-                  ? t("wi.covered")
-                  : t("wi.noCosts"),
+                  : result.coveredBalanceBefore !== null
+                    ? t("wi.covered", { amount: money(result.coveredBalanceBefore) })
+                    : t("wi.noCosts"),
                 Number.isFinite(result.cushionAfter)
                   ? t("wi.monthsShort", { count: oneDigit(result.cushionAfter) })
-                  : result.monthlyPayment > 0 || base.debtPayments > 0 || base.debtSchedule?.some(step => step.amount > 0)
-                  ? t("wi.covered")
-                  : t("wi.noCosts"),
+                  : result.coveredBalanceAfter !== null
+                    ? t("wi.covered", { amount: money(result.coveredBalanceAfter) })
+                    : t("wi.noCosts"),
                 result.cushionAfter < base.cushionTarget &&
                   result.cushionAfter < result.cushionBefore,
                 "what-if-cushion"

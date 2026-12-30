@@ -153,7 +153,22 @@ export function useQuickAddOpen({
       } else if (draft.type !== openedType) {
         setCategoryId(lastOfType(recent, draft.type)?.category.id ?? "");
       }
-      if (usable(draft.accountId)) setAccountId(draft.accountId);
+      if (draft.type === "TRANSFER") {
+        const destination = usable(draft.toAccountId ?? null);
+        // If a saved account disappeared, do not silently transfer to a different one.
+        setAccountId(draft.toAccountId && !destination ? "" : usable(draft.accountId) ?? "");
+        form.setToAccountId(destination ?? "");
+      } else {
+        if (usable(draft.accountId)) setAccountId(draft.accountId);
+        if (draft.splitParts) {
+          const valid = new Set((fresh ?? refs).categories
+            .filter(category => category.kind === draft.type)
+            .map(category => category.id));
+          setSplitParts(draft.splitParts.map(part => ({
+            ...part, categoryId: valid.has(part.categoryId) ? part.categoryId : ""
+          })));
+        }
+      }
       const keptDate = draftDate(draft, Date.now());
       if (keptDate) setDate(keptDate);
       setRestored(true);

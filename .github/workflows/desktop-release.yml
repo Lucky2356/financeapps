@@ -303,6 +303,7 @@ jobs:
         if: env.HAS_KEYSTORE == 'true'
         run: |
           set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0"
           ndk="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
           if [ -z "$ndk" ]; then
             echo "::error::На раннере не нашлось NDK — без него Rust не собрать под Android."
@@ -439,7 +440,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 35]
+        api: [34, 35, 36, 37]
     needs: build-android
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -453,6 +454,12 @@ jobs:
         with:
           name: financial-assistant-android
           path: apk
+      - name: Download verified upgrade fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.19.11 -p '*.apk' -O previous.apk
+          echo "5ed280d0c5aeb417dc7257b521a708dd46108e29cf61ae8b2ba5a9df1f917bd2  previous.apk" | sha256sum --check
       - name: Boot clean Android emulator and exercise the release APK
         shell: bash
         run: |
@@ -478,7 +485,16 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb install apk/*.apk
-          python3 scripts/android-smoke.py
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "${{ matrix.api }}"
+          python3 scripts/android-smoke.py clean
+          adb uninstall ru.lucky2356.financeapps
+          adb shell wm size reset
+          adb shell wm density reset
+          adb shell settings put system font_scale 1.0
+          adb install previous.apk
+          python3 scripts/android-smoke.py seed
+          adb install -r apk/*.apk
+          python3 scripts/android-smoke.py upgrade
       - name: Save synthetic device screenshots
         if: always()
         uses: actions/upload-artifact@v7

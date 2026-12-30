@@ -17,14 +17,21 @@ export function forecastFilterOptions(events: ForecastEvent[]) {
   const names = new Map<string, number>();
   for (const row of rows.values()) names.set(row.account, (names.get(row.account) ?? 0) + 1);
   const accountLabels = new Map<string, string>();
+  const used = new Set([...names].filter(([, count]) => count === 1).map(([name]) => name));
   const ordinals = new Map<string, number>();
   for (const key of [...rows.keys()].sort()) {
     const row = rows.get(key)!;
-    let label = row.account;
-    if ((names.get(label) ?? 0) > 1 && row.accountCurrency) label += " · " + row.accountCurrency;
-    const ordinal = (ordinals.get(label) ?? 0) + 1;
+    if (names.get(row.account) === 1) {
+      accountLabels.set(key, row.account);
+      continue;
+    }
+    const label = row.accountCurrency ? row.account + " · " + row.accountCurrency : row.account;
+    let ordinal = (ordinals.get(label) ?? 0) + 1;
+    let candidate = ordinal > 1 ? label + " · " + ordinal : label;
+    while (used.has(candidate)) candidate = label + " · " + ++ordinal;
     ordinals.set(label, ordinal);
-    accountLabels.set(key, ordinal > 1 ? label + " · " + ordinal : label);
+    used.add(candidate);
+    accountLabels.set(key, candidate);
   }
   const accounts = [...rows.keys()].sort((a, b) =>
     accountLabels.get(a)!.localeCompare(accountLabels.get(b)!, "ru")

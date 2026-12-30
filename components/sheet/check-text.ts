@@ -1,6 +1,11 @@
 export function checkText(locale: string) {
   const en = locale === "en";
   return {
+    ambiguous: en
+      ? "The original cell type is unknown. This entry is treated as text and excluded from totals until you choose."
+      : "Исходный тип ячейки неизвестен. Пока вы не выберете тип, запись считается текстом и не входит в сумму.",
+    asText: en ? "Keep as text" : "Оставить текстом",
+    asNumber: en ? "Use as number" : "Считать числом",
     redo: en ? "Redo" : "Повторить",
     check: en ? "Check workbook" : "Проверить книгу",
     checking: en ? "Checking formulas…" : "Проверяем формулы…",

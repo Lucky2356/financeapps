@@ -200,6 +200,7 @@ export const en: Messages = {
   "api.sync.offline": "No connection to the server.",
   "api.sync.lostLink":
     "The server no longer recognises this device: it was disconnected on another device, or the data on the server was erased. Your entries here are intact — tap “Reconnect” in the “Sync” section.",
+  "api.sync.lanPermission": "Allow local network access in Android settings to connect to this server.",
   "api.sync.listFailed": "The service won't return the list.",
   "api.sync.pullFailed": "The service won't return the data.",
   "api.sync.pushFailed": "The service won't accept the write.",

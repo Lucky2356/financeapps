@@ -1,5 +1,51 @@
 [
   {
+    "version": "2.19.12",
+    "date": "2026-12-30",
+    "summary": "Updated for Android 16 and 17 and added checks for existing Excel sheets.",
+    "kind": "features",
+    "sections": [
+      {
+        "title": "Improved",
+        "items": [
+          {
+            "lead": "Android.",
+            "text": "Android 17 asks for local network access when connecting to a local server."
+          },
+          {
+            "lead": "Spreadsheets.",
+            "text": "Review ambiguous entries such as 1E3 in older sheets before relying on totals. New imports distinguish numbers from text."
+          },
+          {
+            "lead": "Drafts.",
+            "text": "Restore the destination account and split expense items."
+          }
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Bank notifications.",
+            "text": "Improved number separators, incoming and internal transfers, failed transactions and receipt delivery errors."
+          },
+          {
+            "lead": "Spreadsheets.",
+            "text": "Large numbers count in totals. Import identifies integers that cannot be represented safely."
+          },
+          {
+            "lead": "What if and forecast.",
+            "text": "Clarified shortfalls, remaining savings after payments and labels for accounts with identical names."
+          },
+          {
+            "lead": "Storage.",
+            "text": "Fixed retrying a failed draft removal and concurrent writes of bank suggestions."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.11",
     "date": "2026-12-30",
     "summary": "Check your savings against upcoming payments and distinguish accounts with identical names in the forecast.",
@@ -393,39 +439,6 @@
           {
             "lead": "Interface.",
             "text": "Adjusted small-screen spacing and wrapping, chart animations and reduced motion. The privacy toggle also masks amounts on chart axes and investment tooltips."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.8",
-    "date": "2026-12-21",
-    "summary": "Simplified debt payments and sped up searches in large transaction histories.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Debts.",
-            "text": "See the next due date and the amount left after a partial payment. Check the debit and remaining debt before confirming. An existing payment for this month prevents a duplicate automatic entry."
-          },
-          {
-            "lead": "Accounts.",
-            "text": "Moving a balance and archiving the account now save together. New accounts default to the profile currency."
-          },
-          {
-            "lead": "Data protection.",
-            "text": "Stale forms ask you to reopen changed or deleted records. Reconciliation and foreign currency debt payments check the amount before saving."
-          },
-          {
-            "lead": "Transactions.",
-            "text": "Faster search and sorting. Ranges use the base currency. Exact amounts also match the purchase currency. Archived accounts retain their currency labels and transfer codes stay out of the list."
-          },
-          {
-            "lead": "Calculations.",
-            "text": "New payments are rounded to cents before posting so reversing them restores the original balance."
           }
         ]
       }

@@ -11,6 +11,7 @@ fn main() {
       .commands(&[
         "install",
         "take_link",
+        "local_network",
         "biometric_status",
         "biometric_seal",
         "biometric_open",

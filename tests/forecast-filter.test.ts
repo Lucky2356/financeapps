@@ -34,6 +34,16 @@ const events: ForecastEvent[] = [
 ];
 
 describe("forecastFilterOptions", () => {
+  it("reserves actual account names before assigning numeric suffixes", () => {
+    const named = ["Карта", "Карта", "Карта · RUB · 2", "Карта · RUB"].map((account, i) => ({
+      ...events[0], account, accountId: String(i), accountCurrency: "RUB"
+    }));
+    const { accountLabels } = forecastFilterOptions(named);
+    expect(new Set(accountLabels.values()).size).toBe(4);
+    expect(accountLabels.get("id:2")).toBe("Карта · RUB · 2");
+    expect(accountLabels.get("id:3")).toBe("Карта · RUB");
+    expect(forecastFilterOptions(named.reverse()).accountLabels).toEqual(accountLabels);
+  });
   it("keeps same-currency names distinct when the event order changes", () => {
     const sameName = ["b", "a"].map(accountId => ({ ...events[0], accountId, accountCurrency: "RUB" }));
     const options = forecastFilterOptions(sameName);

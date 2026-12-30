@@ -37,7 +37,9 @@ export type BankSuggestion = {
   category?: string;
 };
 
-const MONEY = String.raw`(\d{1,3}(?:[   ]\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:₽|руб(?:\.|лей|ля|ль)?|р\.?(?![а-яё])|rub|rur)`;
+// Read the entire numeric token before interpreting separators. Never accept
+// the tail of a malformed amount as a smaller, apparently valid purchase.
+const MONEY = String.raw`(?<!\d)(?<!\d[.,])(\d+(?:[.,]\d+)*|\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?)\s*(?:₽|руб(?:\.|лей|ля|ль)?|р\.?(?![а-яё])|rub|rur)`;
 
 const EXPENSE =
   /покупк|оплат|списан|спис\.|снятие|выдача налич|перевод(?! от)|payment|purchase|debit/i;
@@ -45,12 +47,13 @@ const INCOME =
   /зачислен|пополнен|поступлен|перевод от|вам перевели|возврат|кэшбэк|cashback|refund/i;
 // Входящий перевод, где «от кого» стоит после суммы — так пишет Сбер:
 // «СЧЁТ1234 10:00 Перевод 500р от Ивана И. Баланс: 12 300р».
-const TRANSFER_IN = /перевод(?:[^.;]|\.(?=\d))*?\sот\s/i;
+const TRANSFER_IN = /перевод(?:[^.;]|\.(?=\d))*?(?:р(?:уб)?\.)?\sот\s/i;
 // Слова, при которых это точно трата, даже если где-то рядом «от».
 const SPENT = /покупк|оплат|списан|спис\.|снятие|выдача налич|payment|purchase|debit/i;
 // Не трата и не доход: отказ, код, недостаточно средств, «ожидается».
 const SKIP =
-  /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись))|неуспеш|между\s+(?:своими|моими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|не прошл|код|пароль|code|password|declined|ожидает|запланир|предодобр|кредитн(?:ый|ого) лимит/i;
+  /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись)|прош(?:[её]л|л))|неуспеш|между\s+(?:своими|моими|вашими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|код|пароль|code|password|declined|ожидает|запланир|предодобр|кредитн(?:ый|ого) лимит/i;
+const EXTRA_FAILURE = /не удалось (?:отправить (?:электронный )?чек|начислить бонусы)(?![а-яё])/gi;
 // Куски, которые не место: остаток, карта, время, дата.
 const BALANCE = new RegExp(
   String.raw`(?:баланс|доступно|остаток|ост\.?|бал\.?|balance)\s*:?\s*` + MONEY,
@@ -59,9 +62,12 @@ const BALANCE = new RegExp(
 const CARD =
   /(?:карт[аыеу]?|счёт|счет|сч\.?|card|mir|visa|ecmc|mc|maestro)\s*[*•·.\-]*\s*(\d{4})|[*•·]{1,2}\s?(\d{4})|\b(?:ECMC|MIR|VISA|MC|СЧЁТ|СЧЕТ)(\d{4})\b/i;
 
-function toNumber(whole: string, fraction?: string): number {
-  const value = Number(`${whole.replace(/[   ]/g, "")}.${fraction ?? "0"}`);
-  return Math.round(value * 100) / 100;
+function toNumber(token: string): number {
+  const raw = token.replace(/ /g, "");
+  if (/^\d+(?:[.,]\d{1,2})?$/.test(raw)) return Number(raw.replace(",", "."));
+  if (/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(raw)) return Number(raw.replace(/,/g, ""));
+  if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(raw)) return Number(raw.replace(/\./g, "").replace(",", "."));
+  return NaN;
 }
 
 function dayOf(at: number): string {
@@ -110,7 +116,7 @@ function merchantOf(text: string, amountMatch: string): string {
 
 export function parseBankNotification(item: BankNotification): BankSuggestion | null {
   const source = [item.title, item.text].filter(Boolean).join(". ").replace(/\s+/g, " ").trim();
-  if (!source || SKIP.test(source)) return null;
+  if (!source || SKIP.test(source.replace(EXTRA_FAILURE, ""))) return null;
   const transferIn = TRANSFER_IN.test(source);
   // «Перевод 500р от Ивана» — деньги пришли, хотя слово «перевод» есть и у трат.
   const expense = EXPENSE.test(source) && !(transferIn && !SPENT.test(source));
@@ -123,7 +129,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const withoutBalance = source.replace(BALANCE, " ");
   const money = new RegExp(MONEY, "i").exec(withoutBalance);
   if (!money) return null;
-  const amount = toNumber(money[1], money[2]);
+  const amount = toNumber(money[1]);
   if (!(amount > 0) || amount > 100_000_000) return null;
 
   const card = CARD.exec(source);

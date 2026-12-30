@@ -2,7 +2,7 @@
 // (including blank cells) so references still point at the same inputs.
 import { strFromU8, unzipSync } from "fflate";
 import { columnIndex, columnName, evaluateFreeGrid } from "@/lib/sheet/free-grid";
-import { freeValue } from "@/lib/api/local/sheets";
+import { freeValue, scientificLiteral } from "@/lib/api/local/sheets";
 
 export type ExcelGrid = {
   name: string;
@@ -158,7 +158,8 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
                   .join("")
               : raw;
         if (text === undefined) unsupported(addr);
-        if (text.trim().startsWith("=") || freeValue(text).value !== null) text = "'" + text;
+        if (text.trim().startsWith("=") || scientificLiteral(text) || freeValue(text).value !== null)
+          text = "'" + text;
       } else if (type === "b") text = raw === "1" ? "TRUE" : "FALSE";
       else if (type === "e") unsupported(addr);
       else if (dates.has(Number(attr(el, "s"))) && Number.isFinite(Number(raw))) {
@@ -166,6 +167,18 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
         if (!Number.isInteger(day)) unsupported(addr);
         const date = new Date((day - (date1904 ? 24107 : day < 60 ? 25568 : 25569)) * 86400000);
         text = date.toISOString().slice(0, 10).split("-").reverse().join(".");
+      } else if (!type || type === "n") {
+        // Preserve the numeric type across the string-only storage boundary.
+        // A 16-digit number typed by hand might instead be a card number.
+        const literal = raw.trim();
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(literal))
+          unsupported(addr);
+        const numeric = Number(literal);
+        if (!Number.isFinite(numeric) || (Number.isInteger(numeric) && !Number.isSafeInteger(numeric)))
+          unsupported(addr);
+        if (scientificLiteral(literal) || freeValue(literal).value !== numeric)
+          text = "=" + literal;
+        if (freeValue(text).value !== numeric) unsupported(addr);
       }
       if (!text.trim()) continue;
       if (text.length > 500) limit();

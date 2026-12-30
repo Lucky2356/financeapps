@@ -189,6 +189,15 @@ describe("разовая покупка и долг", () => {
     expect(result.cushionBefore).toBe(Infinity);
     expect(result.cushionAfter).toBe(1.5);
   });
+  it("показывает остаток после всех взносов даже при нулевых обычных расходах", () => {
+    const result = simulate({
+      ...base, avgIncome: 0, avgExpense: 0, savings: 70000, debtPayments: 20000,
+      debtSchedule: [{ offset: 0, amount: 20000 }, { offset: 2, amount: 0 }]
+    }, { ...cash, from: "savings", amount: 30000 });
+    expect(result.coveredBalanceBefore).toBe(30000);
+    expect(result.coveredBalanceAfter).toBe(0);
+    expect(result.cushionAfter).toBe(Infinity);
+  });
   it("тратит накопления только по выбору и только недостающую часть", () => {
     const result = simulate(base, { ...cash, from: "combined", amount: 150000 });
     expect(result.remaining).toBe(250000);

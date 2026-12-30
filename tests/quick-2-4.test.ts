@@ -91,6 +91,16 @@ describe("черновик быстрого добавления", () => {
     expect(readDraft(encodeDraft(draft), now)).toEqual(draft);
   });
 
+  it("сохраняет получателя и курс перевода, а также незавершённые части чека", () => {
+    const transfer = { ...draft, type: "TRANSFER" as const, toAccountId: "wallet", pair: "RUB/USD", rate: "95,00" };
+    expect(readDraft(encodeDraft(transfer), now)).toEqual(transfer);
+    const split = {
+      ...draft, amount: "", description: "",
+      splitParts: [{ categoryId: "food", amount: "70,15" }, { categoryId: "", amount: "4" }]
+    };
+    expect(readDraft(encodeDraft(split), now)).toEqual(split);
+  });
+
   it("старше получаса, из будущего, мусор — ничего", () => {
     expect(
       readDraft(encodeDraft({ ...draft, savedAt: now - DRAFT_MAX_AGE_MS - 1 }), now)

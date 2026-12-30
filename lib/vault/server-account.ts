@@ -19,6 +19,7 @@
 import { LOCAL_ONLY_KEYS } from "@/lib/storage/SyncingStorageAdapter";
 import type { StorageAdapter } from "@/lib/storage/StorageAdapter";
 import { lostLink, ServerRefused } from "@/lib/sync/HttpSyncTransport";
+import { ensureLocalNetwork } from "@/lib/sync/local-network";
 import { apiText, serverText } from "@/lib/i18n/api-text";
 import { shellFetch } from "@/lib/sync/shell-fetch";
 import { authSecret, unlockWithPassword, type Vault } from "@/lib/sync/vault-crypto";
@@ -121,6 +122,7 @@ async function ask(
   path: string,
   init: { method?: string; body?: unknown; token?: string } = {}
 ): Promise<{ status: number; data: Record<string, unknown> }> {
+  await ensureLocalNetwork(base);
   // Через тот же выбор транспорта, что и синхронизация, и по той же причине:
   // адрес службы человек называет сам, а политика безопасности собранного
   // приложения знает только адреса, зашитые в сборку. Обычный fetch вкладки

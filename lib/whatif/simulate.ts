@@ -59,6 +59,9 @@ export type WhatIfResult = {
   overpayment: number;
   cushionBefore: number;
   cushionAfter: number;
+  /** Savings left when a finite payment schedule is fully covered without income. */
+  coveredBalanceBefore: number | null;
+  coveredBalanceAfter: number | null;
   freeBefore: number;
   freeAfter: number;
   /** Все деньги (счета + подушка) по месяцам на год вперёд; [0] — сегодня. */
@@ -161,16 +164,19 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   // Zero-cost months count too, even when this month's loan was paid early.
   function coverage(savings: number, includeLoan: boolean) {
     let remaining = Math.max(0, Math.round(savings * 100));
+    let hasPayments = false;
     for (const span of spans) {
       const costs = Math.round((base.avgIncome - span.free + (includeLoan ? span.due : 0)) * 100);
       if (costs <= 0) continue;
-      if (remaining < costs * span.length) return round(span.offset + remaining / costs);
+      hasPayments = true;
+      if (remaining < costs * span.length)
+        return { months: round(span.offset + remaining / costs), balance: null };
       remaining -= costs * span.length;
     }
-    return Infinity; // No more expenses after the last instalment.
+    return { months: Infinity, balance: hasPayments ? remaining / 100 : null };
   }
-  const cushionBefore = coverage(base.savings, false);
-  const cushionAfter = coverage(savingsAfter, true);
+  const { months: cushionBefore, balance: coveredBalanceBefore } = coverage(base.savings, false);
+  const { months: cushionAfter, balance: coveredBalanceAfter } = coverage(savingsAfter, true);
 
   function reach(goal: WhatIfBase["goals"][number], mode: "before" | "after") {
     let saved = goal.saved;
@@ -244,6 +250,8 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
     overpayment,
     cushionBefore,
     cushionAfter,
+    coveredBalanceBefore,
+    coveredBalanceAfter,
     freeBefore,
     freeAfter,
     pathBefore,

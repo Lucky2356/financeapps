@@ -148,6 +148,17 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
+  fun localNetwork(invoke: Invoke) {
+    activity.runOnUiThread {
+      (activity as MainActivity).allowLocalNetwork { granted ->
+        val result = JSObject()
+        result.put("granted", granted)
+        invoke.resolve(result)
+      }
+    }
+  }
+
+  @Command
   fun takeLink(invoke: Invoke) {
     val answer = JSObject()
     answer.put("url", pendingLink ?: "")

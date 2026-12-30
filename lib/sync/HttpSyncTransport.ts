@@ -27,6 +27,7 @@ import {
   type SyncTransport
 } from "@/lib/sync/protocol";
 import { shellFetch } from "@/lib/sync/shell-fetch";
+import { ensureLocalNetwork } from "@/lib/sync/local-network";
 import { apiText, serverText } from "@/lib/i18n/api-text";
 
 /**
@@ -138,6 +139,7 @@ async function ask(
     throw new ServerRefused(401, lostLink());
   }
 
+  await ensureLocalNetwork(credentials.base);
   // Срок — на весь обмен целиком, вместе с чтением тела: ответ может и
   // начаться, и оборваться посередине. Отмена запроса через Rust (телефон,
   // Windows) до уже идущего чтения может и не дойти — поэтому, кроме отмены,

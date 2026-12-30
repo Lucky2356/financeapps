@@ -1,5 +1,6 @@
 """Android emulator only. Exercise a clean signed APK with no personal data."""
 import re
+import sys
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -35,7 +36,10 @@ def wait_for(*labels):
             text = node.get("text") or node.get("content-desc", "")
             if text:
                 seen.append(text)
-            if node.get("resource-id", "").endswith(":id/permission_deny_button"):
+            # Android 15 permission controller may expose only the button label.
+            deny = node.get("resource-id", "").endswith(":id/permission_deny_button")
+            system = node.get("package", "").endswith(".permissioncontroller")
+            if text in ("Got it", "Понятно") or deny or (system and text in ("Don’t allow", "Don't allow", "Не разрешать")):
                 a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
                 shell("input", "tap", str((a+c)//2), str((b+d)//2))
                 break
@@ -51,6 +55,14 @@ def launch():
 
 if shell("getprop", "ro.kernel.qemu") != "1" and shell("getprop", "ro.boot.qemu") != "1":
     raise RuntimeError("Only run on an emulator")
+mode = sys.argv[1]
+if mode == "upgrade":
+    launch()
+    wait_for("Back to my data", "К своим данным")
+    screenshot("upgraded")
+    assert PACKAGE in shell("dumpsys", "activity", "top")
+    print("Signed upgrade retained the example book")
+    sys.exit(0)
 launch()
 fresh = wait_for("Start from scratch", "Начать с нуля")
 screenshot("first")
@@ -58,6 +70,14 @@ x, y, right, bottom = map(int, re.findall(r"\d+", fresh.get("bounds")))
 shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
 wait_for("Quick start", "Быстрый старт")
 screenshot("home")
+if mode == "seed":
+    button = wait_for("Load example", "Загрузить пример")
+    a, b, c, d = map(int, re.findall(r"\d+", button.get("bounds")))
+    shell("input", "tap", str((a+c)//2), str((b+d)//2))
+    wait_for("Back to my data", "К своим данным")
+    screenshot("seeded")
+    shell("am", "force-stop", PACKAGE)
+    sys.exit(0)
 shell("am", "force-stop", PACKAGE)
 shell("wm", "size", "720x1600")
 shell("wm", "density", "360")

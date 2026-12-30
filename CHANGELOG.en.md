@@ -6,6 +6,21 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.12] — 2026-12-30
+
+Updated for Android 16 and 17 and added checks for existing Excel sheets.
+
+### Improved
+- **Android.** Android 17 asks for local network access when connecting to a local server.
+- **Spreadsheets.** Review ambiguous entries such as 1E3 in older sheets before relying on totals. New imports distinguish numbers from text.
+- **Drafts.** Restore the destination account and split expense items.
+
+### Fixed
+- **Bank notifications.** Improved number separators, incoming and internal transfers, failed transactions and receipt delivery errors.
+- **Spreadsheets.** Large numbers count in totals. Import identifies integers that cannot be represented safely.
+- **What if and forecast.** Clarified shortfalls, remaining savings after payments and labels for accounts with identical names.
+- **Storage.** Fixed retrying a failed draft removal and concurrent writes of bank suggestions.
+
 ## [2.19.11] — 2026-12-30
 
 Check your savings against upcoming payments and distinguish accounts with identical names in the forecast.

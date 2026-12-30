@@ -21,6 +21,27 @@ const note = (title: string, text: string, app = "Банк"): BankNotification =
 });
 
 describe("уведомления банка", () => {
+  it.each(["1,234.56 RUB", "1.234,56 ₽", "1 234,56 ₽"])("читает сумму целиком: %s", amount => {
+    expect(parseBankNotification(note("Банк", "Покупка " + amount))?.amount).toBe(1234.56);
+  });
+  it.each(["1,000,234.56 RUB", "1.000.234,56 ₽"])("проверяет все группы: %s", amount => {
+    expect(parseBankNotification(note("Банк", "Покупка " + amount))?.amount).toBe(1000234.56);
+  });
+  it.each(["Перевод между вашими счетами 500 ₽", "Перевод 500 ₽ не прошёл",
+    "Оплата 500 ₽ не прошла", "Перевод 500 ₽ не прошел", "Покупка 12,34.56 ₽",
+    "Покупка 1.234.56 ₽", "Перевод 500 ₽. Не удалось выполнить перевод"
+  ])("не предлагает ошибочную операцию %s", text => {
+    expect(parseBankNotification(note("Банк", text))).toBeNull();
+  });
+  it.each(["Перевод 500 руб. от Ивана", "Перевод 500 р. от Ивана"])("доход %s", text => {
+    expect(parseBankNotification(note("Банк", text))).toMatchObject({ type: "INCOME", amount: 500 });
+  });
+  it.each([". Не удалось отправить чек", ". Не удалось начислить бонусы"])(
+    "сбой дополнительной услуги не отменяет оплату %s", suffix => {
+      expect(parseBankNotification(note("Банк", "Оплата 500 ₽" + suffix))).toMatchObject({
+        type: "EXPENSE", amount: 500
+      });
+    });
   it.each(["500.50", "500,50"])("входящий перевод %s", (amount) => {
     expect(parseBankNotification(note("Банк", "Перевод " + amount + " ₽ от Ивана"))).toMatchObject({ type: "INCOME", amount: 500.5 });
   });

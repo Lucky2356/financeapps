@@ -23,6 +23,12 @@ test("покупка делится по категориям и удаляет�
   await page.getByRole("option").nth(1).click();
   await dialog.getByLabel("Сумма части 2").fill("440");
   await expect(dialog.getByText(/Остальное — 1\s900/)).toBeVisible();
+  const second = await dialog.getByLabel("Категория части 2").innerText();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Быстрое добавление операции" }).click();
+  await expect(dialog.getByLabel("Категория части 2")).toHaveText(second);
+  await expect(dialog.getByText(/Остальное — 1\s900/)).toBeVisible();
   await dialog.getByRole("button", { name: "Добавить", exact: true }).click();
   await expect(dialog).toBeHidden();
 

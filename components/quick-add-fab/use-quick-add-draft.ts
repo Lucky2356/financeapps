@@ -51,6 +51,9 @@ export function useQuickAddDraft(form: QuickAddForm, preserveDraft: boolean) {
       rate: form.rateOverride?.value,
       categoryId,
       accountId,
+      toAccountId: type === "TRANSFER" && (form.activeAccounts.length > 2 || hasContent({ amount, description, tags }))
+        ? form.toAccountId : undefined,
+      splitParts: form.splitParts.length ? form.splitParts : undefined,
       description,
       tags,
       date
@@ -69,8 +72,21 @@ export function useQuickAddDraft(form: QuickAddForm, preserveDraft: boolean) {
   }
 
   /** «Начать заново»: убрать восстановленное и вернуться к пустой форме. */
-  function startOver() {
+  async function startOver() {
+    if (closing) return;
+    setClosing(true);
+    try {
+      removeMine(DRAFT_KEY);
+      await flushExtras();
+      setFailed(false);
+    } catch {
+      toast.error(t("qa.draft.removeFailed"));
+      return;
+    } finally {
+      setClosing(false);
+    }
     form.setAmount("");
+    form.setToAccountId("");
     form.setEntryCurrency("");
     form.setRateOverride(null);
     form.setDescription("");
@@ -81,7 +97,6 @@ export function useQuickAddDraft(form: QuickAddForm, preserveDraft: boolean) {
     form.setAutoSuggested(false);
     form.setCategoryId(lastOfType(ledger, type)?.category.id ?? "");
     form.setRestored(false);
-    removeMine(DRAFT_KEY);
   }
 
   function discardChanges() {

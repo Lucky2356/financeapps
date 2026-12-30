@@ -30,6 +30,42 @@ it("reports a failed sealed draft write, preserves the old value and allows retr
   expect(await storage.getItem(EXTRAS_SLOT)).toEqual({ "quick-add-draft": "new" });
   closeExtras();
 });
+it("retries a rejected deletion instead of considering the draft already gone", async () => {
+  const storage = new MemoryStorageAdapter();
+  await openExtras("retry-delete", storage, k => k);
+  writeExtra("retry-delete", "quick-add-draft", "777");
+  await flushExtras();
+  vi.spyOn(storage, "removeItem").mockRejectedValueOnce(new Error("quota"));
+  writeExtra("retry-delete", "quick-add-draft", null);
+  await expect(flushExtras()).rejects.toThrow("quota");
+  expect(readExtra("retry-delete", "quick-add-draft")).toBe("777");
+  writeExtra("retry-delete", "quick-add-draft", null);
+  await flushExtras();
+  expect(await storage.getItem(EXTRAS_SLOT)).toBeNull();
+  closeExtras();
+});
+it("never includes a rejected draft in queued bank updates, even after successive failures", async () => {
+  const storage = new MemoryStorageAdapter();
+  await openExtras("queue", storage, k => k);
+  writeExtra("queue", "quick-add-draft", "previous");
+  await flushExtras();
+  vi.spyOn(storage, "setItem")
+    .mockRejectedValueOnce(new Error("quota"))
+    .mockRejectedValueOnce(new Error("quota"));
+  writeExtra("queue", "quick-add-draft", "777");
+  const failed = flushExtras();
+  writeExtra("queue", "quick-add-draft", "888");
+  const failedAgain = flushExtras();
+  writeExtra("queue", "bank-suggestions", "bank");
+  await expect(failed).rejects.toThrow("quota");
+  await expect(failedAgain).rejects.toThrow("quota");
+  await flushExtras();
+  expect(readExtra("queue", "quick-add-draft")).toBe("previous");
+  expect(await storage.getItem(EXTRAS_SLOT)).toEqual({
+    "quick-add-draft": "previous", "bank-suggestions": "bank"
+  });
+  closeExtras();
+});
 it("keeps local drafts sealed, isolates people and clears even queued writes", async () => {
   const raw = new MemoryStorageAdapter();
   const vault = new EncryptingStorageAdapter(raw);

@@ -209,7 +209,7 @@ export function putScope(state: BookState, sheetId: string, scoped: SheetState):
 }
 
 /** Свободный лист: клетки и посчитанное. */
-export function readFree(state: BookState, sheetId: string): FreeSheetData {
+export function readFree(state: Pick<BookState, "freeCells" | "sheets">, sheetId: string): FreeSheetData {
   const row = (state.sheets ?? []).find((item) => item.id === sheetId);
   const cells = (state.freeCells ?? []).filter((cell) => cell.sheetId === sheetId);
   // Циклом, а не Math.max(...): лист бывает до 400 000 клеток, а разворот в
@@ -244,6 +244,12 @@ export function readFree(state: BookState, sheetId: string): FreeSheetData {
   };
 }
 
+// Older workbooks stored both text codes and Excel numbers as bare "1E3".
+// Never infer a number from such an input without the user's confirmation.
+export function scientificLiteral(input: string): boolean {
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(input.trim());
+}
+
 /**
  * Что показать в клетке свободного листа. Число и формула (`=СУММ(…)`,
  * `1200*3`) — числом; всё прочее — текстом как есть. Ошибка — только у того,
@@ -252,13 +258,13 @@ export function readFree(state: BookState, sheetId: string): FreeSheetData {
 export function freeValue(input: string): { value: number | null; error: boolean } {
   const text = input.trim();
   if (!text) return { value: null, error: false };
-  // XLSX stores even ordinary amounts in scientific notation. Keep the
-  // original spelling editable and do not silently drop them from totals.
-  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(text)) {
-    const value = Number(text);
-    if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(text.split(/[eE]/)[0])))
+  const explicit = text.startsWith("=");
+  const literal = explicit ? text.slice(1).trim() : text;
+  if (scientificLiteral(literal)) {
+    const value = Number(literal);
+    if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(literal.split(/[eE]/)[0])))
       return { value: null, error: true };
-    return { value, error: false };
+    return { value: explicit ? value : null, error: false };
   }
   const looksLikeMath = /^[=+\-]?[\d\s.,()+\-*/%=;А-Яа-яA-Za-z]*$/.test(text) && /\d/.test(text);
   if (!text.startsWith("=") && (!looksLikeMath || looksLikeTextNumber(text))) {

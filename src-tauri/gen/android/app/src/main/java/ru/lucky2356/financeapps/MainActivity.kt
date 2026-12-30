@@ -1,9 +1,44 @@
 package ru.lucky2356.financeapps
 
 import android.os.Bundle
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
+  private val lanPermission = "android.permission.ACCESS_LOCAL_NETWORK"
+  private val waiting = mutableListOf<(Boolean) -> Unit>()
+  private val requestLan = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+    finishLanRequest(allowed)
+  }
+
+  private fun finishLanRequest(allowed: Boolean) {
+    val callbacks = waiting.toList()
+    waiting.clear()
+    callbacks.forEach { it(allowed) }
+  }
+
+  fun allowLocalNetwork(done: (Boolean) -> Unit) {
+    if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(lanPermission) == PackageManager.PERMISSION_GRANTED) {
+      done(true)
+      return
+    }
+    if (isFinishing || isDestroyed) {
+      done(false)
+      return
+    }
+    waiting.add(done)
+    if (waiting.size == 1) {
+      runCatching { requestLan.launch(lanPermission) }.onFailure { finishLanRequest(false) }
+    }
+  }
+
+  override fun onDestroy() {
+    finishLanRequest(false)
+    super.onDestroy()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)

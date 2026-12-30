@@ -56,6 +56,24 @@ beforeEach(() => {
 });
 
 describe("строка формулы и выбор клетки", () => {
+  it("предлагает выбор типа, сохраняет его и позволяет отменить", () => {
+    render(
+      <I18nProvider>
+        <FreeSheet sheetId="s1" onChanged={() => undefined} />
+      </I18nProvider>
+    );
+    fireEvent.pointerDown(cell("A1"), { button: 0 });
+    const bar = screen.getByTestId("free-formula-bar");
+    fireEvent.change(bar, { target: { value: "1E3" } });
+    fireEvent.keyDown(bar, { key: "Enter" });
+    expect(cell("A1")).toHaveTextContent("1E3");
+    fireEvent.click(screen.getByRole("button", { name: /Считать числом/ }));
+    expect(writes().at(-1)).toMatchObject({ cells: [{ r: 0, c: 0, input: "=1E3" }] });
+    fireEvent.click(screen.getByTestId("free-undo"));
+    fireEvent.click(screen.getByRole("button", { name: "Оставить текстом" }));
+    expect(writes().at(-1)).toMatchObject({ cells: [{ r: 0, c: 0, input: "'1E3" }] });
+    expect(screen.queryByText(/Исходный тип ячейки неизвестен/)).toBeNull();
+  });
   it("отмена и повтор работают вместе и новая правка сбрасывает повтор", async () => {
     render(
       <I18nProvider>

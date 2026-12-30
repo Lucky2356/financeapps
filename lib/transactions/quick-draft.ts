@@ -16,6 +16,8 @@ export type QuickDraft = {
   rate?: string;
   categoryId: string;
   accountId: string;
+  toAccountId?: string;
+  splitParts?: { categoryId: string; amount: string }[];
   description: string;
   tags: string;
   /** Дата операции на момент закрытия. */
@@ -29,8 +31,13 @@ export const DRAFT_MAX_AGE_MS = 30 * 60 * 1000;
 const TYPES: readonly string[] = ["INCOME", "EXPENSE", "TRANSFER"];
 
 /** Есть ли что откладывать: пустой диалог, закрытый крестиком, черновика не оставляет. */
-export function hasContent(draft: Pick<QuickDraft, "amount" | "description" | "tags">): boolean {
-  return Boolean(draft.amount.trim() || draft.description.trim() || draft.tags.trim());
+export function hasContent(
+  draft: Pick<QuickDraft, "amount" | "description" | "tags" | "splitParts" | "toAccountId">
+): boolean {
+  return Boolean(
+    draft.amount.trim() || draft.description.trim() || draft.tags.trim() ||
+    draft.toAccountId || draft.splitParts?.some(part => part.categoryId || part.amount.trim())
+  );
 }
 
 export function encodeDraft(draft: QuickDraft): string {
@@ -64,6 +71,13 @@ export function readDraft(raw: string | null, now: number): QuickDraft | null {
     tags: text(parsed.tags),
     date: text(parsed.date)
   };
+  if (type === "TRANSFER" && text(parsed.toAccountId)) draft.toAccountId = text(parsed.toAccountId);
+  if (type !== "TRANSFER" && Array.isArray(parsed.splitParts) && parsed.splitParts.length) {
+    draft.splitParts = parsed.splitParts.map(part => ({
+      categoryId: text(part?.categoryId),
+      amount: text(part?.amount)
+    }));
+  }
   return hasContent(draft) ? draft : null;
 }
 
