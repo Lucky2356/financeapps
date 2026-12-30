@@ -546,6 +546,15 @@ jobs:
           adb shell wm dismiss-keyguard
           python3 scripts/android-smoke.py seed
           install_apk -r apk/*.apk
+          if [ "${{ matrix.api }}" = 37 ]; then
+            # A cold boot keeps /data and discards the old process's pending
+            # task snapshot. Goldfish crashes system_server saving that bitmap.
+            adb reboot
+            sleep 10
+            timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+          fi
           python3 scripts/android-smoke.py upgrade
       - name: Save synthetic device screenshots or UI trees
         if: always()
