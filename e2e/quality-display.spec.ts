@@ -53,10 +53,12 @@ test("the setup checklist stays legible at tablet width without changing the des
   page
 }) => {
   await page.setViewportSize({ width: 768, height: 900 });
+  // Seed already reloads the home page. Let the encrypted book finish opening
+  // before changing font metrics instead of starting another navigation.
+  await page.addInitScript(() => localStorage.removeItem("setup-checklist-dismissed-v1"));
+  await page.route("https://www.cbr.ru/**", route => route.abort());
   await seedExampleData(page);
-  // The guide is optional and its dismissal survives navigation in the seeded profile.
-  await page.evaluate(() => localStorage.removeItem("setup-checklist-dismissed-v1"));
-  await openSettled(page, "/");
+  await expect(page.getByTestId("setup-guide")).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() =>
     document.documentElement.style.setProperty("font-size", "150%", "important")
   );
