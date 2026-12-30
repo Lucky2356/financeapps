@@ -119,7 +119,8 @@ export function useQuickAddSuggestions(form: QuickAddForm) {
 
     fillFromParsed(parsed);
     setCleanedDescription(parsed.description === value.trim() ? null : parsed.description);
-    suggestCategoryFor(parsed.description || value, ledger.rules, ledger.transactions);
+    if (!form.restored || form.categoryId)
+      suggestCategoryFor(parsed.description || value, ledger.rules, ledger.transactions);
   }
 
   return { onDescriptionChange };

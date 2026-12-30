@@ -1,6 +1,15 @@
 export function checkText(locale: string) {
   const en = locale === "en";
   return {
+    changed: en ? "Calculation differences (v2.19.13 → now)" : "Расхождения в расчётах (v2.19.13 → сейчас)",
+    review: en
+      ? "Compare the same entries under both sets of rules. Codes like 1E3-20 are text. Start a formula with = to include it in totals. No entries were changed."
+      : "Сравниваем одни и те же записи по старым и новым правилам. Коды вроде 1E3-20 считаются текстом. Чтобы учесть выражение в сумме, поставьте перед ним =. Сами записи не менялись.",
+    textCell: en ? "text" : "текст",
+    errorCell: en ? "error" : "ошибка",
+    unsafeImport: en
+      ? "Import stopped to avoid losing digits. In a copy of the workbook, store identifiers as text or reduce the amount’s precision."
+      : "Импорт остановлен, чтобы не потерять цифры. В копии файла сохраните код как текст или округлите сумму до нужной точности.",
     ambiguous: en
       ? "The original cell type is unknown. This entry is treated as text and excluded from totals until you choose."
       : "Исходный тип ячейки неизвестен. Пока вы не выберете тип, запись считается текстом и не входит в сумму.",

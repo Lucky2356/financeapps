@@ -40,9 +40,10 @@ export function columnName(index: number): string {
 const REFERENCE = /(\$?)([A-Za-z]{1,2})(\$?)(\d{1,4})(?::(\$?)([A-Za-z]{1,2})(\$?)(\d{1,4}))?/g;
 
 /** Не часть ли это имени функции или другого слова: «LOG10», «СУММ1». */
-function standsAlone(source: string, start: number, end: number): boolean {
+function standsAlone(source: string, start: number, end: number, legacy = false): boolean {
   const before = source[start - 1] ?? "";
   const after = source[end] ?? "";
+  if (!legacy && before === ".") return false; // 1.E3 is a number, not a reference to E3.
   if (/[A-Za-zА-Яа-яЁё0-9_]/.test(before) || /[A-Za-zА-Яа-яЁё0-9_(]/.test(after)) return false;
   // Ссылка не может стоять сразу за числом или скобкой — между ними нужен
   // знак действия. «=1200 x3» — это «1200 × 3» (x — умножение), а не 1200 и
@@ -52,10 +53,10 @@ function standsAlone(source: string, start: number, end: number): boolean {
 }
 
 /** Есть ли в вводе ссылки на клетки — то есть зависит ли он от других. */
-export function hasReferences(input: string): boolean {
+export function hasReferences(input: string, legacy = false): boolean {
   if (!input.trim().startsWith("=")) return false;
   for (const match of input.matchAll(REFERENCE)) {
-    if (standsAlone(input, match.index, match.index + match[0].length)) return true;
+    if (standsAlone(input, match.index, match.index + match[0].length, legacy)) return true;
   }
   return false;
 }
@@ -90,7 +91,8 @@ export type PlainValue = (input: string) => { value: number | null; error: boole
  */
 export function evaluateFreeGrid(
   inputs: ReadonlyMap<string, string>,
-  plain: PlainValue
+  plain: PlainValue,
+  legacy = false
 ): Map<string, FreeShown> {
   const done = new Map<string, FreeShown>();
   const visiting = new Set<string>();
@@ -101,7 +103,7 @@ export function evaluateFreeGrid(
     const ready = done.get(key);
     if (ready) return ready;
     const input = inputs.get(key) ?? "";
-    if (!hasReferences(input)) {
+    if (!hasReferences(input, legacy)) {
       const result = plain(input);
       done.set(key, result);
       return result;
@@ -126,7 +128,7 @@ export function evaluateFreeGrid(
     const refs: FormulaReference[] = [];
     const source = input.replace(REFERENCE, (whole, ...parts) => {
       const offset = parts[8] as number;
-      if (!standsAlone(input, offset, offset + whole.length)) return whole;
+      if (!standsAlone(input, offset, offset + whole.length, legacy)) return whole;
       const from = { c: columnIndex(parts[1] as string), r: Number(parts[3]) - 1 };
       if (parts[5] === undefined) {
         const cell = shown(`${from.r}|${from.c}`);
@@ -156,7 +158,7 @@ export function evaluateFreeGrid(
       return "@";
     });
     if (broken) return { value: null, error: true };
-    const result = evaluate(source, refs);
+    const result = evaluate(source, refs, legacy);
     if (!result) return { value: null, error: false };
     return result.ok ? { value: result.value, error: false } : { value: null, error: true };
   }

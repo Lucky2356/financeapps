@@ -27,7 +27,7 @@ import { useApiPageData } from "@/hooks/use-api-page-data";
 import { apiClient } from "@/lib/api/client";
 import { ambiguousNumber, columnLetter, freeValue, type WorkbookPage } from "@/lib/api/local/sheets";
 import { useI18n } from "@/lib/i18n/context";
-import { evaluateFreeGrid, referenceBoxes } from "@/lib/sheet/free-grid";
+import { evaluateFreeGrid, referenceBoxes, type FreeShown } from "@/lib/sheet/free-grid";
 import { checkText } from "./check-text";
 import {
   boxOf,
@@ -62,6 +62,53 @@ function firstAmbiguous(inputs: ReadonlyMap<string, string>) {
     return { r, c, input: input.trim(), numeric: freeValue("=" + input.trim()).value };
   }
   return null;
+}
+
+function CalculationReview({
+  inputs,
+  values
+}: {
+  inputs: ReadonlyMap<string, string>;
+  values: ReadonlyMap<string, FreeShown>;
+}) {
+  const { locale } = useI18n();
+  const words = checkText(locale);
+  const [limit, setLimit] = useState(20);
+  // Compare identical inputs, never persisted results from a different edit.
+  const changes = useMemo(() => {
+    const old = evaluateFreeGrid(inputs, (input) => freeValue(input, true), true);
+    const changed = [];
+    for (const key of inputs.keys()) {
+      const before = old.get(key);
+      const now = values.get(key);
+      if (!before || !now) continue;
+      if (before.error === now.error && before.value === now.value) continue;
+      if (before.value !== null && now.value !== null && Math.abs(before.value - now.value) < 1e-10)
+        continue;
+      const [r, c] = key.split("|").map(Number);
+      changed.push({ address: columnLetter(c) + (r + 1), before, now });
+    }
+    return changed;
+  }, [inputs, values]);
+  if (!changes.length) return null;
+  const label = (cell: FreeShown) =>
+    cell.error ? words.errorCell : cell.value === null ? words.textCell : String(cell.value);
+  return (
+    <details className="rounded-xl border bg-card px-3 text-sm">
+      <summary className="cursor-pointer py-3 font-semibold">{words.changed} · {changes.length}</summary>
+      <p>{words.review}</p>
+      <ol className="my-2 max-h-44 overflow-y-auto break-all tabular-nums">
+        {changes.slice(0, limit).map(({ address, before, now }) => (
+          <li key={address}>{address} · {label(before)} → {label(now)}</li>
+        ))}
+      </ol>
+      {changes.length > limit && (
+        <Button type="button" className="mb-2 min-h-11" onClick={() => setLimit(limit + 20)}>
+          {words.more}
+        </Button>
+      )}
+    </details>
+  );
 }
 
 export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: () => void }) {
@@ -116,7 +163,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
     (value: number) =>
       value.toLocaleString(
         locale === "en" ? "en-GB" : "ru-RU",
-        precise ? { maximumSignificantDigits: 15 } : { maximumFractionDigits: 2 }
+        precise ? { maximumFractionDigits: 20 } : { maximumFractionDigits: 2 }
       ),
     [locale, precise]
   );
@@ -366,6 +413,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   }, [selected, monthly, layout, freeze]);
   return (
     <div className="min-w-0 space-y-2" data-testid="free-sheet">
+      {!hidden && <CalculationReview inputs={inputs} values={values} />}
       {ambiguous && !hidden && (
         <div role="status" className="space-y-2 rounded-xl border bg-card p-3 text-sm">
           <strong className="break-all">

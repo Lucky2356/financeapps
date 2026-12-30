@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "financial-assistant"
-version = "2.19.13"
+version = "2.19.14"
 dependencies = [
  "open",
  "serde",

@@ -6,6 +6,15 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.14] — 2026-12-31
+
+Compare spreadsheet results and check uncertain transactions against the original bank message.
+
+### Fixed
+- **Spreadsheets.** Codes such as 1E3-20 stay as text. Compare results with version 2.19.13 and review long numbers with spaces. Improved cent arithmetic on large amounts, recognition of 1.E3 and Excel import guidance.
+- **Bank notifications.** Milliseconds no longer affect amounts. Improved transfer direction and detection of transfers between your own cards. Review the original message before saving an uncertain transaction.
+- **Drafts.** Restore your rate for the original account pair. Choose a replacement for a deleted category. Changing the amount or rate resets confirmation when reviewing a restored entry.
+
 ## [2.19.13] — 2026-12-31
 
 Review amounts when restoring drafts and import Excel sheets more accurately.

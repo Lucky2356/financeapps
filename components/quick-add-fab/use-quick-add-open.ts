@@ -145,19 +145,18 @@ export function useQuickAddOpen({
       form.setToAccountId(restored.toAccountId);
       form.setEntryCurrency(restored.entryCurrency);
       form.setReviewCurrency(restored.reviewCurrency);
-      if (restored.accountId && draft.pair && draft.rate !== undefined)
+      // Old drafts need account selection first. ExchangeField only applies the
+      // candidate once both IDs, currencies and operation type match again.
+      if (draft.pair && draft.rate !== undefined)
         form.setRateOverride({ pair: draft.pair, value: draft.rate });
       setDescription(draft.description);
       setTags(draft.tags);
-      const known = (fresh ?? refs).categories.some(
+      const known = fresh?.categories.some(
         (category) => category.id === draft.categoryId && category.kind === draft.type
       );
-      if (known) {
-        setCategoryId(draft.categoryId);
-        setManualCategory(true);
-      } else if (draft.type !== openedType) {
-        setCategoryId(lastOfType(recent, draft.type)?.category.id ?? "");
-      }
+      // A missing category must not inherit the previous transaction's category.
+      setCategoryId(known ? draft.categoryId : "");
+      setManualCategory(Boolean(known));
       if (draft.type !== "TRANSFER") {
         if (draft.splitParts) {
           const valid = new Set((fresh ?? refs).categories

@@ -15,10 +15,11 @@ export function ExchangeField({ form }: { form: QuickAddForm }) {
   const transfer = type === "TRANSFER";
   const from = transfer ? account : entryCurrency || account;
   const to = transfer ? target : account;
-  if (!account || !from || !to) return null;
+  if (!account || !from || !to || (transfer && accountId === toAccountId)) return null;
   const pair = JSON.stringify([type, accountId, toAccountId, from, to]);
   const { unit, counter, rate } = quote(from, to, form.refs.currencyRates);
   const value = rateOverride?.pair === pair ? rateOverride.value : String(rate);
+  const changedPair = form.restored && rateOverride && rateOverride.pair !== pair;
   const parsed = parseRate(value);
   const result = exchange(toNumber(form.amount), from, to, parsed);
   const valid = isUsableMoney(parsed);
@@ -27,6 +28,11 @@ export function ExchangeField({ form }: { form: QuickAddForm }) {
       <input type="hidden" name="expectedCurrency" value={account} />
       {transfer ? <input type="hidden" name="expectedTarget" value={to} />
         : <input type="hidden" name="entryCurrency" value={from} />}
+      {changedPair && (
+        <p role="alert" className="rounded-xl border p-3 text-sm">
+          {t(from === to ? "qa.draft.noConversion" : "qa.draft.checkRate")}
+        </p>
+      )}
       {from !== to && (
         <div className="space-y-1.5 rounded-xl bg-primary/5 p-3 text-sm">
           <label htmlFor="fab-rate" className="flex items-center gap-2 font-medium">
@@ -44,6 +50,17 @@ export function ExchangeField({ form }: { form: QuickAddForm }) {
               <>{t(type === "EXPENSE" ? "fx.debit" : "fx.receive")} {result.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {to}</> : null}
           </div>
         </div>
+      )}
+      {form.reviewCurrency !== null && (
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input
+            key={JSON.stringify([pair, form.amount, form.splitParts, value])}
+            type="checkbox"
+            required
+            className="size-5 shrink-0"
+          />
+          {t(from === to ? "qa.draft.confirmAccount" : "qa.draft.confirmRate")}
+        </label>
       )}
     </>
   );

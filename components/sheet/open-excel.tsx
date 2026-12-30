@@ -72,6 +72,10 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
         return;
       }
       const cell = /^unsupported:([A-Z]+\d+)$/.exec(msg)?.[1];
+      if (cell && reason instanceof Error && reason.name === "ExcelPrecisionError") {
+        setError(cell + " · " + checkText(locale).unsafeImport);
+        return;
+      }
       setError(
         cell ? t("wb.unsupported", { cell }) : t(msg === "limit" ? "wb.limit" : "wb.notSupported")
       );

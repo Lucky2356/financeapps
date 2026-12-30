@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.19.14",
+    "date": "2026-12-31",
+    "summary": "Compare spreadsheet results and check uncertain transactions against the original bank message.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Spreadsheets.",
+            "text": "Codes such as 1E3-20 stay as text. Compare results with version 2.19.13 and review long numbers with spaces. Improved cent arithmetic on large amounts, recognition of 1.E3 and Excel import guidance."
+          },
+          {
+            "lead": "Bank notifications.",
+            "text": "Milliseconds no longer affect amounts. Improved transfer direction and detection of transfers between your own cards. Review the original message before saving an uncertain transaction."
+          },
+          {
+            "lead": "Drafts.",
+            "text": "Restore your rate for the original account pair. Choose a replacement for a deleted category. Changing the amount or rate resets confirmation when reviewing a restored entry."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.13",
     "date": "2026-12-31",
     "summary": "Review amounts when restoring drafts and import Excel sheets more accurately.",
@@ -406,39 +431,6 @@
           {
             "lead": "Before updating.",
             "text": "Back up each device and update both. Check any existing discrepancies against your statements. This update does not automatically repair earlier discrepancies."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.17.1",
-    "date": "2026-12-26",
-    "summary": "More reliable balances during sync, clearer payment forecasts and precise purchase confirmations.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Sync.",
-            "text": "If two devices independently archive the same account, import overlapping statements, reconcile the same balance or withdraw more than a goal holds, merging pauses. Both versions are kept and the app explains why."
-          },
-          {
-            "lead": "Transactions.",
-            "text": "Choosing a different expense during conflict resolution updates the balance. A second window takes the first window’s saved changes into account."
-          },
-          {
-            "lead": "Loans.",
-            "text": "Reducing an automatic payment leaves the difference in the forecast. Payments dated next month count toward that month without a second debit."
-          },
-          {
-            "lead": "Calendar and investments.",
-            "text": "Privacy mode now masks daily spending. Purchase and reversal confirmations show the exact debit including cents."
-          },
-          {
-            "lead": "Before updating.",
-            "text": "Save a backup on each device. If existing balances disagree, check them against your statement. Updating does not automatically rewrite earlier transactions."
           }
         ]
       }

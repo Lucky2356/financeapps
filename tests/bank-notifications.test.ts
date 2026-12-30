@@ -4,6 +4,7 @@ import { parseBankNotification, type BankNotification } from "@/lib/bank/notific
 import {
   addHandled,
   alreadyRecorded,
+  parseStored,
   pendingSuggestions,
   mergeSuggestions,
   resolveTarget
@@ -21,6 +22,43 @@ const note = (title: string, text: string, app = "Банк"): BankNotification =
 });
 
 describe("уведомления банка", () => {
+  it("старые подсказки с возможной ошибкой требуют ручной проверки", () => {
+    const stored = ["Перевод. 500 RUB. от Ивана", "Покупка 12:45:10.123 500 ₽", "Покупка 500 ₽"]
+      .map((source, i) => ({ id: String(i), amount: 500, type: "EXPENSE", source }));
+    expect(parseStored(JSON.stringify(stored)).map(item => !!item.review)).toEqual([true, true, false]);
+  });
+  it.each(["12:45:10.123", "12:45:10,123", "2026-07-04T12:45:10.123Z", "12:45:10.123456"])(
+    "не добавляет доли секунды к сумме %s", time => {
+      expect(parseBankNotification(note("Банк", "Покупка " + time + " 500 ₽")))
+        .toMatchObject({ amount: 500, type: "EXPENSE" });
+      expect(parseBankNotification(note("Банк", "Покупка " + time + " ₽"))).toBeNull();
+    });
+  it.each([
+    ["Перевод", "500 RUB. от Ивана"],
+    ["Перевод 500 RUB", "от Ивана"],
+    ["Перевод", "от Ивана 500 ₽"],
+    ["Перевод", "12:45:10.123 500 RUB. от Ивана"]
+  ])("заголовок и текст вместе определяют направление: %s %s", (title, text) => {
+    expect(parseBankNotification(note(title, text))).toMatchObject({ amount: 500, type: "INCOME" });
+  });
+  it.each([
+    "с вашей карты *1234 на вашу карту *5678",
+    "с вашей карты •• 1234 на ваш счёт 5678",
+    "со своего счёта ****1234 на свою карту *5678",
+    "с моего счета 1234 на мою карту 5678"
+  ])("пропускает переводы между своими картами и счетами: %s", text => {
+    expect(parseBankNotification(note("Перевод", "500 ₽ " + text))).toBeNull();
+  });
+  it("не скрывает перевод с моей карты другому человеку", () => {
+    expect(parseBankNotification(note("Перевод", "500 ₽ с моей карты *1234 на карту Ивана *5678")))
+      .toMatchObject({ amount: 500, type: "EXPENSE" });
+  });
+  it("просит проверить несколько сумм, неоднозначное направление и перевод без адресата", () => {
+    for (const text of ["Покупка 500 ₽ комиссия 30 ₽", "Списание 500 ₽. Пополнение 500 ₽", "Перевод 500 ₽"]) {
+      expect(parseBankNotification(note("Банк", text))).toMatchObject({ review: true, source: "Банк. " + text });
+    }
+    expect(parseBankNotification(note("Банк", "Покупка 500 ₽. Баланс 1000 ₽"))?.review).toBeFalsy();
+  });
   it.each([
     ["12:45 500 ₽", 500],
     ["9:07 500,04 руб.", 500.04],

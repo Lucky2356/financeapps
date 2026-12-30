@@ -252,7 +252,7 @@ export function scientificLiteral(input: string): boolean {
 
 export function ambiguousNumber(input: string): boolean {
   const text = input.trim();
-  return scientificLiteral(text) || /^\d{16,}$/.test(text);
+  return scientificLiteral(text) || /^\d{16,}$/.test(text.replace(/\s/g, ""));
 }
 
 /**
@@ -260,7 +260,7 @@ export function ambiguousNumber(input: string): boolean {
  * `1200*3`) — числом; всё прочее — текстом как есть. Ошибка — только у того,
  * что явно задумано формулой (начинается с «=») и не считается.
  */
-export function freeValue(input: string): { value: number | null; error: boolean } {
+export function freeValue(input: string, legacy = false): { value: number | null; error: boolean } {
   const text = input.trim();
   if (!text) return { value: null, error: false };
   const explicit = text.startsWith("=");
@@ -270,11 +270,14 @@ export function freeValue(input: string): { value: number | null; error: boolean
     if (value === null) return { value: null, error: true };
     return { value: explicit ? value : null, error: false };
   }
+  // Older free sheets may contain untyped product codes like "1E3-20".
+  // Scientific notation inside an expression requires an explicit "=".
+  if (!legacy && !explicit && /[eE][+-]?\d/.test(text)) return { value: null, error: false };
   const looksLikeMath = /^[=+\-]?[\d\s.,()+\-*/%=;А-Яа-яA-Za-z]*$/.test(text) && /\d/.test(text);
   if (!text.startsWith("=") && (!looksLikeMath || looksLikeTextNumber(text))) {
     return { value: null, error: false };
   }
-  const result = evaluate(text, []);
+  const result = evaluate(text, [], legacy);
   if (!result) return { value: null, error: false };
   if (result.ok) return { value: result.value, error: false };
   return { value: null, error: text.startsWith("=") };

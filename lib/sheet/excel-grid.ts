@@ -21,8 +21,10 @@ const attr = (node: Element, name: string) => node.getAttribute(name) ?? "";
 function limit(): never {
   throw new Error("limit");
 }
-function unsupported(address = ""): never {
-  throw new Error("unsupported:" + address);
+function unsupported(address = "", precision = false): never {
+  const error = new Error("unsupported:" + address);
+  if (precision) error.name = "ExcelPrecisionError";
+  throw error;
 }
 const reference = /^([A-Z]{1,3})([1-9]\d*)$/;
 function position(address: string) {
@@ -151,7 +153,7 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
         formulas++;
         if (raw && Number.isFinite(Number(raw))) {
           const expected = sheetNumber(raw.trim());
-          if (expected === null) unsupported(addr);
+          if (expected === null) unsupported(addr, true);
           cached.set(r + "|" + c, expected);
         }
       } else if (type === "s" || type === "inlineStr" || type === "str") {
@@ -180,7 +182,7 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
         if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(literal))
           unsupported(addr);
         const numeric = sheetNumber(literal);
-        if (numeric === null) unsupported(addr);
+        if (numeric === null) unsupported(addr, true);
         if (scientificLiteral(literal) || freeValue(literal).value !== numeric)
           text = "=" + literal;
         if (freeValue(text).value !== numeric) unsupported(addr);

@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { deviceMember } from "@/components/family/family-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,8 +37,23 @@ import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
 
 const SHOWN = 5;
 
+function NotificationSource({ source }: { source: string }) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="min-w-0">
+      <Button type="button" variant="link" size="sm" className="min-h-11 px-0 text-left"
+        aria-expanded={shown} onClick={() => setShown(!shown)}>
+        {t(shown ? "bank.hideSource" : "bank.source")}
+      </Button>
+      {shown && <p className="rounded-lg bg-muted p-2 text-sm [overflow-wrap:anywhere]">{source}</p>}
+    </div>
+  );
+}
+
 export function BankSuggestionsCard({ currency }: { currency: string }) {
   const { t, locale } = useI18n();
+  const hidden = useAmountsHidden();
   const router = useRouter();
   const [items, setItems] = useState<BankSuggestion[]>([]);
   const [ledger, setLedger] = useState<TransactionsPageData | null>(null);
@@ -148,7 +164,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
 
   async function record(item: BankSuggestion) {
     const { accountId, categoryId } = target(item);
-    if (!accountId || !categoryId) return edit(item);
+    if (item.review || !accountId || !categoryId) return edit(item);
     setBusy(item.id);
     try {
       const created = await apiClient.post("/transactions", {
@@ -214,7 +230,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                 <p className="truncate font-medium">
                   {item.merchant || (item.type === "INCOME" ? t("bank.income") : t("bank.expense"))}
                 </p>
-                <p className="truncate text-xs text-muted-foreground" title={item.source}>
+                <p className="truncate text-xs text-muted-foreground">
                   {when(item)} · {item.app}
                 </p>
                 <p className="break-words text-xs text-muted-foreground">{destination(item)}</p>
@@ -229,7 +245,15 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                 {item.type === "INCOME" ? "+" : "−"}
                 {money(item.amount)}
               </span>
-              <div className="flex items-center gap-1">
+              {item.review && (
+                <div className="min-w-0 basis-full text-sm">
+                  <p>{t("bank.reviewHint")}</p>
+                  {!hidden && typeof item.source === "string" && item.source && (
+                    <NotificationSource source={item.source} />
+                  )}
+                </div>
+              )}
+              <div className="flex max-w-full flex-wrap items-center gap-1">
                 <Button
                   type="button"
                   size="sm"
@@ -237,9 +261,9 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                   onClick={() => void record(item)}
                   data-testid="bank-record"
                 >
-                  {t("bank.record")}
+                  {t(item.review ? "bank.review" : "bank.record")}
                 </Button>
-                <Button
+                {!item.review && <Button
                   type="button"
                   size="icon"
                   variant="ghost"
@@ -247,7 +271,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                   onClick={() => edit(item)}
                 >
                   <Pencil className="size-4" />
-                </Button>
+                </Button>}
                 <Button
                   type="button"
                   size="icon"

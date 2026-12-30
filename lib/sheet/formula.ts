@@ -68,7 +68,20 @@ function checked(value: number, left: number, right: number) {
   return value;
 }
 
-const sum = (args: number[]) => args.reduce((total, n) => checked(total + n, total, n), 0);
+// At 40 trillion the binary step is 0.0078125. Adding three cents separately
+// and subtracting the original amount used to leave only 0.0234375. Scale
+// through the decimal spelling rather than multiplying the binary value.
+export function addSheetValues(left: number, right: number, legacy = false): number {
+  if (!legacy && !(Number.isInteger(left) && Number.isInteger(right))) {
+    const a = shiftDecimal(left, 2);
+    const b = shiftDecimal(right, 2);
+    if (Number.isSafeInteger(a) && Number.isSafeInteger(b) && Number.isSafeInteger(a + b))
+      return checked(shiftDecimal(a + b, -2), left, right);
+  }
+  return checked(left + right, left, right);
+}
+
+const sum = (args: number[]) => args.reduce((total, n) => addSheetValues(total, n), 0);
 const FUNCTIONS: Record<string, (args: number[]) => number> = {
   SUM: sum,
   СУММ: sum,
@@ -216,7 +229,7 @@ function tokenize(source: string, references: readonly FormulaReference[]): Toke
 }
 
 /** Разбор сверху вниз: выражение → слагаемые → множители → число/скобки/функция. */
-function parse(tokens: Token[]): number {
+function parse(tokens: Token[], legacy: boolean): number {
   let at = 0;
   const peek = () => tokens[at];
 
@@ -227,7 +240,7 @@ function parse(tokens: Token[]): number {
       if (token?.kind !== "op" || (token.value !== "+" && token.value !== "-")) return value;
       at += 1;
       const right = term();
-      value = checked(token.value === "+" ? value + right : value - right, value, right);
+      value = addSheetValues(value, token.value === "+" ? right : -right, legacy);
     }
   }
 
@@ -307,7 +320,10 @@ function parse(tokens: Token[]): number {
       }
       if (peek()?.kind !== "close") throw new FormulaError("Не хватает «)»");
       at += 1;
-      value = checked(fn(args), 0, 0);
+      if (legacy && /^(SUM|СУММ|AVERAGE|СРЗНАЧ)$/.test(token.value)) {
+        const total = args.reduce((acc, n) => addSheetValues(acc, n, true), 0);
+        value = checked(/^(SUM|СУММ)$/.test(token.value) ? total : total / args.length, 0, 0);
+      } else value = checked(fn(args), 0, 0);
     } else {
       throw new FormulaError("Лишний знак в формуле");
     }
@@ -329,14 +345,15 @@ function parse(tokens: Token[]): number {
  */
 export function evaluate(
   input: string,
-  freeRefs?: readonly FormulaReference[]
+  freeRefs?: readonly FormulaReference[],
+  legacy = false
 ): FormulaResult | null {
   const trimmed = input.replace(/ /g, " ").trim();
   if (!trimmed) return null;
   const source = trimmed.startsWith("=") ? trimmed.slice(1) : trimmed;
   if (!source.trim()) return null;
   try {
-    const value = parse(tokenize(source, freeRefs ?? []));
+    const value = parse(tokenize(source, freeRefs ?? []), legacy);
     if (!Number.isFinite(value)) return { ok: false, error: "Не число" };
     // Budget cells book money in cents. A free sheet can contain rates and ratios.
     return { ok: true, value: freeRefs ? value : roundHalfAway(value) };

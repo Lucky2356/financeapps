@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { strToU8, zipSync } from "fflate";
 import { excelFormula, readExcelGrid } from "@/lib/sheet/excel-grid";
 import { evaluateFreeGrid } from "@/lib/sheet/free-grid";
+import { selectionStats } from "@/lib/sheet/free-selection";
 import { freeValue, readFree } from "@/lib/api/local/sheets";
 
 describe("editable Excel import", () => {
@@ -27,6 +28,36 @@ describe("editable Excel import", () => {
     expect(book.grid[1]).toEqual(["=1E3", "=A2+1.25E3+1E-2"]);
     expect(excelFormula("1E3+E3+$E$3", 1, 1, "B2")).toBe("=1E3+F4+$E$3");
   });
+  it("does not mistake the exponent of 1.E3 for a relative reference", () => {
+    const book = importCells(`<c r="A1"><f t="shared" si="1">1.E3+E3</f><v>1002</v></c>
+      <c r="A2"><f t="shared" si="1"/><v>1004</v></c>
+      <c r="E3"><v>2</v></c><c r="E4"><v>4</v></c>`);
+    expect(book).toMatchObject({ compared: 2, differences: 0 });
+    expect(book.grid[1][0]).toBe("=1.E3+E4");
+  });
+  it("retains cents through addition, ranges and cancellation below the precision limit", () => {
+    const large = 40000000000000;
+    for (const sign of [1, -1]) {
+      const base = large * sign;
+      const book = importCells(`<c r="A1"><v>${base}</v></c>
+        <c r="A2"><v>0.01</v></c><c r="A3"><v>0.01</v></c><c r="A4"><v>0.01</v></c>
+        <c r="B1"><f>SUM(A1:A4)-A1</f><v>0.03</v></c>
+        <c r="B2"><f>A1+0.01+0.01+0.01-A1</f><v>0.03</v></c>`);
+      expect(book).toMatchObject({ compared: 2, differences: 0 });
+      expect(freeValue(`=${base}+0.01+0.01+0.01-(${base})`).value).toBe(0.03);
+      const inputs = new Map([base, 0.01, 0.01, 0.01, -base].map((n, r) => [r + "|0", String(n)]));
+      expect(selectionStats({ top: 0, bottom: 4, left: 0, right: 0 }, evaluateFreeGrid(inputs, freeValue))?.sum).toBe(0.03);
+    }
+  });
+  it("keeps implicit legacy codes out of totals, while allowing explicit arithmetic", () => {
+    for (const input of ["1E3-20", "2e3+2", "1.E3/2", "5E-1*4"]) {
+      const cells = new Map([["0|0", input], ["1|0", "20"], ["2|0", "=SUM(A1:A2)"]]);
+      const shown = evaluateFreeGrid(cells, freeValue);
+      expect(shown.get("0|0")?.value).toBeNull();
+      expect(shown.get("2|0")?.value).toBe(20);
+      expect(freeValue("=" + input).value).not.toBeNull();
+    }
+  });
   it("compares 80 shared formulas with an independent integer-cent ledger", () => {
     const rows = Array.from({ length: 80 }, (_, i) => {
       const cents = BigInt((i - 40) * 12345);
@@ -40,6 +71,9 @@ describe("editable Excel import", () => {
   it("rejects lossy input and unsafe sums before they can replace a workbook", () => {
     for (const raw of ["1000000000000000.01", "1.00000000000000001E15", "9007199254740993"]) {
       expect(() => importCells(`<c r="A1"><v>${raw}</v></c>`)).toThrow("unsupported:A1");
+      expect(() => importCells(`<c r="A1"><v>${raw}</v></c>`)).toThrow(
+        expect.objectContaining({ name: "ExcelPrecisionError" })
+      );
     }
     for (const formula of ["SUM(A1:A2)", "A1+A2", "A1+0.01", "A1+A2-A2", "SUM(A1,A2,-20)"]) {
       expect(() => importCells(`<c r="A1"><v>9007199254740991</v></c>

@@ -33,6 +33,8 @@ export type BankSuggestion = {
   app: string;
   /** Исходный текст — показать, откуда взялось. */
   source: string;
+  /** Несколько сумм или неоднозначное направление — сверить перед записью. */
+  review?: boolean;
   /** Статья, которую назвал источник сам (Лоли: «на продукты»). */
   category?: string;
 };
@@ -50,7 +52,7 @@ const INCOME =
 const TRANSFER_IN = /перевод(?:[^.;]|\.(?=\d))*?(?:(?:р(?:уб)?|ru[br]|₽)\.)?\sот\s/i;
 // Слова «с моей карты» сами по себе не исключают перевода другому человеку.
 const OWN_TRANSFER =
-  /перевод[^;]*?(?:со? (?:вашего|вашей|моего|моей|своего|своей) (?:сч[её]та|карты) на вашу?|на мо[йю]) (?:сч[её]т|карт)/i;
+  /перевод[^;]*?(?:со? (?:вашего|вашей|моего|моей|своего|своей) (?:сч[её]та|карты)(?: *[*•·xх\-]{0,16} *\d{4})? на (?:вашу?|сво[йю])|на мо[йю]) (?:сч[её]т|карт)/i;
 // Слова, при которых это точно трата, даже если где-то рядом «от».
 const SPENT = /покупк|оплат|списан|спис\.|снятие|выдача налич|payment|purchase|debit/i;
 // Не трата и не доход: отказ, код, недостаточно средств, «ожидается».
@@ -60,7 +62,7 @@ const EXTRA_FAILURE = /не удалось (?:отправить (?:вам )?(?:
 // Перед суммой «12:45 500 ₽» минуты выглядят как разряд тысяч. Убирать
 // метки времени нужно до поиска денег, сохраняя исходный текст для сверки.
 const DATE_TIME =
-  /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?)(?=[T ]\d)|(?:\b|T)\d{1,2}:\d{2}(?::\d{2})?\b/gi;
+  /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?)(?=[T ]\d)|(?:\b|T)\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?Z?\b/gi;
 // Куски, которые не место: остаток, карта, время, дата.
 const BALANCE = new RegExp(
   String.raw`(?:баланс|доступно|остаток|ост\.?|бал\.?|balance)\s*:?\s*` + MONEY,
@@ -124,11 +126,14 @@ function merchantOf(text: string, amountMatch: string): string {
 export function parseBankNotification(item: BankNotification): BankSuggestion | null {
   const source = [item.title, item.text].filter(Boolean).join(". ").replace(/\s+/g, " ").trim();
   if (!source || SKIP.test(source.replace(EXTRA_FAILURE, ""))) return null;
-  const transferIn = TRANSFER_IN.test(source);
-  if (!transferIn && OWN_TRANSFER.test(source)) return null;
+  // Точка между заголовком и телом нужна только для отображения и старого
+  // ключа. В сообщении «Перевод» / «500 RUB. от Ивана» это одна фраза.
+  const phrase = [item.title, item.text].join(" ").replace(/\s+/g, " ").trim();
+  const transferIn = TRANSFER_IN.test(phrase);
+  if (!transferIn && OWN_TRANSFER.test(phrase)) return null;
   // «Перевод 500р от Ивана» — деньги пришли, хотя слово «перевод» есть и у трат.
-  const expense = EXPENSE.test(source) && !(transferIn && !SPENT.test(source));
-  const income = INCOME.test(source) || transferIn;
+  const expense = EXPENSE.test(phrase) && !(transferIn && !SPENT.test(phrase));
+  const income = INCOME.test(phrase) || transferIn;
   if (!expense && !income) return null;
   // «Возврат покупки» — это деньги назад, а не трата.
   const type: BankSuggestion["type"] =
@@ -142,6 +147,9 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   if (!(amount > 0) || amount > 100_000_000) return null;
 
   const card = CARD.exec(source);
+  const review = (income && expense && !/возврат|refund/i.test(phrase)) ||
+    (/перевод/i.test(phrase) && !transferIn && !/ на | получател/i.test(phrase)) ||
+    new RegExp(MONEY, "i").test(withoutBalance.slice(money.index + money[0].length));
   return {
     id: hash(`${item.package}|${item.at}|${source}`),
     type,
@@ -151,6 +159,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
     date: dayOf(item.at),
     at: item.at,
     app: item.app,
-    source: source.slice(0, 300)
+    source: source.slice(0, 300),
+    review
   };
 }

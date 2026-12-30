@@ -4,6 +4,7 @@
 // а лист (components/sheet/free-sheet.tsx) только зовёт.
 
 import type { FreeShown } from "@/lib/sheet/free-grid";
+import { addSheetValues, roundHalfAway } from "@/lib/sheet/formula";
 
 export type Position = { r: number; c: number };
 export type Selection = { anchor: Position; focus: Position };
@@ -44,12 +45,16 @@ export function selectionStats(
   for (const { r, c } of positionsIn(box)) {
     const value = shown.get(`${r}|${c}`)?.value;
     if (value === null || value === undefined) continue;
-    sum += value;
+    try {
+      sum = addSheetValues(sum, value);
+    } catch {
+      // Suppress an unsafe total, just as for a range with no numbers.
+      return null;
+    }
     count += 1;
   }
   if (count === 0) return null;
-  const round = (value: number) => Math.round(value * 100) / 100;
-  return { sum: round(sum), average: round(sum / count), count };
+  return { sum: roundHalfAway(sum), average: roundHalfAway(sum / count), count };
 }
 
 /**

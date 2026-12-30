@@ -8,7 +8,7 @@
 import type { BankSuggestion } from "@/lib/bank/notification-parse";
 import { matchRule, type CategorizationRule } from "@/lib/categorization-rules";
 import { suggestCategoryId } from "@/lib/category-suggest";
-import { loliCategory } from "@/lib/loli/inbox";
+import { LOLI_PREFIX, loliCategory } from "@/lib/loli/inbox";
 
 export const BANK_SUGGESTIONS_KEY = "bank-suggestions";
 export const BANK_ENABLED_KEY = "bank-notifications";
@@ -32,7 +32,15 @@ export function parseStored(raw: string | null): BankSuggestion[] {
         typeof (item as BankSuggestion).id === "string" &&
         typeof (item as BankSuggestion).amount === "number" &&
         ((item as BankSuggestion).type === "EXPENSE" || (item as BankSuggestion).type === "INCOME")
-    );
+    ).map(item => {
+      // Подсказки до 2.19.14 могли принять миллисекунды за тысячи или
+      // перепутать направление перевода. Не записывать их одним касанием.
+      if (item.review === undefined && typeof item.source === "string" &&
+          !item.id.startsWith(LOLI_PREFIX) && /перевод|\d{1,2}:\d\d:\d\d[.,]\d/i.test(item.source)) {
+        return { ...item, review: true };
+      }
+      return item;
+    });
   } catch {
     return [];
   }

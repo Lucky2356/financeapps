@@ -16,7 +16,7 @@ const { posts, page } = vi.hoisted(() => ({
       sheets: [],
       sheet: { id: "s1", name: "Расчёты", kind: "free" },
       budget: null,
-      free: { rows: 5, cols: 3, cells: [] }
+      free: { rows: 5, cols: 3, cells: [] as { r: number; c: number; input: string }[] }
     },
     ready: true,
     reload: async () => undefined
@@ -56,7 +56,24 @@ beforeEach(() => {
 });
 
 describe("строка формулы и выбор клетки", () => {
-  it.each(["1000000000000000", "9007199254740993"])("предупреждает о старой ячейке %s без типа", (input) => {
+  it("сверяет старый код и зависимую формулу при открытии без записи в книгу", () => {
+    const cells = ["1E3-20", "20", "=SUM(A1:A2)"].map((input, r) => ({ r, c: 0, input }));
+    page.data.free.cells = cells;
+    try {
+      render(
+        <I18nProvider>
+          <FreeSheet sheetId="s1" onChanged={() => undefined} />
+        </I18nProvider>
+      );
+      fireEvent.click(screen.getByText(/Расхождения в расчётах/));
+      expect(screen.getByText("A1 · 980 → текст")).toBeVisible();
+      expect(screen.getByText("A3 · 1000 → 20")).toBeVisible();
+      expect(writes()).toHaveLength(0);
+    } finally {
+      page.data.free.cells = [];
+    }
+  });
+  it.each(["1000000000000000", "1234 5678 9012 3456", "9007199254740993", "9007 1992 5474 0993"])("предупреждает о старой ячейке %s без типа", (input) => {
     render(
       <I18nProvider>
         <FreeSheet sheetId="s1" onChanged={() => undefined} />
@@ -67,7 +84,7 @@ describe("строка формулы и выбор клетки", () => {
     fireEvent.change(bar, { target: { value: input } });
     fireEvent.keyDown(bar, { key: "Enter" });
     expect(screen.getByText(/Исходный тип ячейки неизвестен/)).toBeVisible();
-    if (input === "1000000000000000") {
+    if (!input.startsWith("9007")) {
       fireEvent.click(screen.getByRole("button", { name: /Считать числом/ }));
       expect(writes().at(-1)).toMatchObject({ cells: [{ r: 0, c: 0, input: "=" + input }] });
     } else {
