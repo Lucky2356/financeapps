@@ -572,7 +572,7 @@ jobs:
           adb shell wm dismiss-keyguard
           python3 scripts/android-smoke.py seed
           install_apk -r apk/*.apk
-          cold_boot_37
+          timeout 90 bash -c 'until adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ru.lucky2356.financeapps | grep -q MainActivity; do sleep 2; done'
           python3 scripts/android-smoke.py upgrade
           if [ "${{ matrix.api }}" = 37 ]; then
             adb shell pidof com.android.systemui
