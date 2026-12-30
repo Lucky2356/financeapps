@@ -489,7 +489,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           platform="${{ matrix.api }}"
-          if [ "$platform" = 37 ]; then platform=37.0; fi
+          if [ "$platform" = 37 ]; then platform=37.2; fi
           image="system-images;android-$platform;google_apis;x86_64"
           sdkmanager --install "emulator" "$image" >/dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name finance --package "$image" --device pixel_5
@@ -509,7 +509,9 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell df -h /data
           timeout 90 bash -c 'until adb shell pm path android | grep -q package; do sleep 2; done'
-          timeout 90 bash -c 'until adb shell cmd user is-user-unlocked 0 | grep -q true; do sleep 2; done'
+          # Give the package service time to settle on a fresh system image.
+          sleep 8
+          adb shell wm dismiss-keyguard
           install_apk() {
             adb install --no-streaming "$@" || {
               adb logcat -d -t 200 -s PackageManager PackageInstaller AndroidRuntime
