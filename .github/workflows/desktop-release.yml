@@ -512,6 +512,7 @@ jobs:
           # SurfaceFlinger in the goldfish display driver, before app launch.
           if [ "${{ matrix.api }}" = 37 ]; then
             timeout 150 bash -c 'until adb shell pm disable-user --user 0 com.android.systemui 2>/dev/null | grep -q disabled-user; do sleep 2; done'
+            adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher
           fi
           for i in {1..120}; do
             kill -0 "$pid" || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
@@ -533,6 +534,9 @@ jobs:
             }
           }
           install_apk apk/*.apk
+          if [ "${{ matrix.api }}" = 37 ]; then
+            adb shell pm set-permission-flags ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS user-fixed
+          fi
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "${{ matrix.api }}"
           python3 scripts/android-smoke.py clean
           adb uninstall ru.lucky2356.financeapps
@@ -541,6 +545,9 @@ jobs:
           adb shell settings put system font_scale 1.0
           sleep 8
           install_apk previous.apk
+          if [ "${{ matrix.api }}" = 37 ]; then
+            adb shell pm set-permission-flags ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS user-fixed
+          fi
           sleep 5
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
