@@ -32,7 +32,9 @@ def wait_for(*labels):
     while time.monotonic() < deadline:
         time.sleep(2)
         try:
-            shell("uiautomator", "dump", "/sdcard/window.xml")
+            output = shell("uiautomator", "dump", "/sdcard/window.xml")
+            if "/sdcard/window.xml" not in output:
+                continue
             root = ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml"))
         except (ET.ParseError, subprocess.SubprocessError):
             continue
@@ -75,6 +77,7 @@ screenshot(mode + "-first")
 for attempt in range(3):
     x, y, right, bottom = map(int, re.findall(r"\d+", fresh.get("bounds")))
     shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+    time.sleep(8)
     # Permission prompts and configuration changes can consume the initial tap.
     fresh = wait_for("Quick start", "Быстрый старт", *start)
     if not any(label.casefold() in (fresh.get("text", "") + fresh.get("content-desc", "")).casefold() for label in start):
