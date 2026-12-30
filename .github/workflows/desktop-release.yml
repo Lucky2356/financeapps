@@ -509,7 +509,14 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell df -h /data
           timeout 90 bash -c 'until adb shell pm path android | grep -q package; do sleep 2; done'
-          adb install apk/*.apk
+          timeout 90 bash -c 'until adb shell cmd user is-user-unlocked 0 | grep -q true; do sleep 2; done'
+          install_apk() {
+            adb install --no-streaming "$@" || {
+              adb logcat -d -t 200 -s PackageManager PackageInstaller AndroidRuntime
+              exit 1
+            }
+          }
+          install_apk apk/*.apk
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "${{ matrix.api }}"
           python3 scripts/android-smoke.py clean
           adb uninstall ru.lucky2356.financeapps
@@ -517,9 +524,9 @@ jobs:
           adb shell wm density reset
           adb shell settings put system font_scale 1.0
           sleep 3
-          adb install previous.apk
+          install_apk previous.apk
           python3 scripts/android-smoke.py seed
-          adb install -r apk/*.apk
+          install_apk -r apk/*.apk
           python3 scripts/android-smoke.py upgrade
       - name: Save synthetic device screenshots
         if: always()
