@@ -503,8 +503,13 @@ jobs:
           echo 'disk.dataPartition.size=4096M' >> "$ANDROID_AVD_HOME/finance.avd/config.ini"
           adb start-server
           gpu=swiftshader
-          if [ "${{ matrix.api }}" = 37 ]; then gpu=swangle; fi
-          "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          graphics=()
+          if [ "${{ matrix.api }}" = 37 ]; then
+            gpu=swangle
+            # GoldfishMapper aborts on DMA readback during task snapshots.
+            graphics=(-feature -GLDirectMem)
+          fi
+          "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" "${graphics[@]}" -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           finish_emulator() {
             if [ "$?" != 0 ]; then
