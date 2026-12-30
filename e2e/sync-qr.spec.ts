@@ -38,7 +38,8 @@ async function toLocalService(context: BrowserContext) {
       const response = await route.fetch({ url: url.replace(DEFAULT, local) });
       await route.fulfill({ response });
     } catch (error) {
-      if (!/disposed|closed|Target page, context or browser/i.test(String(error))) throw error;
+      // Playwright cancels background polls when the test fixture is disposed.
+      if (!/disposed|closed|Target page, context or browser|route\.(fetch|fulfill): Test ended\./i.test(String(error))) throw error;
     }
   });
 }

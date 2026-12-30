@@ -576,17 +576,19 @@ jobs:
             adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
             adb shell pm enable com.google.android.apps.nexuslauncher
             adb shell pm enable com.android.systemui
+            adb shell cmd package set-home-activity --user 0 com.google.android.apps.nexuslauncher
             cold_boot_37
             timeout 90 bash -c 'until adb shell pidof com.android.systemui; do sleep 2; done'
             adb shell wm dismiss-keyguard
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
-            timeout 60 bash -c 'until adb shell dumpsys activity activities | grep -iE "(topResumedActivity|mResumedActivity).*launcher"; do sleep 3; done'
+            sleep 12
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -p com.google.android.apps.nexuslauncher
+            timeout 60 bash -c 'until adb shell dumpsys activity activities | grep -iE "(topResumedActivity|mResumedActivity|mFocusedApp).*launcher"; do sleep 3; done'
             python3 scripts/android-smoke.py upgrade
             adb shell cmd statusbar expand-notifications
             sleep 2
             adb shell cmd statusbar collapse
             adb shell pidof com.android.systemui
-            adb shell dumpsys activity activities | grep -iE '(topResumedActivity|mResumedActivity).*ru.lucky2356.financeapps'
+            timeout 30 bash -c 'until adb shell dumpsys activity activities | grep -iE "(topResumedActivity|mResumedActivity|mFocusedApp).*ru.lucky2356.financeapps"; do sleep 2; done'
           fi
       - name: Save synthetic device screenshots or UI trees
         if: always()

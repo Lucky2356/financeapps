@@ -28,6 +28,7 @@ def screenshot(name):
 
 def wait_for(*labels):
     deadline = time.monotonic() + 80
+    resumed = False
     seen = []
     while time.monotonic() < deadline:
         time.sleep(2)
@@ -39,6 +40,14 @@ def wait_for(*labels):
         except (ET.ParseError, subprocess.SubprocessError):
             continue
         seen = []
+        # Some emulators focus Home after the system permission sheet closes.
+        # Resume only a live process once. A crash or missing process must fail.
+        if not resumed and any(n.get("package", "").endswith("nexuslauncher") for n in root.iter("node")):
+            if not shell("pidof", PACKAGE):
+                raise AssertionError("App no longer running")
+            resumed = True
+            launch()
+            continue
         for node in root.iter("node"):
             text = node.get("text") or node.get("content-desc", "")
             if text:
