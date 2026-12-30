@@ -60,10 +60,10 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
   // Узкая полоса, а не большая карточка: одно число на каждый день не должно
   // заслонять остальную главную. Всё прочее — по нажатию.
   return (
-    <Card data-testid="daily-allowance">
+    <Card data-testid="daily-allowance" className="daily-summary">
       <button
         type="button"
-        className="flex min-h-[4.5rem] w-full items-center gap-2 rounded-2xl px-3 py-2.5 sm:gap-3 sm:px-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="daily-summary-button flex min-h-[4.5rem] w-full items-center gap-2 rounded-2xl px-3 py-2.5 sm:gap-3 sm:px-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
       >

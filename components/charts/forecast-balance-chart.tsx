@@ -14,6 +14,7 @@ import {
 import { formatCurrency } from "@/lib/format";
 import { useAmountsHidden } from "@/components/amounts-toggle";
 import { useChartMotion } from "@/hooks/use-chart-motion";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
 import { axisMoney } from "@/lib/charts/format";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
@@ -23,6 +24,7 @@ import type { ForecastPoint } from "@/types/finance";
 export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]; currency?: string }) {
   const { t, locale } = useI18n();
   const motion = useChartMotion();
+  const touch = useMediaQuery("(pointer: coarse)");
   const hidden = useAmountsHidden();
   return (
     <div className="h-72 w-full sm:h-80" role="img" aria-label={t("chart.aria.forecast")}>
@@ -43,7 +45,7 @@ export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]
             tick={chartAxisTick}
             width={64}
           />
-          <Tooltip {...chartTooltipProps} formatter={(value) => formatCurrency(Number(value), currency)} />
+          <Tooltip {...chartTooltipProps} trigger={touch ? "click" : "hover"} formatter={(value) => formatCurrency(Number(value), currency)} />
           <ReferenceLine y={0} stroke={chartTokens.danger} strokeDasharray="4 4" />
           <Area
             {...motion}

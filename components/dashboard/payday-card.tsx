@@ -70,6 +70,7 @@ export function PaydayCard({ currency }: { currency: string }) {
     <Card
       data-testid="payday"
       className={cn(
+        "daily-summary",
         forecast?.status === "short" && "border-destructive/50",
         forecast?.status === "tight" && "border-warning/50"
       )}
@@ -77,7 +78,7 @@ export function PaydayCard({ currency }: { currency: string }) {
       <CardContent className="p-0">
         <button
           type="button"
-          className="flex min-h-[4.5rem] w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-muted/40 sm:gap-3 sm:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="daily-summary-button flex min-h-[4.5rem] w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-muted/40 sm:gap-3 sm:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >

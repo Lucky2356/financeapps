@@ -2248,7 +2248,7 @@ export const en: Messages = {
   "set.group.sample": "Example",
   "set.group.danger": "Danger zone",
   "set.help.currency":
-    "The sign put on amounts across the app. The numbers themselves are not converted: if you kept records in roubles and pick dollars, ₽1,000 becomes $1,000. Change it only if you keep records in another currency.",
+    "Totals use this currency. Check the exchange rate before confirming the change. The app converts plans, limits, goals and net worth history. Each account keeps its own currency.",
   "set.help.language":
     "The language of buttons and labels. Your own entries — account and category names, descriptions — are not translated.",
   "set.help.theme":

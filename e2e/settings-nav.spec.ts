@@ -62,7 +62,8 @@ test("у настройки есть вопросик, и он объясняе�
   await page.setViewportSize({ width: 1280, height: 800 });
   await openSettled(page, "/settings?section=general");
   await page.getByRole("button", { name: "Пояснение" }).first().click();
-  await expect(page.getByRole("tooltip")).toContainText("Сами числа не пересчитываются");
+  await expect(page.getByRole("tooltip")).toContainText("Перед сменой проверьте курс");
+  await expect(page.getByRole("tooltip")).toContainText("Валюты самих счетов не изменятся");
 });
 
 test("мёртвых настроек больше нет", async ({ page }) => {

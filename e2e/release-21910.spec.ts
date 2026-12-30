@@ -34,6 +34,13 @@ test.describe("touch", () => {
       await seedExampleData(page);
       await openSettled(page, "/");
       await page.addStyleTag({ content: "html {font-size:150%!important}" });
+      const daily = page.getByTestId("daily-allowance").getByRole("button").first();
+      await expect(daily).toBeVisible();
+      expect(await daily.evaluate(button => {
+        const label = button.querySelector("span.flex-1")!;
+        const amount = button.querySelector(".tabular-nums")!;
+        return amount.getBoundingClientRect().top >= label.getBoundingClientRect().bottom;
+      })).toBe(true);
       await page.evaluate(() => window.dispatchEvent(new Event("quick-add-open")));
       const input = page.locator("#fab-amount");
       await input.fill("123456.78");

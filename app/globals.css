@@ -996,6 +996,21 @@ html [data-sonner-toaster][data-sonner-theme] {
 
 /* Reserve space for the entire amount, including at 150% text size. */
 .quick-entry-grid { container: quick-entry / inline-size; }
+.daily-summary { container: daily-summary / inline-size; }
+@container daily-summary (width < 22rem) {
+  .daily-summary-button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .25rem .5rem;
+  }
+  .daily-summary-button > span:first-child { display: none; }
+  .daily-summary-button > svg { grid-area: 1 / 2; }
+  .daily-summary-button > .tabular-nums {
+    grid-column: 1 / -1;
+    max-width: 100%;
+    text-align: left;
+  }
+}
 .quick-amount-row { grid-template-columns: minmax(0, 1fr) auto; }
 @container quick-entry (width < 18rem) {
   .quick-amount-row { grid-template-columns: minmax(0, 1fr); }
