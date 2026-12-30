@@ -577,15 +577,16 @@ jobs:
             adb shell pm enable com.google.android.apps.nexuslauncher
             adb shell pm enable com.android.systemui
             cold_boot_37
-            adb shell pidof com.android.systemui
-            adb shell input keyevent KEYCODE_HOME
-            sleep 3
-            adb shell pidof com.google.android.apps.nexuslauncher
+            timeout 90 bash -c 'until adb shell pidof com.android.systemui; do sleep 2; done'
+            adb shell wm dismiss-keyguard
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
+            timeout 60 bash -c 'until adb shell dumpsys activity activities | grep -iE "(topResumedActivity|mResumedActivity).*launcher"; do sleep 3; done'
             python3 scripts/android-smoke.py upgrade
             adb shell cmd statusbar expand-notifications
             sleep 2
             adb shell cmd statusbar collapse
             adb shell pidof com.android.systemui
+            adb shell dumpsys activity activities | grep -iE '(topResumedActivity|mResumedActivity).*ru.lucky2356.financeapps'
           fi
       - name: Save synthetic device screenshots or UI trees
         if: always()
