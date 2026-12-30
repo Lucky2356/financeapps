@@ -3,6 +3,10 @@ name: Windows Desktop Release
 on:
   workflow_dispatch:
     inputs:
+      android_only:
+        description: "Проверить только Android без публикации"
+        type: boolean
+        default: false
       version:
         description: "Версия для публикации релиза, напр. v1.0.1. Пусто = только собрать артефакт без публикации."
         required: false
@@ -20,6 +24,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/security.yml
   build-windows:
+    if: github.event_name != 'workflow_dispatch' || !inputs.android_only
     needs: security
     name: Build Windows installer
     # Same WebView2 / driver pairing as desktop-seams.yml. Test the actual
@@ -246,7 +251,11 @@ jobs:
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
-    needs: build-windows
+    needs: [security, build-windows]
+    if: >-
+      !cancelled() && needs.security.result == 'success' &&
+      (needs.build-windows.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && inputs.android_only && needs.build-windows.result == 'skipped'))
     timeout-minutes: 90
 
     permissions:
@@ -303,7 +312,7 @@ jobs:
         if: env.HAS_KEYSTORE == 'true'
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
           ndk="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
           if [ -z "$ndk" ]; then
             echo "::error::На раннере не нашлось NDK — без него Rust не собрать под Android."
@@ -468,7 +477,9 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          platform="${{ matrix.api }}"
+          if [ "$platform" = 37 ]; then platform=37.0; fi
+          image="system-images;android-$platform;google_apis;x86_64"
           sdkmanager --install "emulator" "$image" >/dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name finance --package "$image" --device pixel_5
           ls -la "$ANDROID_AVD_HOME"
