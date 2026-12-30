@@ -21,9 +21,12 @@ jobs:
           set -euo pipefail
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           image="system-images;android-34;google_apis;x86_64"
           sdkmanager --install "emulator" "$image" >/dev/null
-          echo no | avdmanager create avd --name finance --package "$image" --device pixel_5
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name finance --package "$image" --device pixel_5
+          ls -la "$ANDROID_AVD_HOME"
           adb start-server
           "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
@@ -46,3 +49,4 @@ jobs:
           path: android-smoke-*.png
           retention-days: 7
           if-no-files-found: warn
+
