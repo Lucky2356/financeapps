@@ -549,7 +549,10 @@ jobs:
           fi
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "${{ matrix.api }}"
           python3 scripts/android-smoke.py clean
-          adb shell am force-stop ru.lucky2356.financeapps
+          if [ "${{ matrix.api }}" = 37 ]; then
+            cold_boot_37
+            python3 scripts/android-smoke.py restart
+          fi
           adb uninstall ru.lucky2356.financeapps
           adb shell wm size reset
           adb shell wm density reset

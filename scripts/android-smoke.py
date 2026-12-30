@@ -70,29 +70,34 @@ if mode == "upgrade":
     assert PACKAGE in shell("dumpsys", "activity", "top")
     print("Signed upgrade retained the example book")
     sys.exit(0)
-launch()
-start = ("Start from scratch", "Начать с нуля")
-fresh = wait_for(*start)
-screenshot(mode + "-first")
-for attempt in range(3):
-    x, y, right, bottom = map(int, re.findall(r"\d+", fresh.get("bounds")))
-    shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
-    time.sleep(8)
-    # Permission prompts and configuration changes can consume the initial tap.
-    fresh = wait_for("Quick start", "Быстрый старт", *start)
-    if not any(label.casefold() in (fresh.get("text", "") + fresh.get("content-desc", "")).casefold() for label in start):
-        break
-wait_for("Quick start", "Быстрый старт")
-screenshot(mode + "-home")
-if mode == "seed":
-    button = wait_for("Load example", "Загрузить пример")
-    a, b, c, d = map(int, re.findall(r"\d+", button.get("bounds")))
-    shell("input", "tap", str((a+c)//2), str((b+d)//2))
-    wait_for("Back to my data", "К своим данным")
-    screenshot("seeded")
+if mode != "restart":
+    launch()
+    start = ("Start from scratch", "Начать с нуля")
+    fresh = wait_for(*start)
+    screenshot(mode + "-first")
+    for attempt in range(3):
+        x, y, right, bottom = map(int, re.findall(r"\d+", fresh.get("bounds")))
+        shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+        time.sleep(8)
+        # Permission prompts and configuration changes can consume the initial tap.
+        fresh = wait_for("Quick start", "Быстрый старт", *start)
+        if not any(label.casefold() in (fresh.get("text", "") + fresh.get("content-desc", "")).casefold() for label in start):
+            break
+    wait_for("Quick start", "Быстрый старт")
+    screenshot(mode + "-home")
+    if mode == "seed":
+        button = wait_for("Load example", "Загрузить пример")
+        a, b, c, d = map(int, re.findall(r"\d+", button.get("bounds")))
+        shell("input", "tap", str((a+c)//2), str((b+d)//2))
+        wait_for("Back to my data", "К своим данным")
+        screenshot("seeded")
+        if shell("getprop", "ro.build.version.sdk") != "37":
+            shell("am", "force-stop", PACKAGE)
+        sys.exit(0)
+    if mode == "clean" and shell("getprop", "ro.build.version.sdk") == "37":
+        # The runner restarts the emulator rather than force-stopping the activity.
+        sys.exit(0)
     shell("am", "force-stop", PACKAGE)
-    sys.exit(0)
-shell("am", "force-stop", PACKAGE)
 shell("wm", "size", "720x1600")
 shell("wm", "density", "360")
 shell("settings", "put", "system", "font_scale", "1.5")
