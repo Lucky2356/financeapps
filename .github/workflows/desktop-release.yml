@@ -7,6 +7,10 @@ on:
         description: "Проверить только Android без публикации"
         type: boolean
         default: false
+      test_apk_run:
+        description: "Только для проверки Android без публикации — номер сборки с уже подписанным APK"
+        required: false
+        default: ""
       version:
         description: "Версия для публикации релиза, напр. v1.0.1. Пусто = только собрать артефакт без публикации."
         required: false
@@ -253,7 +257,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [security, build-windows]
     if: >-
-      !cancelled() && needs.security.result == 'success' &&
+      !cancelled() && needs.security.result == 'success' && !(inputs.android_only && inputs.test_apk_run) &&
       (needs.build-windows.result == 'success' ||
        (github.event_name == 'workflow_dispatch' && inputs.android_only && needs.build-windows.result == 'skipped'))
     timeout-minutes: 90
@@ -450,17 +454,24 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 35, 36, 37]
-    needs: build-android
+    needs: [security, build-android]
+    if: >-
+      !cancelled() && needs.security.result == 'success' &&
+      (needs.build-android.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && inputs.android_only && inputs.test_apk_run != '' && needs.build-android.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v5
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.android_only && inputs.test_apk_run || github.run_id }}
           name: financial-assistant-android
           path: apk
       - name: Download verified upgrade fixture
