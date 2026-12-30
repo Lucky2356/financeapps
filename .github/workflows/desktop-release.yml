@@ -449,11 +449,12 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
 
   android-smoke:
-    name: Android API ${{ matrix.api }} · signed APK launch and onboarding
+    name: Android API ${{ matrix.api }} · signed APK upgrade from ${{ matrix.previous }}
     strategy:
       fail-fast: false
       matrix:
         api: [34, 35, 36, 37]
+        previous: [v2.19.0, v2.19.13]
     needs: [security, build-android]
     if: >-
       !cancelled() && needs.security.result == 'success' &&
@@ -478,8 +479,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v2.19.12 -p '*.apk' -O previous.apk
-          echo "73ba941adc4f428ce9a4aebc23da75adb83e8e668069ffb9ad838ec80b97267e  previous.apk" | sha256sum --check
+          case "${{ matrix.previous }}" in
+            v2.19.0) digest=582477cba9f1eaf3a73a187bf7b1deb80e7bea6d401095aa23a21710720a1339 ;;
+            v2.19.13) digest=8970f0d26786cb7f2c6e971cba6ec24b1657a3558f7742887cdd8ca2cf874f3e ;;
+            *) exit 1 ;;
+          esac
+          gh release download "${{ matrix.previous }}" -p '*.apk' -O previous.apk
+          echo "$digest  previous.apk" | sha256sum --check
       - name: Boot clean Android emulator and exercise the release APK
         shell: bash
         run: |
@@ -582,12 +588,33 @@ jobs:
             adb shell cmd statusbar collapse
             adb shell pidof com.android.systemui
             timeout 30 bash -c 'until adb shell dumpsys activity activities | grep -iE "(topResumedActivity|mResumedActivity|mFocusedApp).*ru.lucky2356.financeapps"; do sleep 2; done'
+            package=ru.lucky2356.financeapps
+            permission=android.permission.ACCESS_LOCAL_NETWORK
+            adb shell pm grant "$package" "$permission"
+            adb shell dumpsys package "$package" | grep -F "$permission: granted=true"
+            adb shell pm revoke "$package" "$permission"
+            adb shell dumpsys package "$package" | grep -F "$permission: granted=false"
+            sleep 5
+            python3 scripts/android-smoke.py upgrade
+            if [ "${{ matrix.previous }}" = v2.19.13 ]; then
+              adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
+              sleep 5
+              adb shell cmd overlay list | grep -F '[x] com.android.internal.systemui.navbar.gestural'
+              dimensions=$(adb shell wm size | tail -1 | tr -d '\r' | awk '{print $NF}')
+              x=$(( ${dimensions%x*} / 2 ))
+              y=$(( ${dimensions#*x} - 2 ))
+              adb shell input swipe "$x" "$y" "$x" "$(( y / 4 ))" 240
+              sleep 4
+              adb shell pidof com.android.systemui
+              adb shell dumpsys activity activities | grep -iE '(topResumedActivity|mResumedActivity|mFocusedApp).*launcher'
+              python3 scripts/android-smoke.py upgrade
+            fi
           fi
       - name: Save synthetic device screenshots or UI trees
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-smoke-${{ matrix.api }}
+          name: android-smoke-${{ matrix.api }}-${{ matrix.previous }}
           path: |
             android-smoke-*.png
             android-smoke-*.xml
