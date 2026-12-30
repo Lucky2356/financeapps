@@ -460,7 +460,7 @@ jobs:
       (needs.build-android.result == 'success' ||
        (github.event_name == 'workflow_dispatch' && inputs.android_only && inputs.test_apk_run != '' && needs.build-android.result == 'skipped'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     permissions:
       contents: read
       actions: read
@@ -533,17 +533,29 @@ jobs:
               exit 1
             }
           }
+          cold_boot_37() {
+            if [ "${{ matrix.api }}" != 37 ]; then return; fi
+            # A cold boot keeps /data and discards the old process's pending
+            # task snapshot. Goldfish crashes system_server saving that bitmap.
+            adb reboot
+            sleep 10
+            timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+          }
           install_apk apk/*.apk
           if [ "${{ matrix.api }}" = 37 ]; then
             adb shell pm set-permission-flags ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS user-fixed
           fi
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "${{ matrix.api }}"
           python3 scripts/android-smoke.py clean
+          adb shell am force-stop ru.lucky2356.financeapps
           adb uninstall ru.lucky2356.financeapps
           adb shell wm size reset
           adb shell wm density reset
           adb shell settings put system font_scale 1.0
           sleep 8
+          cold_boot_37
           install_apk previous.apk
           if [ "${{ matrix.api }}" = 37 ]; then
             adb shell pm set-permission-flags ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS user-fixed
@@ -553,15 +565,7 @@ jobs:
           adb shell wm dismiss-keyguard
           python3 scripts/android-smoke.py seed
           install_apk -r apk/*.apk
-          if [ "${{ matrix.api }}" = 37 ]; then
-            # A cold boot keeps /data and discards the old process's pending
-            # task snapshot. Goldfish crashes system_server saving that bitmap.
-            adb reboot
-            sleep 10
-            timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
-            adb shell input keyevent KEYCODE_WAKEUP
-            adb shell wm dismiss-keyguard
-          fi
+          cold_boot_37
           python3 scripts/android-smoke.py upgrade
       - name: Save synthetic device screenshots or UI trees
         if: always()
