@@ -547,11 +547,13 @@ jobs:
           python3 scripts/android-smoke.py seed
           install_apk -r apk/*.apk
           python3 scripts/android-smoke.py upgrade
-      - name: Save synthetic device screenshots
+      - name: Save synthetic device screenshots or UI trees
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: android-smoke-${{ matrix.api }}
-          path: android-smoke-*.png
+          path: |
+            android-smoke-*.png
+            android-smoke-*.xml
           retention-days: 7
           if-no-files-found: warn

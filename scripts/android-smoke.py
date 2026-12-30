@@ -18,6 +18,11 @@ def shell(*args):
 
 
 def screenshot(name):
+    if shell("getprop", "ro.build.version.sdk") == "37":
+        # The API 37 goldfish mapper aborts on screencap DMA readback.
+        # Preserve the synthetic accessibility tree without invoking screencap.
+        Path("android-smoke-" + name + ".xml").write_bytes(adb("exec-out", "cat", "/sdcard/window.xml"))
+        return
     Path("android-smoke-" + name + ".png").write_bytes(adb("exec-out", "screencap", "-p"))
 
 
