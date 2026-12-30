@@ -7,16 +7,32 @@ export type ForecastEventFilter = {
 
 export const EMPTY_FORECAST_FILTER: ForecastEventFilter = { account: "", category: "" };
 
-// Distinct account and category names present in the planned events, sorted for
-// stable dropdown options. Pure so the forecast drill-down UI stays testable.
+// Older snapshots only have names. New events use stable IDs even after a rename.
+export function forecastAccountKey(event: ForecastEvent) {
+  return event.accountId ? `id:${event.accountId}` : event.account;
+}
+
 export function forecastFilterOptions(events: ForecastEvent[]) {
-  const accounts = [...new Set(events.map((event) => event.account))].sort((a, b) =>
-    a.localeCompare(b, "ru")
+  const rows = new Map(events.map(event => [forecastAccountKey(event), event]));
+  const names = new Map<string, number>();
+  for (const row of rows.values()) names.set(row.account, (names.get(row.account) ?? 0) + 1);
+  const accountLabels = new Map<string, string>();
+  const ordinals = new Map<string, number>();
+  for (const key of [...rows.keys()].sort()) {
+    const row = rows.get(key)!;
+    let label = row.account;
+    if ((names.get(label) ?? 0) > 1 && row.accountCurrency) label += " · " + row.accountCurrency;
+    const ordinal = (ordinals.get(label) ?? 0) + 1;
+    ordinals.set(label, ordinal);
+    accountLabels.set(key, ordinal > 1 ? label + " · " + ordinal : label);
+  }
+  const accounts = [...rows.keys()].sort((a, b) =>
+    accountLabels.get(a)!.localeCompare(accountLabels.get(b)!, "ru")
   );
   const categories = [...new Set(events.map((event) => event.category))].sort((a, b) =>
     a.localeCompare(b, "ru")
   );
-  return { accounts, categories };
+  return { accounts, categories, accountLabels };
 }
 
 // Applies the account/category filter; an empty string means "all".
@@ -26,7 +42,7 @@ export function filterForecastEvents(
 ): ForecastEvent[] {
   return events.filter(
     (event) =>
-      (!filter.account || event.account === filter.account) &&
+      (!filter.account || forecastAccountKey(event) === filter.account) &&
       (!filter.category || event.category === filter.category)
   );
 }

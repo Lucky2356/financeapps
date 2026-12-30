@@ -137,6 +137,8 @@ export type ForecastPoint = {
 };
 
 export type ForecastEvent = {
+  accountId?: string;
+  accountCurrency?: string;
   id: string;
   date: string;
   title: string;

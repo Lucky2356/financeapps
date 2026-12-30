@@ -17,6 +17,7 @@ import {
   availableForecastFilter,
   EMPTY_FORECAST_FILTER,
   filterForecastEvents,
+  forecastAccountKey,
   forecastFilterOptions
 } from "@/lib/forecast-filter";
 import type { ForecastEvent } from "@/types/finance";
@@ -56,7 +57,7 @@ export function ForecastEventsCard({
               <SelectItem value={ALL_OPTION}>{t("tx.allAccounts")}</SelectItem>
               {accounts.map((account) => (
                 <SelectItem key={account} value={account}>
-                  {account}
+                  {options.accountLabels.get(account)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -94,7 +95,7 @@ export function ForecastEventsCard({
                 <div className="min-w-0">
                   <p className="font-medium">{event.title}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatDate(event.date)} · {event.category} · {event.account}
+                    {formatDate(event.date)} · {event.category} · {options.accountLabels.get(forecastAccountKey(event))}
                   </p>
                 </div>
                 <p

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 
-import { removeMine, writeMine } from "@/lib/storage/mine";
+import { useI18n } from "@/lib/i18n/context";
+import { readMine, removeMine, writeMine } from "@/lib/storage/mine";
 import { flushExtras } from "@/lib/storage/private-extras";
 import { DRAFT_KEY, encodeDraft, hasContent } from "@/lib/transactions/quick-draft";
 
@@ -10,20 +12,34 @@ import { lastOfType } from "@/components/quick-add-fab/helpers";
 import type { QuickAddForm } from "@/components/quick-add-fab/use-quick-add-form";
 
 /** Черновик: недописанное откладывается при закрытии и возвращается при открытии. */
-export function useQuickAddDraft(form: QuickAddForm) {
+export function useQuickAddDraft(form: QuickAddForm, preserveDraft: boolean) {
+  const { t } = useI18n();
   const { type, amount, categoryId, accountId, description, tags, date, ledger } = form;
   const [closing, setClosing] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   /** Окно закрывается записью: черновик стирается, а не откладывается. */
-  function markRecorded() {
+  async function markRecorded() {
+    setFailed(false);
+    if (preserveDraft || !readMine(DRAFT_KEY)) return;
     removeMine(DRAFT_KEY);
-    return flushExtras();
+    try {
+      await flushExtras();
+    } catch {
+      // The transaction has already committed. Never offer to submit it again.
+      toast.warning(t("qa.draft.cleanup"));
+    }
   }
 
   // После исчезновения диалога страница может сразу выгрузиться.
   // Ждём окончания шифрования и записи, пока форма ещё на экране.
   async function closeWithDraft() {
     if (closing) return;
+    if (preserveDraft) {
+      form.setOpen(false);
+      return;
+    }
+    const previous = readMine(DRAFT_KEY);
     setClosing(true);
     const draft = {
       v: 1 as const,
@@ -41,10 +57,13 @@ export function useQuickAddDraft(form: QuickAddForm) {
     };
     try {
       if (hasContent(draft)) writeMine(DRAFT_KEY, encodeDraft(draft));
-      else removeMine(DRAFT_KEY);
-      await flushExtras();
-    } finally {
+      else if (previous) removeMine(DRAFT_KEY);
+      if (hasContent(draft) || previous) await flushExtras();
+      setFailed(false);
       form.setOpen(false);
+    } catch {
+      setFailed(true);
+    } finally {
       setClosing(false);
     }
   }
@@ -65,5 +84,9 @@ export function useQuickAddDraft(form: QuickAddForm) {
     removeMine(DRAFT_KEY);
   }
 
-  return { markRecorded, startOver, closing, closeWithDraft };
+  function discardChanges() {
+    setFailed(false);
+    form.setOpen(false);
+  }
+  return { markRecorded, startOver, closing, closeWithDraft, failed, discardChanges };
 }

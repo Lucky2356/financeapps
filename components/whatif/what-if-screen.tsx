@@ -414,11 +414,15 @@ export function WhatIfScreen() {
             <div className="grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
               {compare(
                 t("wi.cushion"),
-                base.avgExpense + base.debtPayments > 0
+                Number.isFinite(result.cushionBefore)
                   ? t("wi.monthsShort", { count: oneDigit(result.cushionBefore) })
+                  : base.debtPayments > 0 || base.debtSchedule?.some(step => step.amount > 0)
+                  ? t("wi.covered")
                   : t("wi.noCosts"),
-                base.avgExpense + base.debtPayments + result.monthlyPayment > 0
+                Number.isFinite(result.cushionAfter)
                   ? t("wi.monthsShort", { count: oneDigit(result.cushionAfter) })
+                  : result.monthlyPayment > 0 || base.debtPayments > 0 || base.debtSchedule?.some(step => step.amount > 0)
+                  ? t("wi.covered")
                   : t("wi.noCosts"),
                 result.cushionAfter < base.cushionTarget &&
                   result.cushionAfter < result.cushionBefore,

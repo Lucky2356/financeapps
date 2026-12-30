@@ -1,5 +1,5 @@
 import type { StorageAdapter } from "./StorageAdapter";
-import { readDraft } from "@/lib/transactions/quick-draft";
+import { DRAFT_KEY, readDraft } from "@/lib/transactions/quick-draft";
 
 // One sealed device-only document per person. Do not copy it to another
 // device, put it into exports or fall back to plaintext on storage errors.
@@ -16,9 +16,10 @@ type Session = { owner: string; storage?: StorageAdapter; values: Map<string, st
 const sessions = new Map<string, Session>();
 let generation = 0;
 let pending: Promise<void> = Promise.resolve();
+let latest = pending;
 /** Wait for the current sealed writes before a screen may be unloaded. */
 export function flushExtras(): Promise<void> {
-  return pending;
+  return latest;
 }
 export function closeExtras() {
   generation++;
@@ -30,10 +31,12 @@ export function readExtra(owner: string, key: string) {
 function enqueue(s: Session) {
   const values = Object.fromEntries(s.values);
   const next = pending.then(async () => {
-    if (sessions.get(s.owner) !== s || !s.storage) return;
+    if (sessions.get(s.owner) !== s || !s.storage) throw new Error("Private storage unavailable");
     if (Object.keys(values).length) await s.storage.setItem(EXTRAS_SLOT, values);
     else await s.storage.removeItem(EXTRAS_SLOT);
   });
+  // Keep the rejection observable to the caller, but let later writes retry.
+  latest = next;
   pending = next.catch(() => undefined);
   return next;
 }
@@ -43,9 +46,19 @@ export function writeExtra(owner: string, key: string, value: string | null) {
     s = { owner, values: new Map() };
     sessions.set(owner, s);
   }
+  const previous = s.values.get(key);
   if (value === null) s.values.delete(key);
   else s.values.set(key, value);
-  void enqueue(s);
+  const write = enqueue(s);
+  if (key === DRAFT_KEY && value !== null) {
+    const session = s;
+    void write.catch(() => {
+      // Discard only this optimistic draft. A new owner or later edit is unrelated.
+      if (sessions.get(owner) !== session || session.values.get(key) !== value) return;
+      if (previous === undefined) session.values.delete(key);
+      else session.values.set(key, previous);
+    });
+  }
 }
 export async function openExtras(
   owner: string,

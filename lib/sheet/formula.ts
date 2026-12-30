@@ -90,7 +90,12 @@ function tokenize(source: string, references: readonly FormulaReference[]): Toke
     }
     // «=SUM(1, 2)» — запятая с пробелом за ней разделяет числа (так пишут в
     // английском Excel), а не десятичная: иначе выходило 1,2 вместо 3.
-    if (char === "," && (/\s|@/.test(source[at + 1] ?? "") || tokens.at(-1)?.kind === "ref")) {
+    if (
+      char === "," &&
+      (/\s|@/.test(source[at + 1] ?? "") ||
+        tokens.at(-1)?.kind === "ref" ||
+        tokens.at(-1)?.kind === "close")
+    ) {
       tokens.push({ kind: "sep" });
       at += 1;
       continue;
@@ -233,13 +238,28 @@ function parse(tokens: Token[]): number {
         token.value
       );
       const argument = () => {
-        const first = peek();
-        const following = tokens[at + 1]?.kind;
-        if (aggregate && first?.kind === "ref" && (following === "sep" || following === "close")) {
-          // A direct reference excludes blanks and text. A1+0 is an expression.
-          for (const n of first.values) args.push(n);
-          at++;
-        } else args.push(expression());
+        // Grouping a reference keeps its type. Arithmetic, even (A1)+0,
+        // instead evaluates the argument as a number.
+        if (aggregate) {
+          let cursor = at;
+          while (tokens[cursor]?.kind === "open") cursor++;
+          const ref = tokens[cursor];
+          if (ref?.kind === "ref") {
+            let depth = cursor - at;
+            cursor++;
+            while (depth && tokens[cursor]?.kind === "close") {
+              depth--;
+              cursor++;
+            }
+            const following = tokens[cursor]?.kind;
+            if (!depth && (following === "sep" || following === "close")) {
+              for (const n of ref.values) args.push(n);
+              at = cursor;
+              return;
+            }
+          }
+        }
+        args.push(expression());
       };
       if (peek()?.kind !== "close") {
         argument();

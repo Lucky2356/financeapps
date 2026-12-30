@@ -24,6 +24,11 @@ export const DEFAULT_LOCALE: Locale = "ru";
 export type Messages = Record<string, string>;
 
 const ru: Messages = {
+  "qa.draft.failed": "Не удалось сохранить черновик. Проверьте свободное место и повторите попытку.",
+  "qa.draft.closeUnsaved": "Закрыть без сохранения",
+  "qa.draft.retry": "Повторить",
+  "qa.draft.kept": "Прежний черновик сохранён. При отмене эта запись его не заменит.",
+  "qa.draft.cleanup": "Операция записана. Не удалось удалить черновик. Не добавляйте её повторно.",
   // App shell
   "shell.subtitle": "Личные финансы",
   "shell.appName": "Финансовый помощник",
@@ -325,6 +330,8 @@ const ru: Messages = {
   "wi.before": "Без покупки",
   "wi.after": "С покупкой",
   "wi.noCosts": "Нет расходов",
+  "wi.covered": "Все платежи покрыты",
+  "wi.reason.shortage": "По прогнозу после покупки к концу {month}-го месяца не хватит {gap}.",
   "bud.over": "Перерасход",
   "bud.future": "На день по плану",
   "bud.used": "Использовано {percent}%",

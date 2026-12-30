@@ -6,6 +6,31 @@ import { evaluateFreeGrid } from "@/lib/sheet/free-grid";
 import { freeValue } from "@/lib/api/local/sheets";
 
 describe("editable Excel import", () => {
+  it("includes scientific numbers in uncached totals and preserves explicit text", () => {
+    const bytes = zipSync({
+      "xl/workbook.xml": strToU8(
+        '<workbook xmlns:r="r"><sheet name="Rates" r:id="r1"/></workbook>'
+      ),
+      "xl/_rels/workbook.xml.rels": strToU8(
+        '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>'
+      ),
+      "xl/worksheets/sheet1.xml": strToU8(`<worksheet>
+        <c r="A1"><v>1.25E+4</v></c><c r="A2"><v>20</v></c>
+        <c r="A3" t="str"><v>1.25E+4</v></c><c r="A4" t="n"><v>-5e-3</v></c>
+        <c r="B1"><f>SUM(A1:A3)</f></c><c r="B2"><f>SUM((A1:A4))</f><v>12519.995</v></c>
+      </worksheet>`)
+    });
+    const [book] = readExcelGrid(Uint8Array.from(bytes).buffer);
+    expect(book).toMatchObject({ compared: 1, differences: 0 });
+    const cells = new Map<string, string>();
+    book.grid.forEach((row, r) => row.forEach((v, c) => cells.set(r + "|" + c, v)));
+    const values = evaluateFreeGrid(cells, freeValue);
+    expect(values.get("0|1")?.value).toBe(12520);
+    expect(values.get("1|1")?.value).toBeCloseTo(12519.995, 9);
+    expect(values.get("2|0")?.value).toBeNull();
+    expect(freeValue("1E+999").error).toBe(true);
+    expect(freeValue("1E-999").error).toBe(true);
+  });
   it("reports the sheet and both addresses of a circular reference", () => {
     const bytes = zipSync({
       "xl/workbook.xml": strToU8(

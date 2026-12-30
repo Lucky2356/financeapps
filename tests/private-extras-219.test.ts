@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
 import { EncryptingStorageAdapter } from "@/lib/storage/EncryptingStorageAdapter";
 import {
@@ -16,6 +16,20 @@ import { DEFAULT_AUTO_BACKUP } from "@/lib/backup/auto-backup";
 function key() {
   return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
+it("reports a failed sealed draft write, preserves the old value and allows retry", async () => {
+  const storage = new MemoryStorageAdapter();
+  await openExtras("quota", storage, k => k);
+  writeExtra("quota", "quick-add-draft", "previous");
+  await flushExtras();
+  vi.spyOn(storage, "setItem").mockRejectedValueOnce(new Error("quota"));
+  writeExtra("quota", "quick-add-draft", "new");
+  await expect(flushExtras()).rejects.toThrow("quota");
+  expect(readExtra("quota", "quick-add-draft")).toBe("previous");
+  writeExtra("quota", "quick-add-draft", "new");
+  await flushExtras();
+  expect(await storage.getItem(EXTRAS_SLOT)).toEqual({ "quick-add-draft": "new" });
+  closeExtras();
+});
 it("keeps local drafts sealed, isolates people and clears even queued writes", async () => {
   const raw = new MemoryStorageAdapter();
   const vault = new EncryptingStorageAdapter(raw);

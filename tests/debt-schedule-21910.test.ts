@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { LocalApiClient } from "@/lib/api/LocalApiClient";
 import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
-import { filterForecastEvents } from "@/lib/forecast-filter";
+import { filterForecastEvents, forecastFilterOptions } from "@/lib/forecast-filter";
 import { simulate } from "@/lib/whatif/simulate";
 import { estimatedPayoffDate } from "@/lib/debts/payment-steps";
 
@@ -53,11 +53,30 @@ it("keeps manual debt events in the payment account filter, with currency conver
   const { api, loan } = await setup();
   await api.post("/debts", { ...loan, currency: "USD", balance: "100", minPayment: "100" });
   const { events, warnings } = await api.get("/forecast");
-  expect(filterForecastEvents(events, { account: "Карта", category: "" }))
+  const options = forecastFilterOptions(events);
+  expect(options.accountLabels.get(options.accounts[0])).toBe("Карта");
+  expect(filterForecastEvents(events, { account: options.accounts[0], category: "" }))
     .toMatchObject([{ amount: 9000 }]);
   expect(warnings.find(row => row.id === "negative-balance")?.description.replace(/\s/g,""))
     .toContain("4000");
   expect(simulate(await api.get("/what-if"), cash).pathBefore[12]).toBe(-4000);
+});
+
+it("keeps identically named accounts distinct in the forecast", async () => {
+  const { api, loan, account } = await setup();
+  const other = await api.post("/accounts", {
+    name: "Карта", balance: "50", currency: "USD", type: "DEBIT_CARD"
+  });
+  await api.post("/debts", loan);
+  await api.post("/debts", { ...loan, name: "Другой", paymentAccountId: other.id,
+    balance: "10", minPayment: "10", currency: "USD" });
+  const { events } = await api.get("/forecast");
+  const options = forecastFilterOptions(events);
+  expect(options.accounts.map(key => options.accountLabels.get(key))).toEqual(["Карта · RUB", "Карта · USD"]);
+  for (const [index, id] of [account.id, other.id].entries()) {
+    expect(filterForecastEvents(events, { account: options.accounts[index], category: "" }))
+      .toMatchObject([{ accountId: id, amount: index ? 900 : 1200 }]);
+  }
 });
 
 it.each([{ dueDay: "" }, { minPayment: "" }, { minPayment: "0" }, { dueDay: "32" }])(

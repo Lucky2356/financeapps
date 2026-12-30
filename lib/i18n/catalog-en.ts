@@ -5,6 +5,11 @@
 import type { Messages } from "@/lib/i18n/catalog";
 
 export const en: Messages = {
+  "qa.draft.failed": "Could not save your draft. Check available storage and try again.",
+  "qa.draft.closeUnsaved": "Close without saving",
+  "qa.draft.retry": "Retry",
+  "qa.draft.kept": "Your previous draft is safe. Canceling this entry will not replace it.",
+  "qa.draft.cleanup": "Transaction recorded. Could not clear the draft. Do not submit it again.",
   // App shell
   "shell.subtitle": "Personal finance",
   "shell.appName": "Financial Assistant",
@@ -311,6 +316,8 @@ export const en: Messages = {
   "wi.before": "Without purchase",
   "wi.after": "With purchase",
   "wi.noCosts": "No expenses",
+  "wi.covered": "All payments covered",
+  "wi.reason.shortage": "After this purchase, the projected shortfall at the end of month {month} is {gap}.",
   "bud.over": "Over budget",
   "bud.future": "Daily plan",
   "bud.used": "{percent}% used",

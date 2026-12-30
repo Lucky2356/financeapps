@@ -152,9 +152,42 @@ describe("разовая покупка и долг", () => {
   } as const;
   it("различает старый дефицит и нехватку денег сегодня", () => {
     const result = simulate({ ...base, avgIncome: 0 }, cash);
-    expect(result.verdict).toBe("ok");
+    expect(result.verdict).toBe("danger");
+    expect(result.pathBefore[4]).toBe(0);
     expect(result.remaining).toBe(99999);
     expect(result.reasons[0].key).toBe("wi.reason.existing");
+    expect(result.reasons[1]).toMatchObject({ key: "wi.reason.shortage", vars: { month: 4, gap: 1 } });
+    const alreadyShort = simulate({ ...base, avgIncome: 0, savings: 299999 }, cash);
+    expect(alreadyShort.verdict).toBe("tight");
+    expect(alreadyShort.pathBefore[4]).toBe(-1);
+  });
+  it("возвращает регулярные платежи после оплаченного месяца в расчёт подушки", () => {
+    const result = simulate({
+      ...base, liquid: 0, savings: 70_000, avgIncome: 20_000, avgExpense: 10_000,
+      goals: [], debtPayments: 0, debtSchedule: [
+        { offset: 0, amount: 0 }, { offset: 1, amount: 30_000 }, { offset: 11, amount: 0 }
+      ]
+    }, { ...cash, from: "savings", amount: 30_000 });
+    expect(result.cushionBefore).toBe(2.5);
+    expect(result.cushionAfter).toBe(1.75);
+    expect(result.verdict).toBe("danger");
+    expect(result.reasons).toContainEqual({ key: "wi.reason.shortage", vars: { month: 4, gap: 10_000 } });
+  });
+  it("учитывает окончание старого и нового кредитов и последний неполный платёж", () => {
+    const result = simulate({
+      ...base, savings: 1000, avgExpense: 100, debtPayments: 200,
+      debtSchedule: [{ offset: 0, amount: 200 }, { offset: 1, amount: 50 }, { offset: 2, amount: 0 }]
+    }, { ...cash, mode: "credit", amount: 100, months: 3 });
+    expect(result.cushionBefore).toBe(7.5);
+    expect(result.cushionAfter).toBe(6.5);
+  });
+  it("отличает бесплатный месяц от полностью покрытых будущих платежей", () => {
+    const result = simulate({
+      ...base, savings: 100, avgExpense: 0, debtPayments: 0,
+      debtSchedule: [{ offset: 0, amount: 0 }, { offset: 1, amount: 100 }, { offset: 2, amount: 0 }]
+    }, { ...cash, from: "savings", amount: 50 });
+    expect(result.cushionBefore).toBe(Infinity);
+    expect(result.cushionAfter).toBe(1.5);
   });
   it("тратит накопления только по выбору и только недостающую часть", () => {
     const result = simulate(base, { ...cash, from: "combined", amount: 150000 });

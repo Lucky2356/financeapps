@@ -124,12 +124,6 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
       ? Math.max(0, upfront - Math.max(0, base.liquid))
       : 0;
   const savingsAfter = round(base.savings - fromReserve);
-  const perMonth = base.avgExpense + base.debtPayments;
-  const cushion = (money: number, monthly: number) => (monthly > 0 ? round(money / monthly) : 0);
-  const cushionBefore = cushion(base.savings, perMonth);
-  // С кредитом каждый месяц уходит больше — подушка того же размера покрывает
-  // меньше месяцев.
-  const cushionAfter = cushion(Math.max(0, savingsAfter), perMonth + payment);
 
   const start = base.liquid + base.savings;
   const pathBefore: number[] = [round(start)];
@@ -163,6 +157,21 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
     return { offset, length: (list[index + 1] ?? Infinity) - offset,
       before: scaleOf(free), after: scaleOf(round(free - due)), free, due };
   });
+  // Without income, draw down savings over the same schedule as the chart.
+  // Zero-cost months count too, even when this month's loan was paid early.
+  function coverage(savings: number, includeLoan: boolean) {
+    let remaining = Math.max(0, Math.round(savings * 100));
+    for (const span of spans) {
+      const costs = Math.round((base.avgIncome - span.free + (includeLoan ? span.due : 0)) * 100);
+      if (costs <= 0) continue;
+      if (remaining < costs * span.length) return round(span.offset + remaining / costs);
+      remaining -= costs * span.length;
+    }
+    return Infinity; // No more expenses after the last instalment.
+  }
+  const cushionBefore = coverage(base.savings, false);
+  const cushionAfter = coverage(savingsAfter, true);
+
   function reach(goal: WhatIfBase["goals"][number], mode: "before" | "after") {
     let saved = goal.saved;
     for (const span of spans) {
@@ -201,6 +210,16 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   } else if (freeBefore < 0) {
     // Уже существующий дефицит не мешает оплатить разовую покупку.
     reasons.push({ key: "wi.reason.existing", vars: { gap: -freeBefore } });
+  }
+  const shortage = pathAfter.findIndex((value, index) => index > 0 && value < 0);
+  if (shortage > 0 && amount > 0 && remaining >= 0) {
+    // Distinguish a purchase that causes the shortfall from an existing one.
+    if (pathBefore[shortage] >= 0) verdict = "danger";
+    else if (verdict === "ok") verdict = "tight";
+    reasons.push({
+      key: "wi.reason.shortage",
+      vars: { month: shortage, gap: -pathAfter[shortage] }
+    });
   }
   if (verdict !== "danger" && cushionAfter < base.cushionTarget && cushionAfter < cushionBefore) {
     verdict = "tight";

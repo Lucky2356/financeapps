@@ -122,9 +122,10 @@ export function QuickAddFab({
   } = form;
   const shortcuts = open && !splitParts.length ? categoryShortcuts(filteredCategories, form.ledger, type) : [];
   const sourceCurrency = activeAccounts.find(a => a.id === accountId)?.currency;
-  const { openDialog, scanReceipt } = useQuickAddOpen({ form, t });
+  const { openDialog, scanReceipt, preserveDraft } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
-  const { markRecorded, startOver, closing, closeWithDraft } = useQuickAddDraft(form);
+  const { markRecorded, startOver, closing, closeWithDraft, failed, discardChanges } =
+    useQuickAddDraft(form, preserveDraft);
   const [details, setMore] = useState<boolean | null>(null);
   if (!open && details !== null) setMore(null);
   const more = details ?? Boolean(description || tags);
@@ -166,17 +167,26 @@ export function QuickAddFab({
         <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] gap-3 max-sm:p-4">
           <DialogHeader>
             <DialogTitle>{t("qa.title")}</DialogTitle>
+            {failed && (
+              <div role="alert" className="grid gap-1 text-sm text-destructive">
+                {t("qa.draft.failed")}
+                <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal" disabled={busy || closing} onClick={discardChanges}>
+                  {t("qa.draft.closeUnsaved")}
+                </Button>
+              </div>
+            )}
           </DialogHeader>
           <div className="-mx-1 grid min-h-0 min-w-0 gap-3 overflow-y-auto overscroll-contain px-1 py-1">
           <div className="grid gap-2">
             {restored ? <DraftBanner onDiscard={startOver} /> : null}
+            {preserveDraft && <p role="status" className="text-sm text-muted-foreground">{t("qa.draft.kept")}</p>}
             <QuickAddTypeSwitch
               type={type}
               onChange={changeType}
               canTransfer={activeAccounts.length >= 2}
             />
 
-            <form id="quick-entry" onSubmit={handleSubmit} className="quick-entry-grid grid min-w-0 gap-2">
+            <form id="quick-entry" onSubmit={closing ? event => event.preventDefault() : handleSubmit} className="quick-entry-grid grid min-w-0 gap-2">
               <div className="space-y-2">
                 <Label htmlFor="fab-amount">{t("common.amount")}</Label>
                 <div className="quick-amount-row grid items-center gap-2">
@@ -402,7 +412,7 @@ export function QuickAddFab({
           </div>
               <DialogFooter className="grid grid-cols-[auto_1fr] gap-2 sm:flex">
                 <Button type="button" variant="outline" disabled={busy || closing} onClick={() => void closeWithDraft()}>
-                  {t("tx.dialog.cancel")}
+                  {t(failed ? "qa.draft.retry" : "tx.dialog.cancel")}
                 </Button>
                 <Button type="submit" form="quick-entry" disabled={busy || closing} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
               </DialogFooter>

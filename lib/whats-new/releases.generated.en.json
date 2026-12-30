@@ -1,5 +1,42 @@
 [
   {
+    "version": "2.19.11",
+    "date": "2026-12-30",
+    "summary": "Check your savings against upcoming payments and distinguish accounts with identical names in the forecast.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "What if.",
+            "text": "Savings coverage follows the payment schedule. Future shortfalls are flagged even for purchases without a new loan."
+          },
+          {
+            "lead": "Forecast.",
+            "text": "Accounts with the same name can be filtered separately."
+          },
+          {
+            "lead": "Spreadsheet.",
+            "text": "Excel numbers in scientific notation now count in calculations. Parentheses around a blank reference no longer change averages or counts."
+          },
+          {
+            "lead": "Notifications.",
+            "text": "Improved recognition of failed transfers and transfers between your own accounts."
+          },
+          {
+            "lead": "Quick entry.",
+            "text": "Repeating a transaction protects your existing draft. A warning appears if saving fails."
+          },
+          {
+            "lead": "Privacy.",
+            "text": "Searching for a transaction no longer automatically reveals a hidden amount."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.10",
     "date": "2026-12-29",
     "summary": "More accurate calculations across devices, spreadsheets and purchase scenarios.",
@@ -389,39 +426,6 @@
           {
             "lead": "Calculations.",
             "text": "New payments are rounded to cents before posting so reversing them restores the original balance."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.16.7",
-    "date": "2026-12-21",
-    "summary": "Improved calculations, sync and the interface on Windows and Android.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Home.",
-            "text": "Net worth, today’s remaining allowance and the daily average until payday come first. Tap a forecast for the calculation. Recaps now appear below the overview."
-          },
-          {
-            "lead": "Transactions.",
-            "text": "Desktop entries share a date header unless sorted by amount. The phone list now shows the filtered net amount even when totals are collapsed."
-          },
-          {
-            "lead": "Sync and backups.",
-            "text": "Fixed balances after a shared scheduled payment and an offsetting deposit. Conflicting sales of the same holding pause merging for review."
-          },
-          {
-            "lead": "Investments.",
-            "text": "Backdated purchases recalculate the cost basis of later sales. Future purchases cannot debit an account. Sale proceeds are excluded from transfer suggestions."
-          },
-          {
-            "lead": "Privacy.",
-            "text": "Hiding amounts also masks the original currency amount and immediately updates the Android widget. Improved accessibility of workbook controls and purchase fields."
           }
         ]
       }

@@ -34,6 +34,13 @@ const events: ForecastEvent[] = [
 ];
 
 describe("forecastFilterOptions", () => {
+  it("keeps same-currency names distinct when the event order changes", () => {
+    const sameName = ["b", "a"].map(accountId => ({ ...events[0], accountId, accountCurrency: "RUB" }));
+    const options = forecastFilterOptions(sameName);
+    expect(new Set(options.accountLabels.values()).size).toBe(2);
+    expect(forecastFilterOptions([...sameName].reverse()).accountLabels).toEqual(options.accountLabels);
+    expect(filterForecastEvents(sameName, { account: options.accounts[0], category: "" })).toHaveLength(1);
+  });
   it("returns distinct, sorted accounts and categories", () => {
     const { accounts, categories } = forecastFilterOptions(events);
     expect(accounts).toEqual(["Карта", "Наличные"]);

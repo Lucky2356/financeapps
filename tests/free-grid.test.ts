@@ -26,6 +26,31 @@ function grid(cells: Record<string, string>) {
 }
 
 describe("ссылки в формулах свободного листа", () => {
+  it("скобки сохраняют ссылку, а арифметика превращает пустую ячейку в ноль", () => {
+    const at = grid({
+      A2: "текст",
+      A3: "10",
+      A4: "20",
+      B1: "=COUNT((A1))",
+      B2: "=AVERAGE((A1);10)",
+      B3: "=СЧЁТ(((A2)))",
+      B4: "=AVERAGE(((A1:A4)))",
+      C1: "=COUNT((A1)+0)",
+      C2: "=AVERAGE((A1+0);10)",
+      C3: "=SUM((A3)*2;(A4))",
+      C4: "=SUM((A3)",
+      D1: "=AVERAGE((A1),10)"
+    });
+    expect(at("B1")?.value).toBe(0);
+    expect(at("B2")?.value).toBe(10);
+    expect(at("B3")?.value).toBe(0);
+    expect(at("B4")?.value).toBe(15);
+    expect(at("C1")?.value).toBe(1);
+    expect(at("C2")?.value).toBe(5);
+    expect(at("C3")?.value).toBe(40);
+    expect(at("C4")?.error).toBe(true);
+    expect(at("D1")?.value).toBe(10);
+  });
   it("выделяет абсолютные ссылки и обратные диапазоны, отличает цикл от его последствий", () => {
     expect(referenceBoxes("=SUM($C$5:A2)+B1")).toEqual([
       { left: 0, right: 2, top: 1, bottom: 4 },

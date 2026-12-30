@@ -252,6 +252,14 @@ export function readFree(state: BookState, sheetId: string): FreeSheetData {
 export function freeValue(input: string): { value: number | null; error: boolean } {
   const text = input.trim();
   if (!text) return { value: null, error: false };
+  // XLSX stores even ordinary amounts in scientific notation. Keep the
+  // original spelling editable and do not silently drop them from totals.
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(text)) {
+    const value = Number(text);
+    if (!Number.isFinite(value) || (value === 0 && /[1-9]/.test(text.split(/[eE]/)[0])))
+      return { value: null, error: true };
+    return { value, error: false };
+  }
   const looksLikeMath = /^[=+\-]?[\d\s.,()+\-*/%=;А-Яа-яA-Za-z]*$/.test(text) && /\d/.test(text);
   if (!text.startsWith("=") && (!looksLikeMath || looksLikeTextNumber(text))) {
     return { value: null, error: false };

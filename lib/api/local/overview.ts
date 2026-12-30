@@ -63,6 +63,7 @@ export function forecastPage(state: LocalState): ForecastPageData {
       currency: state.currency,
       // Balances converted to the base currency first: the forecast adds them
       // up, and 1 000 $ counted as 1 000 ₽ corrupts every point on the chart.
+      accountCurrencies: new Map(schedule.accounts.map(account => [account.id, account.currency])),
       accounts: schedule.accounts.map((account) => ({
         ...account,
         balance: convert(account.balance, account.currency, state.currency, rates),

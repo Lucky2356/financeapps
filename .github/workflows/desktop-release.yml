@@ -435,9 +435,13 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
 
   android-smoke:
-    name: Android 14 · signed APK launch and onboarding
+    name: Android API ${{ matrix.api }} · signed APK launch and onboarding
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
     needs: build-android
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions:
       contents: read
@@ -455,12 +459,22 @@ jobs:
           set -euo pipefail
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          image="system-images;android-34;google_apis;x86_64"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
           sdkmanager --install "emulator" "$image" >/dev/null
-          echo no | avdmanager create avd --name finance --package "$image" --device pixel_5
-          emulator @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name finance --package "$image" --device pixel_5
+          ls -la "$ANDROID_AVD_HOME"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
           trap 'adb emu kill || true' EXIT
-          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          for i in {1..120}; do
+            kill -0 "$pid" || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          tail -20 "$RUNNER_TEMP/emulator.log"
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb install apk/*.apk
@@ -469,7 +483,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-smoke
+          name: android-smoke-${{ matrix.api }}
           path: android-smoke-*.png
           retention-days: 7
           if-no-files-found: warn

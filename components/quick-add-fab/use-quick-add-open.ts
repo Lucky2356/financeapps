@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { apiClient } from "@/lib/api/client";
@@ -58,6 +58,7 @@ export function useQuickAddOpen({
     changeType
   } = form;
 
+  const [preserveDraft, setPreserveDraft] = useState(false);
   async function openDialog(request: QuickAddRequest = {}) {
     // Rules and recent operations feed the category guess. Fetched when the
     // dialog opens rather than kept live: it is a hint, not a total.
@@ -131,9 +132,11 @@ export function useQuickAddOpen({
     setRestored(false);
     // Недописанное с прошлого раза: закрыли окно случайно — набранное на месте.
     // Ярлык другого типа («Доход») и съёмка чека начинают с чистого.
-    const draft =
-      request.scanReceipt || request.prefill || source ? null : readDraft(readMine(DRAFT_KEY), Date.now());
-    if (draft && (!request.type || request.type === draft.type)) {
+    const draft = readDraft(readMine(DRAFT_KEY), Date.now());
+    const separate = Boolean(request.scanReceipt || request.prefill || source ||
+      (request.type && request.type !== draft?.type));
+    setPreserveDraft(Boolean(draft && separate));
+    if (draft && !separate) {
       setType(draft.type);
       setAmount(draft.amount);
       form.setEntryCurrency(draft.entryCurrency ?? "");
@@ -234,5 +237,5 @@ export function useQuickAddOpen({
     );
   }
 
-  return { openDialog, scanReceipt };
+  return { openDialog, scanReceipt, preserveDraft };
 }

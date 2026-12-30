@@ -24,6 +24,8 @@ export type CashflowForecastInput = {
   source: ForecastData["source"];
   currency: string;
   accounts: AccountRow[];
+  /** Original denominations when balances have already been converted. */
+  accountCurrencies?: ReadonlyMap<string, string>;
   /** Credits already converted to the base currency after compounding. */
   interestAccruals?: InterestAccrual[];
   recurringTransactions: RecurringTransactionRow[];
@@ -57,6 +59,10 @@ export class CashflowForecastService {
       ...this.buildInterestEvents(input.accounts, today, horizonDays, locale, input.interestAccruals),
       ...this.buildDebtEvents(input.liabilities ?? [], input.accounts, today, horizon, locale)
     ].sort((left, right) => new Date(left.date).getTime() - new Date(right.date).getTime());
+    const currencies = input.accountCurrencies ?? new Map(input.accounts.map(row => [row.id, row.currency]));
+    for (const event of events) {
+      if (event.accountId) event.accountCurrency = currencies.get(event.accountId);
+    }
     const points = this.buildPoints(startingBalance, events, today, horizonDays, dfLocale);
     const plannedIncome30d = this.sumEvents(events, "INCOME", 30, today);
     const plannedExpense30d = this.sumEvents(events, "EXPENSE", 30, today);
@@ -126,6 +132,7 @@ export class CashflowForecastService {
           amount: item.amount,
           type: item.type,
           category: item.category.label,
+          accountId: item.account.id,
           account: item.account.label
         });
       }
@@ -144,6 +151,7 @@ export class CashflowForecastService {
           amount: item.amount,
           type: item.type,
           category: item.category.label,
+          accountId: item.account.id,
           account: item.account.label
         });
         cursor = this.recurring.getNextDate(cursor, item.frequency, anchorDay);
@@ -171,6 +179,7 @@ export class CashflowForecastService {
       amount: accrual.amount,
       type: "INCOME" as TransactionType,
       category: title,
+      accountId: accrual.accountId,
       account: accrual.accountName
     }));
   }
@@ -222,6 +231,7 @@ export class CashflowForecastService {
           amount,
           type: "EXPENSE" as TransactionType,
           category: title,
+          accountId: liability.paymentAccountId,
           account: names.get(liability.paymentAccountId ?? "") ?? debtLabels(locale).noAccount
         });
       }

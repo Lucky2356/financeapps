@@ -6,6 +6,18 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.11] — 2026-12-30
+
+Check your savings against upcoming payments and distinguish accounts with identical names in the forecast.
+
+### Fixed
+- **What if.** Savings coverage follows the payment schedule. Future shortfalls are flagged even for purchases without a new loan.
+- **Forecast.** Accounts with the same name can be filtered separately.
+- **Spreadsheet.** Excel numbers in scientific notation now count in calculations. Parentheses around a blank reference no longer change averages or counts.
+- **Notifications.** Improved recognition of failed transfers and transfers between your own accounts.
+- **Quick entry.** Repeating a transaction protects your existing draft. A warning appears if saving fails.
+- **Privacy.** Searching for a transaction no longer automatically reveals a hidden amount.
+
 ## [2.19.10] — 2026-12-29
 
 More accurate calculations across devices, spreadsheets and purchase scenarios.

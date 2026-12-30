@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { ReceiptPhotoDialog } from "@/components/transactions/receipt-photo-dialog";
 import { useAiSettings } from "@/hooks/use-ai-settings";
+import { areAmountsHidden } from "@/lib/preferences";
 import { useI18n } from "@/lib/i18n/context";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -88,7 +89,8 @@ function TransactionList() {
       const match = Array.from(document.querySelectorAll<HTMLElement>("[data-ledger-row]")).find(el => el.dataset.ledgerRow === row.id && el.offsetWidth);
       match?.scrollIntoView?.({ block: "center" });
       match?.classList.add("flash-new");
-      setEditingTransaction(row);
+      // Selecting a search result is not consent to reveal a masked amount.
+      if (!areAmountsHidden()) setEditingTransaction(row);
       const params = new URLSearchParams(paramsString);
       params.delete("focusTx");
       router.replace("/transactions?" + params, { scroll: false });
