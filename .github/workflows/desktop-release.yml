@@ -502,6 +502,7 @@ jobs:
           pid=$!
           finish_emulator() {
             if [ "$?" != 0 ]; then
+              adb shell dumpsys activity exit-info ru.lucky2356.financeapps | head -60 || true
               adb logcat -b crash -d -t 100 || true
               adb logcat -d -t 1000 | grep -E 'system_server|AndroidRuntime|financeapps|FATAL|Fatal signal' | tail -65 || true
             fi
@@ -511,8 +512,8 @@ jobs:
           # API 37 emulator only: the gesture bar's RegionSampling crashes
           # SurfaceFlinger in the goldfish display driver, before app launch.
           if [ "${{ matrix.api }}" = 37 ]; then
-            timeout 150 bash -c 'until adb shell pm disable-user --user 0 com.android.systemui 2>/dev/null | grep -q disabled-user; do sleep 2; done'
-            adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher
+            timeout 150 bash -c 'until adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; do sleep 2; done'
+            adb shell cmd overlay list | grep navbar
           fi
           for i in {1..120}; do
             kill -0 "$pid" || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
@@ -544,6 +545,9 @@ jobs:
             adb shell wm dismiss-keyguard
           }
           install_apk apk/*.apk
+          if [ "${{ matrix.api }}" = 34 ]; then
+            adb shell pm grant ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS
+          fi
           if [ "${{ matrix.api }}" = 37 ]; then
             adb shell pm set-permission-flags ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS user-fixed
           fi
@@ -571,19 +575,8 @@ jobs:
           cold_boot_37
           python3 scripts/android-smoke.py upgrade
           if [ "${{ matrix.api }}" = 37 ]; then
-            # Restore the real Android UI after the isolated upgrade. Three-button
-            # navigation avoids the gesture bar's goldfish readback crash.
-            adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
-            adb shell pm enable com.google.android.apps.nexuslauncher
-            adb shell pm enable com.android.systemui
-            adb shell cmd package set-home-activity --user 0 com.google.android.apps.nexuslauncher
-            cold_boot_37
-            timeout 90 bash -c 'until adb shell pidof com.android.systemui; do sleep 2; done'
-            adb shell wm dismiss-keyguard
-            sleep 12
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -p com.google.android.apps.nexuslauncher
-            timeout 60 bash -c 'until adb shell dumpsys activity activities | grep -iE "(topResumedActivity|mResumedActivity|mFocusedApp).*launcher"; do sleep 3; done'
-            python3 scripts/android-smoke.py upgrade
+            adb shell pidof com.android.systemui
+            adb shell dumpsys activity activities | grep -iE "(topResumedActivity|mResumedActivity|mFocusedApp)"
             adb shell cmd statusbar expand-notifications
             sleep 2
             adb shell cmd statusbar collapse
