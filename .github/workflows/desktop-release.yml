@@ -570,6 +570,9 @@ jobs:
           sleep 8
           cold_boot_37
           install_apk previous.apk
+          if [ "${{ matrix.api }}" = 34 ]; then
+            adb shell pm grant ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS
+          fi
           if [ "${{ matrix.api }}" = 37 ]; then
             adb shell pm set-permission-flags ru.lucky2356.financeapps android.permission.POST_NOTIFICATIONS user-fixed
           fi
@@ -578,6 +581,9 @@ jobs:
           adb shell wm dismiss-keyguard
           python3 scripts/android-smoke.py seed
           install_apk -r apk/*.apk
+          # Installation returns before the previous task and package broadcasts settle.
+          adb shell am wait-for-broadcast-idle
+          sleep 8
           timeout 90 bash -c 'until adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ru.lucky2356.financeapps | grep -q MainActivity; do sleep 2; done'
           python3 scripts/android-smoke.py upgrade
           if [ "${{ matrix.api }}" = 37 ]; then
