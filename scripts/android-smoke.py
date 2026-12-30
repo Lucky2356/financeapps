@@ -50,7 +50,7 @@ def wait_for(*labels):
 
 
 def launch():
-    shell("am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
+    subprocess.run(["adb", "shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity"], timeout=60, check=True)
 
 
 if shell("getprop", "ro.kernel.qemu") != "1" and shell("getprop", "ro.boot.qemu") != "1":

@@ -498,7 +498,14 @@ jobs:
           adb start-server
           "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
-          trap 'adb emu kill || true' EXIT
+          finish_emulator() {
+            if [ "$?" != 0 ]; then
+              adb logcat -b crash -d -t 100 || true
+              adb logcat -d -t 1000 | grep -E 'system_server|AndroidRuntime|financeapps|FATAL|Fatal signal' | tail -65 || true
+            fi
+            adb emu kill || true
+          }
+          trap finish_emulator EXIT
           for i in {1..120}; do
             kill -0 "$pid" || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
