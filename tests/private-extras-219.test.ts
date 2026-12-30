@@ -3,6 +3,7 @@ import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
 import { EncryptingStorageAdapter } from "@/lib/storage/EncryptingStorageAdapter";
 import {
   readExtra,
+  flushExtras,
   writeExtra,
   openExtras,
   clearExtras,
@@ -30,6 +31,10 @@ it("keeps local drafts sealed, isolates people and clears even queued writes", a
   await openExtras(owner, vault, (k) => k);
   writeExtra(owner, "quick-add-draft", draft);
   writeExtra(owner, "bank-suggestions", "TEST BANK");
+  await flushExtras();
+  // An immediate navigation destroys the in-memory session.
+  closeExtras();
+  expect(await raw.getItem(EXTRAS_SLOT)).not.toBeNull();
   await openExtras(owner, vault, (k) => k);
   const stored = JSON.stringify(await raw.getItem(EXTRAS_SLOT));
   expect(stored).toContain("AES-GCM");

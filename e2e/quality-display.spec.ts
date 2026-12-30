@@ -54,6 +54,8 @@ test("the setup checklist stays legible at tablet width without changing the des
 }) => {
   await page.setViewportSize({ width: 768, height: 900 });
   await seedExampleData(page);
+  // The guide is optional and its dismissal survives navigation in the seeded profile.
+  await page.evaluate(() => localStorage.removeItem("setup-checklist-dismissed-v1"));
   await openSettled(page, "/");
   await page.evaluate(() =>
     document.documentElement.style.setProperty("font-size", "150%", "important")

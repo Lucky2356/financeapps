@@ -24,7 +24,7 @@ export function useQuickAddSubmit({
   form: QuickAddForm;
   confirmFutureDate: ReturnType<typeof useConfirmFutureDate>;
   t: ReturnType<typeof useI18n>["t"];
-  markRecorded: () => void;
+  markRecorded: () => Promise<void>;
   router: ReturnType<typeof useRouter>;
 }) {
   const {
@@ -111,7 +111,7 @@ export function useQuickAddSubmit({
           { duration: 10_000 }
         );
       }
-      markRecorded();
+      await markRecorded();
       setOpen(false);
       router.refresh();
     } catch (error) {
@@ -142,7 +142,7 @@ export function useQuickAddSubmit({
         /* ignore */
       }
       toast.success(t("qa.split.added", { count: extras.length + 1 }));
-      markRecorded();
+      await markRecorded();
       setOpen(false);
       router.refresh();
     } catch (error) {
@@ -169,7 +169,7 @@ export function useQuickAddSubmit({
         toAccountId
       });
       toast.success(t("tx.toast.transferCreated"));
-      markRecorded();
+      await markRecorded();
       setOpen(false);
       router.refresh();
     } catch (error) {

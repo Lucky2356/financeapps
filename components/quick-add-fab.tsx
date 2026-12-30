@@ -124,7 +124,7 @@ export function QuickAddFab({
   const sourceCurrency = activeAccounts.find(a => a.id === accountId)?.currency;
   const { openDialog, scanReceipt } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
-  const { markRecorded, startOver } = useQuickAddDraft(form);
+  const { markRecorded, startOver, closing, closeWithDraft } = useQuickAddDraft(form);
   const [details, setMore] = useState<boolean | null>(null);
   if (!open && details !== null) setMore(null);
   const more = details ?? Boolean(description || tags);
@@ -159,7 +159,10 @@ export function QuickAddFab({
         <Plus className="size-6 shrink-0" strokeWidth={2.2} />
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={next => {
+        if (next) setOpen(true);
+        else if (!busy) void closeWithDraft();
+      }}>
         <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] gap-3 max-sm:p-4">
           <DialogHeader>
             <DialogTitle>{t("qa.title")}</DialogTitle>
@@ -389,8 +392,8 @@ export function QuickAddFab({
               currency={sourceCurrency}
               type={type}
               accountId={accountId}
-              onRecorded={() => {
-                markRecorded();
+              onRecorded={async () => {
+                await markRecorded();
                 setOpen(false);
                 router.refresh();
               }}
@@ -398,10 +401,10 @@ export function QuickAddFab({
           ) : null}
           </div>
               <DialogFooter className="grid grid-cols-[auto_1fr] gap-2 sm:flex">
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                <Button type="button" variant="outline" disabled={busy || closing} onClick={() => void closeWithDraft()}>
                   {t("tx.dialog.cancel")}
                 </Button>
-                <Button type="submit" form="quick-entry" disabled={busy} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
+                <Button type="submit" form="quick-entry" disabled={busy || closing} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
               </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -16,6 +16,10 @@ type Session = { owner: string; storage?: StorageAdapter; values: Map<string, st
 const sessions = new Map<string, Session>();
 let generation = 0;
 let pending: Promise<void> = Promise.resolve();
+/** Wait for the current sealed writes before a screen may be unloaded. */
+export function flushExtras(): Promise<void> {
+  return pending;
+}
 export function closeExtras() {
   generation++;
   sessions.clear();
