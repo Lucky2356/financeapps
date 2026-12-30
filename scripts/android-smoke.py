@@ -64,12 +64,18 @@ if mode == "upgrade":
     print("Signed upgrade retained the example book")
     sys.exit(0)
 launch()
-fresh = wait_for("Start from scratch", "Начать с нуля")
-screenshot("first")
-x, y, right, bottom = map(int, re.findall(r"\d+", fresh.get("bounds")))
-shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+start = ("Start from scratch", "Начать с нуля")
+fresh = wait_for(*start)
+screenshot(mode + "-first")
+for attempt in range(3):
+    x, y, right, bottom = map(int, re.findall(r"\d+", fresh.get("bounds")))
+    shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+    # Permission prompts and configuration changes can consume the initial tap.
+    fresh = wait_for("Quick start", "Быстрый старт", *start)
+    if not any(label.casefold() in (fresh.get("text", "") + fresh.get("content-desc", "")).casefold() for label in start):
+        break
 wait_for("Quick start", "Быстрый старт")
-screenshot("home")
+screenshot(mode + "-home")
 if mode == "seed":
     button = wait_for("Load example", "Загрузить пример")
     a, b, c, d = map(int, re.findall(r"\d+", button.get("bounds")))
