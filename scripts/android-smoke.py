@@ -35,7 +35,10 @@ def wait_for(*labels):
             text = node.get("text") or node.get("content-desc", "")
             if text:
                 seen.append(text)
-            if node.get("resource-id", "").endswith(":id/permission_deny_button"):
+            # Android 15 permission controller may expose only the button label.
+            deny = node.get("resource-id", "").endswith(":id/permission_deny_button")
+            system = node.get("package", "").endswith(".permissioncontroller")
+            if deny or (system and text in ("Don’t allow", "Don't allow", "Не разрешать")):
                 a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
                 shell("input", "tap", str((a+c)//2), str((b+d)//2))
                 break
