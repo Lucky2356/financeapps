@@ -497,8 +497,7 @@ jobs:
           echo 'disk.dataPartition.size=4096M' >> "$ANDROID_AVD_HOME/finance.avd/config.ini"
           adb start-server
           gpu=swiftshader
-          # Avoid host GPU readback in the API 37 emulator's RegionSampling thread.
-          if [ "${{ matrix.api }}" = 37 ]; then gpu=off; fi
+          if [ "${{ matrix.api }}" = 37 ]; then gpu=swangle; fi
           "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           finish_emulator() {
@@ -509,15 +508,17 @@ jobs:
             adb emu kill || true
           }
           trap finish_emulator EXIT
+          # API 37 emulator only: the gesture bar's RegionSampling crashes
+          # SurfaceFlinger in the goldfish display driver, before app launch.
+          if [ "${{ matrix.api }}" = 37 ]; then
+            timeout 150 bash -c 'until adb shell pm disable-user --user 0 com.android.systemui 2>/dev/null | grep -q disabled-user; do sleep 2; done'
+          fi
           for i in {1..120}; do
             kill -0 "$pid" || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
             sleep 3
           done
           tail -20 "$RUNNER_TEMP/emulator.log"
-          if [ "${{ matrix.api }}" = 37 ]; then
-            adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
-          fi
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb shell df -h /data
@@ -538,8 +539,11 @@ jobs:
           adb shell wm size reset
           adb shell wm density reset
           adb shell settings put system font_scale 1.0
-          sleep 3
+          sleep 8
           install_apk previous.apk
+          sleep 5
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
           python3 scripts/android-smoke.py seed
           install_apk -r apk/*.apk
           python3 scripts/android-smoke.py upgrade
