@@ -496,20 +496,25 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           platform="${{ matrix.api }}"
           if [ "$platform" = 37 ]; then platform=37.2; fi
-          image="system-images;android-$platform;google_apis;x86_64"
+          flavor=google_apis
+          # AOSP API 34 avoids the Google Play FontsProvider dying during setup.
+          if [ "$platform" = 34 ]; then flavor=default; fi
+          image="system-images;android-$platform;$flavor;x86_64"
           sdkmanager --install "emulator" "$image" >/dev/null
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name finance --package "$image" --device pixel_5
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [ "${{ matrix.api }}" = 37 ]; then
+            # Older avdmanager parses a major.minor image as API 0 (runner-images #14484).
+            sdkmanager --install "cmdline-tools;22.0" >/dev/null
+            tools="$ANDROID_HOME/cmdline-tools/22.0/bin"
+          fi
+          "$tools/sdkmanager" --version
+          echo no | "$tools/avdmanager" create avd --force --name finance --package "$image" --device pixel_5
+          grep -Fx "target=android-$platform" "$ANDROID_AVD_HOME/finance.ini"
           sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/finance.avd/config.ini"
           echo 'disk.dataPartition.size=4096M' >> "$ANDROID_AVD_HOME/finance.avd/config.ini"
           adb start-server
           gpu=swiftshader
-          graphics=()
-          if [ "${{ matrix.api }}" = 37 ]; then
-            gpu=swangle
-            # GoldfishMapper aborts on DMA readback during task snapshots.
-            graphics=(-feature -GLDirectMem)
-          fi
-          "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" "${graphics[@]}" -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" @finance -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" -memory 3072 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           finish_emulator() {
             if [ "$?" != 0 ]; then
