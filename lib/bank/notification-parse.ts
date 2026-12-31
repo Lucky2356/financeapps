@@ -59,7 +59,7 @@ const OWN_TRANSFER =
 // Входящий «перевод 500р от Ивана» не равнозначен «по договору от ...».
 // Разрешаем перед «от» только сумму и служебные слова, не произвольное назначение.
 const SENDER = new RegExp(
-  String.raw`перевод(?: (?:по |через )?сбп)?(?: (?:на сумму )?[+]? *` + MONEY +
+  String.raw`перевод(?: по (?:номеру телефона|карте|реквизитам))?(?: (?:по |через )?сбп)?(?: (?:на сумму )?[+]? *` + MONEY +
   String.raw`\.?)?(?: (?:по |через )?сбп)? от (?=[а-яёa-z«"+])`, "i"
 );
 // Слова, при которых это точно трата, даже если где-то рядом «от».
@@ -97,7 +97,7 @@ const BALANCE = new RegExp(
   "gi"
 );
 const CARD =
-  /(?:карт[аыеу]?|сч[её]т|сч\.?|card|mir|мир|visa|ecmc|mc|maestro|mastercard)\s*[*•·.…\-хx]*\s*(\d{4})(?!\d)|[*•·…]{1,4}\s?(\d{4})(?!\d)/i;
+  /(?:карт(?:ой|[аыеу])?|сч[её]т|сч\.?|card|mir|мир|visa|ecmc|mc|maestro|mastercard)\s*[*•·.…\-хx]*\s*(\d{4})(?!\d)|[*•·…]{1,4}\s?(\d{4})(?!\d)/i;
 const CARD_AT_END = new RegExp("(?:" + CARD.source + ")$", "i");
 
 function toNumber(token: string): number {
@@ -162,7 +162,13 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   // An attached short offset and a signed amount may look identical. Never
   // concatenate the offset with the next group or allow one-tap recording.
   const shortZone = /(\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?)[+−-](?:0?\d|1[0-4])(?= +\d)/;
-  const normalize = (s: string) => s.replace(shortZone, "$1 ").replace(DATE_TIME, " ").replace(/(?<=\d)['’ʼ](?=\d)/g, " ");
+  // In "10:00-1200,45 ₽", -1200 is money, not a time zone. Detach
+  // signed amounts before stripping ISO offsets so cents never stand alone.
+  const normalize = (s: string) => s
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?[+−-]\d{2}:?\d{2}\b/gi, " ")
+    .replace(/(:\d{2}(?:[.,]\d+)?)([+−-])(?=\d{4}(?:[.,]\d{1,2})? *(?:₽|р|ru[br]))/gi, "$1 $2")
+    .replace(/(?<!:)(\b\d{1,2}:\d{2})([+−-])(?=[1-9]\d? \d{3}(?:[.,]\d{1,2})? *(?:₽|р|ru[br]))/gi, "$1 $2")
+    .replace(shortZone, "$1 ").replace(DATE_TIME, " ").replace(/(?<=\d)['’ʼ](?=\d)/g, " ");
   const phrase = normalize([item.title, item.text].join(" ")).replace(/\s+/g, " ").trim();
   if (/срок оплаты|не требуется|(?:списани[ея]|оплат[аы]|возврат|плат[её]ж)[^;]{0,65}(?:завтра|через \d+ (?:дн|ден|час|мин|нед))/i.test(phrase)) return null;
   const transfer = /перевод/i.test(phrase);

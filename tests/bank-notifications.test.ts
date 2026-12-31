@@ -474,3 +474,13 @@ describe("сумма операции отдельно от комиссии, ч
     expect(parseBankNotification(note("Расход", "500 ₽"))).toMatchObject({ amount: 500, type: "EXPENSE" });
   });
 });
+
+it.each([
+  ["Покупка 31.12.2026 10:45:00-1200,45 ₽", 1200.45, "EXPENSE"],
+  ["Зачисление 12:34:25+1500 ₽", 1500, "INCOME"],
+  ["Покупка 10:10-1 250 ₽", 1250, "EXPENSE"],
+  ["Покупка картой 1234 500 ₽", 500, "EXPENSE"],
+  ["Перевод по номеру телефона от Ивана 500 ₽", 500, "INCOME"]
+] as const)("не путает время, номер и подписанную сумму: %s", (text, amount, type) => {
+  expect(parseBankNotification(note("Банк", text))).toMatchObject({ amount, type });
+});
