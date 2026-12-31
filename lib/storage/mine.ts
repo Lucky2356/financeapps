@@ -128,11 +128,12 @@ export const KNOWN_DEVICES_KEY = "sync-known-devices";
  */
 export async function forgetMyData(): Promise<void> {
   const { vaultStorage } = await import("@/lib/vault/runtime");
-  const { takeBankNotifications } = await import("@/lib/platform/android-bank");
-  const bankEnabled = readMine("bank-notifications") === "1";
+  const { syncBankNotifications } = await import("@/lib/platform/android-bank");
+  const owner = currentWho();
+  removeMine("bank-notifications");
   for (const key of [...privateKeys, LAST_ACCOUNT_KEY, NOTIFY_KEY, "transfer-pairs-dismissed"]) {
     localStorage.removeItem(mineKey(key));
   }
   await clearExtras(vaultStorage);
-  if (bankEnabled) await takeBankNotifications();
+  await syncBankNotifications(owner, false, true);
 }

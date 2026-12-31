@@ -1,0 +1,29 @@
+package ru.lucky2356.financeapps;
+
+import java.util.regex.Pattern;
+
+/** Filter before writing the encrypted Android inbox. JS decides amount and direction. */
+final class BankFilter {
+    private static Pattern pattern(String value) {
+        return Pattern.compile(value, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    }
+
+    // Only the last digit is needed here. Do not try to parse grouping twice.
+    private static final Pattern RUB = pattern(
+        "[0-9] *(?:₽|руб(?:лей|ля|ль)?(?![а-яё])|р\\.?(?![а-яё])|ru[br](?![a-z]))");
+    private static final Pattern MOVEMENT = pattern(
+        "расход|покупк|оплат|списан|спис\\.|снятие|выдача налич|перевод|payment|purchase|debit|" +
+        "зачислен|пополнен|поступлен|поступил|вам перевели|возврат|возвращ[её]н|к[еэ]шб[еэ]к|cashback|refund");
+    private static final Pattern SECRET = pattern(
+        "код|парол|code|password|подтвердите|для подтверждения|никому не сообщ|" +
+        "(?<![a-z])(?:otp|pin|cvv2?|cvc2?)(?![a-z])");
+    private static final Pattern SPACE = Pattern.compile("[\\s\\p{Z}]+");
+    private static final Pattern INVISIBLE = Pattern.compile("\\p{Cf}");
+
+    static boolean accept(String title, String body) {
+        // Never keep only a prefix omitting a trailing refusal or a secret warning.
+        if (title.length() > 300 || body.length() > 1000) return false;
+        String text = SPACE.matcher(INVISIBLE.matcher(title + " " + body).replaceAll("")).replaceAll(" ");
+        return !SECRET.matcher(text).find() && RUB.matcher(text).find() && MOVEMENT.matcher(text).find();
+    }
+}

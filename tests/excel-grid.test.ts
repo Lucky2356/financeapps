@@ -49,6 +49,39 @@ describe("editable Excel import", () => {
       expect(selectionStats({ top: 0, bottom: 4, left: 0, right: 0 }, evaluateFreeGrid(inputs, freeValue))?.sum).toBe(0.03);
     }
   });
+  it("preserves products, percentages and fractions until the whole expression is evaluated", () => {
+    const large = 40000000000000;
+    for (const sign of [-1, 1]) {
+      const base = large * sign;
+      for (const term of ["0.1*0.1", "0.1/10", "0.1*10%", "1E-1*0.1", "0.005+0.005"]) {
+        expect(freeValue(`=${base}+${term}+${term}+${term}-(${base})`).value).toBe(0.03);
+      }
+      const book = importCells(`<c r="A1"><v>${base}</v></c>
+        <c r="A2"><f>0.1*0.1</f><v>0.01</v></c>
+        <c r="A3"><f>0.1/10</f><v>0.01</v></c>
+        <c r="A4"><f>0.1*10%</f><v>0.01</v></c>
+        <c r="B1"><f>SUM(A1:A4)-A1</f><v>0.03</v></c>
+        <c r="B2"><f>SUM(A1,0.005,0.005)-A1</f><v>0.01</v></c>
+        <c r="B3"><f>AVERAGE(A1:A4)*4-A1</f><v>0.03</v></c>`);
+      expect(book).toMatchObject({ compared: 6, differences: 0 });
+    }
+    expect(freeValue("=0.1*0.1").value).toBe(0.01);
+    expect(freeValue("=40000000000000.005-40000000000000").value).toBe(0.005);
+    const fractions = new Map([40000000000000, 0.005, 0.005, -40000000000000]
+      .map((n, r) => [r + "|0", String(n)]));
+    expect(selectionStats({ top: 0, bottom: 3, left: 0, right: 0 },
+      evaluateFreeGrid(fractions, freeValue))?.sum).toBe(0.01);
+    expect(freeValue("=ROUND(0.1*0.05;2)").value).toBe(0.01);
+    expect(freeValue("=ROUND(-0.1*0.05;2)").value).toBe(-0.01);
+    expect(freeValue("=0.0000001*0.0000001").value).toBe(1e-14);
+  });
+  it("matches an integer reference across decimal products and cancellations", () => {
+    for (let i = -100; i <= 100; i++) {
+      const cents = i * (i + 11);
+      const formula = `=40000000000000+(${i}/10)*(${i + 11}/10)-40000000000000`;
+      expect(freeValue(formula).value).toBe(cents === 0 ? 0 : cents / 100);
+    }
+  });
   it("keeps implicit legacy codes out of totals, while allowing explicit arithmetic", () => {
     for (const input of ["1E3-20", "2e3+2", "1.E3/2", "5E-1*4"]) {
       const cells = new Map([["0|0", input], ["1|0", "20"], ["2|0", "=SUM(A1:A2)"]]);

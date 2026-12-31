@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { act, render, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { BankWatch } from "@/components/bank/bank-watch";
+import { BANK_CONFIG_EVENT } from "@/lib/platform/android-bank";
+
+const { state, invoke, write, flush } = vi.hoisted(() => ({
+  state: { owner: "", enabled: true }, invoke: vi.fn(), write: vi.fn(), flush: vi.fn()
+}));
+vi.mock("@/lib/platform/device", () => ({ isAndroidShell: () => true }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@/lib/storage/private-extras", () => ({ flushExtras: flush }));
+vi.mock("@/lib/storage/mine", () => ({
+  currentWho: () => state.owner,
+  readMine: (key: string) => key === "bank-notifications" && state.enabled ? "1" : null,
+  writeMine: write
+}));
+const batch = () => ({ items: JSON.stringify(["a", "b"].map(owner => ({
+  owner, receipt: "item-" + owner, at: Date.now(), title: "Кешбэк", text: "500 ₽",
+  app: "Bank", package: "test.bank"
+}))) });
+const sync = "plugin:installer|bank_sync";
+const ack = "plugin:installer|bank_ack";
+beforeEach(() => {
+  state.owner = "a";
+  state.enabled = true;
+  invoke.mockReset().mockResolvedValue(batch());
+  flush.mockReset().mockResolvedValue(undefined);
+  write.mockReset();
+});
+
+it("acknowledges only the current profile batch after durable storage", async () => {
+  let release!: () => void;
+  flush.mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve; }));
+  render(<BankWatch />);
+  await waitFor(() => expect(flush).toHaveBeenCalledOnce());
+  expect(invoke).toHaveBeenCalledOnce();
+  expect(invoke).toHaveBeenCalledWith(sync, { owner: "a", enabled: true, clear: false });
+  expect(JSON.parse(write.mock.calls[0][1])).toHaveLength(1);
+  await act(async () => release());
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith(ack, { owner: "a", receipts: "item-a" }));
+});
+
+it("keeps the native copy when the vault write fails and retries on resume", async () => {
+  flush.mockRejectedValueOnce(new Error("locked"));
+  render(<BankWatch />);
+  await waitFor(() => expect(flush).toHaveBeenCalledOnce());
+  expect(invoke).toHaveBeenCalledOnce();
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith(ack, { owner: "a", receipts: "item-a" }));
+});
+
+it("never writes a late response to another profile and passes opt-out to Android", async () => {
+  let finish!: (value: ReturnType<typeof batch>) => void;
+  invoke.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(<BankWatch />);
+  await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+  state.owner = "b";
+  await act(async () => finish(batch()));
+  expect(write).not.toHaveBeenCalled();
+  state.enabled = false;
+  act(() => window.dispatchEvent(new Event(BANK_CONFIG_EVENT)));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith(sync, { owner: "b", enabled: false, clear: false }));
+  expect(write).not.toHaveBeenCalled();
+  expect(invoke).toHaveBeenCalledTimes(2);
+});

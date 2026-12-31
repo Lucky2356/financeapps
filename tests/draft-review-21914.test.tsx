@@ -4,9 +4,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ExchangeField } from "@/components/quick-add-fab/exchange-field";
 import { useQuickAddForm } from "@/components/quick-add-fab/use-quick-add-form";
 import { useQuickAddOpen } from "@/components/quick-add-fab/use-quick-add-open";
+import { useQuickAddDraft } from "@/components/quick-add-fab/use-quick-add-draft";
 import { useQuickAddSuggestions } from "@/components/quick-add-fab/use-quick-add-suggestions";
 import { I18nProvider, useI18n } from "@/lib/i18n/context";
-import { DRAFT_KEY } from "@/lib/transactions/quick-draft";
+import { DRAFT_KEY, readDraft } from "@/lib/transactions/quick-draft";
 
 const { refs, saved } = vi.hoisted(() => ({
   refs: {
@@ -22,8 +23,11 @@ const { refs, saved } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/storage/mine", () => ({
   DEFAULT_ACCOUNT_KEY: "default", LAST_ACCOUNT_KEY: "last",
-  readMine: (key: string) => key === DRAFT_KEY ? saved.raw : null
+  readMine: (key: string) => key === DRAFT_KEY ? saved.raw : null,
+  writeMine: (key: string, value: string) => { if (key === DRAFT_KEY) saved.raw = value; },
+  removeMine: (key: string) => { if (key === DRAFT_KEY) saved.raw = ""; }
 }));
+vi.mock("@/lib/storage/private-extras", () => ({ flushExtras: async () => undefined }));
 vi.mock("@/hooks/use-api-page-data", () => ({
   useApiPageData: () => ({ data: refs, setData: vi.fn() })
 }));
@@ -50,11 +54,52 @@ async function open(overrides: object = {}) {
   const { result } = renderHook(() => {
     const form = useQuickAddForm({ accounts: [], categories: [] });
     const { t } = useI18n();
-    return { form, ...useQuickAddOpen({ form, t }), ...useQuickAddSuggestions(form) };
+    return { form, ...useQuickAddOpen({ form, t }), ...useQuickAddSuggestions(form),
+      draft: useQuickAddDraft(form, false) };
   }, { wrapper: I18nProvider });
   await act(() => result.current.openDialog());
   return result;
 }
+
+it("keeps the original rate on a transfer → expense → transfer round trip", async () => {
+  const result = await open({ accountCurrency: "RUB", toAccountCurrency: "USD" });
+  const view = render(<ExchangeField form={result.current.form} />, { wrapper: I18nProvider });
+  act(() => result.current.form.changeType("EXPENSE"));
+  view.rerender(<ExchangeField form={result.current.form} />);
+  expect(result.current.form.toAccountId).toBe("");
+  expect(screen.queryByLabelText("Курс")).toBeNull();
+  expect(screen.getByRole("alert")).toHaveTextContent("Курс из черновика не применён");
+  act(() => result.current.form.changeType("TRANSFER"));
+  view.rerender(<ExchangeField form={result.current.form} />);
+  expect(result.current.form.toAccountId).toBe("cash");
+  expect(screen.getByLabelText("Курс")).toHaveValue("90");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("saves a rate-only draft with an automatic destination but not an untouched transfer", async () => {
+  const third = refs.accounts.pop()!;
+  try {
+    const result = await open({ amount: "", toAccountId: undefined, pair: undefined, rate: undefined });
+    act(() => result.current.form.changeType("TRANSFER"));
+    await act(() => result.current.draft.closeWithDraft());
+    expect(saved.raw).toBe("");
+    await act(() => result.current.openDialog({ type: "TRANSFER" }));
+    const view = render(<ExchangeField form={result.current.form} />, { wrapper: I18nProvider });
+    fireEvent.change(screen.getByLabelText("Курс"), { target: { value: "92,75" } });
+    await act(() => result.current.draft.closeWithDraft());
+    expect(readDraft(saved.raw, Date.now())).toMatchObject({
+      amount: "", rate: "92,75", accountId: "card", toAccountId: "cash", toAccountCurrency: "USD"
+    });
+    await act(() => result.current.openDialog());
+    view.rerender(<ExchangeField form={result.current.form} />);
+    expect(screen.getByLabelText("Курс")).toHaveValue("92,75");
+    await act(() => result.current.draft.startOver());
+    expect(saved.raw).toBe("");
+    expect(result.current.form.rateOverride).toBeNull();
+  } finally {
+    refs.accounts.push(third);
+  }
+});
 
 it("keeps a legacy draft rate only for its exact account and currency pair", async () => {
   const result = await open();

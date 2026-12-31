@@ -25,7 +25,7 @@ async function suggest(page: Page, items: Array<{ id: string; amount: number; me
   }, items);
 }
 
-test("незнакомое место — окно с суммой; знакомое — записано одним нажатием", async ({ page }) => {
+test("неоднозначный счёт требует выбора даже после обучения категории", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await seedExampleData(page);
@@ -47,15 +47,18 @@ test("незнакомое место — окно с суммой; знаком
   const form = page.getByRole("dialog");
   await expect(form.locator("#fab-amount")).toHaveValue(/777/);
   await expect(form.locator("#fab-description")).toHaveValue("Лавка-проверки");
-  await form.getByRole("button", { name: "Добавить", exact: true }).click();
+  await form.locator("#fab-category").click();
+  await page.getByRole("option", { name: /Продукты/ }).first().click();
+  await selectAndConfirm(page);
   await expect(form).toBeHidden();
   await expect(card.getByTestId("bank-suggestion")).toHaveCount(1);
 
-  // То же место ещё раз — категория уже известна, записывается сразу.
+  // Категория известна, но банк не указал карту. Повторно выбираем счёт.
 
   await openSettled(page, "/");
   await page.getByTestId("bank-suggestions").getByTestId("bank-record").click();
-  await expect(page.getByText(/Записано: 333/)).toBeVisible();
+  await expect(form.locator("#fab-category")).toContainText("Продукты");
+  await selectAndConfirm(page);
   await expect(page.getByTestId("bank-suggestions")).toBeHidden();
 
   await openSettled(page, "/transactions?period=all&q=Лавка-проверки");
@@ -76,4 +79,37 @@ test("«Не записывать» убирает предложение", asyn
   await rows.first().getByTestId("bank-dismiss").click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Булочная-проверки");
+});
+
+async function selectAndConfirm(page: Page) {
+  const form = page.getByRole("dialog");
+  await form.locator("#fab-account").click();
+  await page.getByRole("option", { name: /Наличные/ }).first().click();
+  await form.getByLabel("Сумма, счёт и вид операции верны").check();
+  await form.getByRole("button", { name: "Добавить", exact: true }).click();
+}
+
+test("телефон: точная сумма, отмена, повторная проверка и возврат после перезагрузки", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await seedExampleData(page);
+  await suggest(page, [{ id: "cents", amount: 149.9, merchant: "Магазин-проверки" }]);
+  await openSettled(page, "/");
+  await page.evaluate(() => document.documentElement.style.setProperty("font-size", "150%", "important"));
+  const row = page.getByTestId("bank-suggestion");
+  await expect(row).toContainText("149,90");
+  await row.getByTestId("bank-record").click();
+  const dialog = page.getByRole("dialog");
+  const check = dialog.getByLabel("Сумма, счёт и вид операции верны");
+  await check.check();
+  await dialog.locator("#fab-amount").fill("200");
+  await expect(check).not.toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Вернуть в список" })).toBeVisible();
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
+  await dialog.getByRole("button", { name: "Вернуть в список" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(row).toContainText("149,90");
+  await row.getByTestId("bank-record").click();
+  await expect(dialog.locator("#fab-amount")).toHaveValue(/149[.,]9/);
+  await expect(check).not.toBeChecked();
 });

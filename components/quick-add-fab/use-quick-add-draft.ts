@@ -41,25 +41,26 @@ export function useQuickAddDraft(form: QuickAddForm, preserveDraft: boolean) {
     }
     const previous = readMine(DRAFT_KEY);
     setClosing(true);
+    const entered = {
+      amount, description, tags,
+      pair: form.rateOverride?.pair,
+      rate: form.rateOverride?.value
+    };
     const draft = {
       v: 1 as const,
       savedAt: Date.now(),
       type,
-      amount,
+      ...entered,
       entryCurrency: form.entryCurrency,
-      pair: form.rateOverride?.pair,
-      rate: form.rateOverride?.value,
       categoryId,
       accountId,
       accountCurrency: form.activeAccounts.find(a => a.id === accountId)?.currency,
       toAccountCurrency: type === "TRANSFER"
         ? form.activeAccounts.find(a => a.id === form.toAccountId)?.currency : undefined,
       reviewCurrency: form.reviewCurrency ?? undefined,
-      toAccountId: type === "TRANSFER" && (form.activeAccounts.length > 2 || hasContent({ amount, description, tags }))
+      toAccountId: type === "TRANSFER" && (form.activeAccounts.length > 2 || hasContent(entered))
         ? form.toAccountId : undefined,
       splitParts: form.splitParts.length ? form.splitParts : undefined,
-      description,
-      tags,
       date
     };
     try {

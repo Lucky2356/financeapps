@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.15] — 2026-12-31
+
+Review a bank notification without losing it when you close the form.
+
+### Fixed
+- **Bank notifications.** Time zone offsets no longer change amounts. Improved detection of transfers between your own cards, contract dates, refunds and fees. Amounts show cents before saving.
+- **Review.** Check the amount, account and transaction type when several accounts could match or notifications look alike. Back to list keeps the original suggestion and your personal draft.
+- **Spreadsheets.** Fixed lost cents when adding products. Compare results with versions 2.19.13 and 2.19.14.
+- **Custom exchange rates.** A rate alone now creates a draft. Returning to the original account pair and transaction type restores the rate.
+
 ## [2.19.14] — 2026-12-31
 
 Compare spreadsheet results and check uncertain transactions against the original bank message.

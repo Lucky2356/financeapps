@@ -66,17 +66,19 @@ function firstAmbiguous(inputs: ReadonlyMap<string, string>) {
 
 function CalculationReview({
   inputs,
-  values
+  values,
+  version
 }: {
   inputs: ReadonlyMap<string, string>;
   values: ReadonlyMap<string, FreeShown>;
+  version: "2.19.13" | "2.19.14";
 }) {
   const { locale } = useI18n();
   const words = checkText(locale);
   const [limit, setLimit] = useState(20);
   // Compare identical inputs, never persisted results from a different edit.
   const changes = useMemo(() => {
-    const old = evaluateFreeGrid(inputs, (input) => freeValue(input, true), true);
+    const old = evaluateFreeGrid(inputs, (input) => freeValue(input, version), version);
     const changed = [];
     for (const key of inputs.keys()) {
       const before = old.get(key);
@@ -89,14 +91,14 @@ function CalculationReview({
       changed.push({ address: columnLetter(c) + (r + 1), before, now });
     }
     return changed;
-  }, [inputs, values]);
+  }, [inputs, values, version]);
   if (!changes.length) return null;
   const label = (cell: FreeShown) =>
     cell.error ? words.errorCell : cell.value === null ? words.textCell : String(cell.value);
   return (
     <details className="rounded-xl border bg-card px-3 text-sm">
-      <summary className="cursor-pointer py-3 font-semibold">{words.changed} · {changes.length}</summary>
-      <p>{words.review}</p>
+      <summary className="cursor-pointer py-3 font-semibold">{words.changed(version)} · {changes.length}</summary>
+      <p>{version === "2.19.14" ? words.decimalReview : words.review}</p>
       <ol className="my-2 max-h-44 overflow-y-auto break-all tabular-nums">
         {changes.slice(0, limit).map(({ address, before, now }) => (
           <li key={address}>{address} · {label(before)} → {label(now)}</li>
@@ -413,7 +415,8 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   }, [selected, monthly, layout, freeze]);
   return (
     <div className="min-w-0 space-y-2" data-testid="free-sheet">
-      {!hidden && <CalculationReview inputs={inputs} values={values} />}
+      {!hidden && <CalculationReview inputs={inputs} values={values} version="2.19.14" />}
+      {!hidden && <CalculationReview inputs={inputs} values={values} version="2.19.13" />}
       {ambiguous && !hidden && (
         <div role="status" className="space-y-2 rounded-xl border bg-card p-3 text-sm">
           <strong className="break-all">

@@ -97,12 +97,16 @@ export function useQuickAddForm({
 
   function changeType(next: QuickAddType) {
     if (next === type) return;
-    setRateOverride(null);
+    // Keep an entered rate as a candidate. ExchangeField only submits it for
+    // the same operation type, accounts and currencies.
+    if (!rateOverride?.value.trim()) {
+      setRateOverride(null);
+      setToAccountId("");
+    }
     setType(next);
     // Категории у каждого типа свои — берём ту, что была у последней
     // операции этого типа.
     setCategoryId(lastOfType(ledger, next)?.category.id ?? "");
-    setToAccountId("");
     setShowNewCategory(false);
     setManualCategory(false);
     setAutoSuggested(false);
@@ -129,10 +133,10 @@ export function useQuickAddForm({
     setAccountId,
     // When there is only one possible destination show it immediately.
     // The form still needs explicit submission and displays both accounts.
-    toAccountId: type === "TRANSFER" && reviewCurrency === null && activeAccounts.length === 2 &&
+    toAccountId: type !== "TRANSFER" ? "" : reviewCurrency === null && activeAccounts.length === 2 &&
       activeAccounts.some(a => a.id === accountId)
       ? activeAccounts.find(a => a.id !== accountId)?.id ?? ""
-      : toAccountId,
+      : activeAccounts.some(a => a.id === toAccountId && a.id !== accountId) ? toAccountId : "",
     setToAccountId,
     categoryId,
     setCategoryId,

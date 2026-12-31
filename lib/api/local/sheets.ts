@@ -16,7 +16,7 @@
 // приставки листа, — над ним работает прежний код, а результат вставляется
 // обратно на место. Код таблицы и не знает, что листов много.
 
-import { evaluate, sheetNumber } from "@/lib/sheet/formula";
+import { evaluate, sheetNumber, type CalculationMode } from "@/lib/sheet/formula";
 import { evaluateFreeGrid, shiftReferences } from "@/lib/sheet/free-grid";
 import {
   importSheet,
@@ -260,7 +260,7 @@ export function ambiguousNumber(input: string): boolean {
  * `1200*3`) — числом; всё прочее — текстом как есть. Ошибка — только у того,
  * что явно задумано формулой (начинается с «=») и не считается.
  */
-export function freeValue(input: string, legacy = false): { value: number | null; error: boolean } {
+export function freeValue(input: string, mode: CalculationMode = "current"): { value: number | null; error: boolean } {
   const text = input.trim();
   if (!text) return { value: null, error: false };
   const explicit = text.startsWith("=");
@@ -272,12 +272,12 @@ export function freeValue(input: string, legacy = false): { value: number | null
   }
   // Older free sheets may contain untyped product codes like "1E3-20".
   // Scientific notation inside an expression requires an explicit "=".
-  if (!legacy && !explicit && /[eE][+-]?\d/.test(text)) return { value: null, error: false };
+  if (mode !== "2.19.13" && !explicit && /[eE][+-]?\d/.test(text)) return { value: null, error: false };
   const looksLikeMath = /^[=+\-]?[\d\s.,()+\-*/%=;А-Яа-яA-Za-z]*$/.test(text) && /\d/.test(text);
   if (!text.startsWith("=") && (!looksLikeMath || looksLikeTextNumber(text))) {
     return { value: null, error: false };
   }
-  const result = evaluate(text, [], legacy);
+  const result = evaluate(text, [], mode);
   if (!result) return { value: null, error: false };
   if (result.ok) return { value: result.value, error: false };
   return { value: null, error: text.startsWith("=") };

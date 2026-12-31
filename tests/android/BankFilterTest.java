@@ -1,0 +1,26 @@
+package ru.lucky2356.financeapps;
+
+/** Standalone JVM test of the actual Android listener filter, using synthetic data only. */
+public final class BankFilterTest {
+    public static void main(String[] args) {
+        for (String word : new String[] {"Покупка", "Оплата", "Спис.", "Снятие", "Выдача наличных",
+                "Перевод", "Вам перевели", "Зачисление", "Пополнение", "Поступление", "Возврат",
+                "Поступило", "Получен перевод", "Входящий перевод",
+                "ВОЗВРАЩЁН", "Кешбэк", "Кэшбэк", "Debit", "Purchase", "Payment", "Refund", "Cashback"}) {
+            for (String amount : new String[] {"500 руб.", "1\u202f234,56\u00a0₽", "500р", "500 RUR",
+                    "500 RUB. от Ивана", "1.234,56 рублей", "500 рублей", "500 РУБ"}) {
+                if (!BankFilter.accept(word, amount)) throw new AssertionError(word + " " + amount);
+            }
+        }
+        for (String secret : new String[] {"Код", "пароль", "пароля", "PASSWORD", "Code", "OTP123",
+                "PIN", "CVV2", "CVC", "Операцию подтвердите", "Никому не сообщайте", "ко\u200bд"}) {
+            if (BankFilter.accept("Оплата", "500 ₽ " + secret)) throw new AssertionError(secret);
+        }
+        for (String other : new String[] {"500 USD", "500 рублейский", "500 результатов", "500 RUBBISH",
+                "500 $"}) {
+            if (BankFilter.accept("Оплата", other)) throw new AssertionError(other);
+        }
+        if (BankFilter.accept("Баланс", "500 ₽") ||
+            BankFilter.accept("Оплата", "500 ₽" + new String(new char[1000]))) throw new AssertionError();
+    }
+}

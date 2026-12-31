@@ -15,7 +15,7 @@ package ru.lucky2356.financeapps
 //   * коды подтверждения отбрасываются даже с суммой («Код 1234 для оплаты
 //     500 ₽») — их тут быть не должно ни при каком раскладе;
 //   * хранится последнее сотня-другая, в личной памяти приложения, и только до
-//     того, как страница их заберёт (bank_take): разбирает текст уже она
+//     подтверждения записи в хранилище профиля (bank_ack): разбирает текст страница
 //     (lib/bank/notification-parse.ts), там же проверки;
 //   * никуда не отправляется: ни на сервер, ни в синхронизацию. Предложение
 //     становится операцией, только когда человек нажал «Записать».
@@ -35,14 +35,15 @@ class BankListener : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     try {
       if (sbn.packageName == packageName) return
+      val owner = BankNotifications.owner(this) ?: return
       val notification = sbn.notification ?: return
       // Сводка группы повторяет текст своих уведомлений — это не новая трата.
       if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
       val extras = notification.extras ?: return
       val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-      val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-        ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
-      if (!BankNotifications.looksLikeMoney("$title $text")) return
+      val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+        ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+      if (!BankFilter.accept(title, text)) return
       val app = try {
         val info = packageManager.getApplicationInfo(sbn.packageName, 0)
         packageManager.getApplicationLabel(info).toString()
@@ -52,7 +53,7 @@ class BankListener : NotificationListenerService() {
       // Время, которое показывает сам банк: при обновлении уведомления Android
       // меняет postTime, а оно остаётся прежним — и повтор узнаётся.
       val at = if (notification.`when` > 0) notification.`when` else sbn.postTime
-      BankNotifications.store(this, sbn.packageName, app, title, text, at)
+      BankNotifications.store(this, owner, sbn.packageName, app, title, text, at)
     } catch (_: Exception) {
       // Чужое уведомление странного вида не должно ронять службу.
     }
@@ -64,16 +65,9 @@ object BankNotifications {
   private const val KEY = "items"
   private const val LIMIT = 200
 
-  private val CURRENCY = Regex("""\d[\d\s  ]*(?:[.,]\d{1,2})?\s*(?:₽|руб|р\.|р\b|rub|rur)""",
-    RegexOption.IGNORE_CASE)
-  private val MOVEMENT = Regex(
-    """покупк|оплат|списан|спис\.|зачислен|пополнен|поступлен|перевод|возврат|снятие|выдача|payment|purchase""",
-    RegexOption.IGNORE_CASE
-  )
-  private val SECRET = Regex("""код|пароль|code|password""", RegexOption.IGNORE_CASE)
-
-  fun looksLikeMoney(text: String): Boolean =
-    CURRENCY.containsMatchIn(text) && MOVEMENT.containsMatchIn(text) && !SECRET.containsMatchIn(text)
+  // Absence means disabled. An empty identifier is the original local profile.
+  private const val OWNER = "activeProfile"
+  fun owner(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(OWNER, null)
 
   // The listener can run before the ledger is unlocked. Protect its inbox
   // with a non-exportable Android Keystore key, independent of the ledger.
@@ -116,18 +110,21 @@ object BankNotifications {
   }
 
   @Synchronized
-  fun store(context: Context, pkg: String, app: String, title: String, text: String, at: Long) {
+  fun store(context: Context, owner: String, pkg: String, app: String, title: String, text: String, at: Long) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString(OWNER, null) != owner) return
     val list = JSONArray(read(prefs))
     // Одно и то же уведомление Android присылает повторно при обновлении — с тем
     // же временем. Две одинаковые покупки подряд («Кофе 250 ₽» дважды) — разное
     // время, и вторая не теряется.
     for (index in 0 until list.length()) {
       val item = list.optJSONObject(index) ?: continue
-      if (item.optString("title") == title.take(300) && item.optString("text") == text.take(1000) &&
+      if (item.optString("owner") == owner && item.optString("title") == title && item.optString("text") == text &&
         item.optString("package") == pkg && item.optLong("at") == at) return
     }
     val item = JSONObject()
+      .put("owner", owner)
+      .put("receipt", java.util.UUID.randomUUID().toString())
       .put("package", pkg)
       .put("app", app)
       .put("title", title.take(300))
@@ -140,13 +137,53 @@ object BankNotifications {
     write(prefs, trimmed.toString())
   }
 
-  /** Отдать накопленное странице — и забыть: дальше оно живёт у неё. */
+  /** Read without consuming. The caller acknowledges only after durable storage. */
   @Synchronized
-  fun take(context: Context): String {
+  fun sync(context: Context, owner: String, enabled: Boolean, clear: Boolean): String {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val items = read(prefs)
-    prefs.edit().remove(KEY).remove(SEALED).apply()
-    return items
+    val next = if (enabled) owner else null
+    if (prefs.getString(OWNER, null) != next) prefs.edit().putString(OWNER, next).apply()
+    if (!prefs.contains(KEY) && !prefs.contains(SEALED)) return "[]"
+    val items = JSONArray(read(prefs))
+    val retained = JSONArray()
+    val batch = JSONArray()
+    var changed = false
+    for (index in 0 until items.length()) {
+      val item = items.optJSONObject(index) ?: continue
+      // Recheck the older inbox too. Unscoped legacy items belong only to the initial profile.
+      if (!BankFilter.accept(item.optString("title"), item.optString("text")) ||
+          (clear && item.optString("owner") == owner)) {
+        changed = true
+        continue
+      }
+      if (enabled && item.optString("owner") == owner) {
+        if (!item.has("owner")) {
+          item.put("owner", owner)
+          changed = true
+        }
+        if (!item.has("receipt")) {
+          item.put("receipt", java.util.UUID.randomUUID().toString())
+          changed = true
+        }
+        batch.put(item)
+      }
+      retained.put(item)
+    }
+    if (changed) write(prefs, retained.toString())
+    return batch.toString()
+  }
+
+  @Synchronized
+  fun acknowledge(context: Context, owner: String, receipts: Set<String>) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val items = JSONArray(read(prefs))
+    val retained = JSONArray()
+    for (index in 0 until items.length()) {
+      val item = items.optJSONObject(index) ?: continue
+      if (item.optString("owner") != owner || item.optString("receipt") !in receipts)
+        retained.put(item)
+    }
+    if (retained.length() != items.length()) write(prefs, retained.toString())
   }
 
   fun granted(context: Context): Boolean =

@@ -35,41 +35,70 @@ export type BankSuggestion = {
   source: string;
   /** Несколько сумм или неоднозначное направление — сверить перед записью. */
   review?: boolean;
+  /** Для повторной проверки очереди после обновления правил. */
+  parserVersion?: number;
   /** Статья, которую назвал источник сам (Лоли: «на продукты»). */
   category?: string;
 };
 
 // Read the entire numeric token before interpreting separators. Never accept
 // the tail of a malformed amount as a smaller, apparently valid purchase.
-const MONEY = String.raw`(?<!\d)(?<!\d[.,])(\d+(?:[.,]\d+)*|\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?)\s*(?:₽|руб(?:\.|лей|ля|ль)?|р\.?(?![а-яё])|rub|rur)`;
+const MONEY = String.raw`(?<!\d)(?<!\d[.,])(\d+(?:[.,]\d+)*|\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?)\s*(?:₽|руб(?:\.|лей|ля|ль)?(?![а-яё])|р\.?(?![а-яё])|ru[br](?![a-z]))`;
+const AMOUNTS = new RegExp(MONEY, "gi");
 
 const EXPENSE =
-  /покупк|оплат|списан|спис\.|снятие|выдача налич|перевод(?! от)|payment|purchase|debit/i;
+  /покупк|оплат|списан|спис\.|снятие|выдача налич|перевод(?! от)|(?:^|\s)расход(?![а-яё])|payment|purchase|debit/i;
 const INCOME =
-  /зачислен|пополнен|поступлен|перевод от|вам перевели|возврат|кэшбэк|cashback|refund/i;
-// Входящий перевод, где «от кого» стоит после суммы — так пишет Сбер:
-// «СЧЁТ1234 10:00 Перевод 500р от Ивана И. Баланс: 12 300р».
-const TRANSFER_IN = /перевод(?:[^.;]|\.(?=\d))*?(?:(?:р(?:уб)?|ru[br]|₽)\.)?\sот\s/i;
-// Слова «с моей карты» сами по себе не исключают перевода другому человеку.
+  /зачислен|пополнен|поступлен|поступил|вам перевели|возврат|возвращ[её]н|к[еэ]шб[еэ]к|cashback|refund/i;
+const REFUND = /возврат|возвращ[её]н|refund/i;
+const INCOMING = /(?:входящий|поступил|получен|зачислен) перевод|перевод (?:получен|поступил)|зачислен(?:о|а|ы)? на (?:карту|сч[её]т)/i;
+// Маска и платёжная система могут стоять между «с моей карты» и «на мою карту».
+// Оба притяжательных местоимения обязательны для пары, иначе нужен получатель.
 const OWN_TRANSFER =
-  /перевод[^;]*?(?:со? (?:вашего|вашей|моего|моей|своего|своей) (?:сч[её]та|карты)(?: *[*•·xх\-]{0,16} *\d{4})? на (?:вашу?|сво[йю])|на мо[йю]) (?:сч[её]т|карт)/i;
+  /перевод[^;]*?(?:со? (?:вашего|вашей|моего|моей|своего|своей) (?:сч[её]та|карты)[^;]{0,80}? на (?:вашу?|сво[йю])|на мо[йю]) (?:сч[её]т|карт)/i;
+// Входящий «перевод 500р от Ивана» не равнозначен «по договору от ...».
+// Разрешаем перед «от» только сумму и служебные слова, не произвольное назначение.
+const SENDER = new RegExp(
+  String.raw`перевод(?: (?:по |через )?сбп)?(?: (?:на сумму )?[+]? *` + MONEY +
+  String.raw`\.?)?(?: (?:по |через )?сбп)? от (?=[а-яёa-z«"+])`, "i"
+);
 // Слова, при которых это точно трата, даже если где-то рядом «от».
 const SPENT = /покупк|оплат|списан|спис\.|снятие|выдача налич|payment|purchase|debit/i;
 // Не трата и не доход: отказ, код, недостаточно средств, «ожидается».
 const SKIP =
   /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись)|прош(?:[её]л|л))|неуспеш|между\s+(?:своими|моими|вашими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|код|пароль|code|password|declined|ожидает|запланир|предодобр|кредитн(?:ый|ого) лимит/i;
 const EXTRA_FAILURE = /не удалось (?:отправить (?:вам )?(?:электронный )?чек|начислить бонусы)(?![а-яё])/gi;
+const NOT_SETTLED =
+  /не (?:был[аио]? )?(?:списан|зачислен|подтвержд|заверш|оплачен|перевед[её]н|обработан|выполн|произош|провед)|подтвердите|для подтверждения|никому не сообщ|(?:запрос|заявка) на (?:перевод|оплат)|в обработке|заблокирован|буд(?:ет|ут) (?:списан|зачислен|выполн|перевед)|ожидается|предстоит|запросил[аи]? перевод|попытка (?:списания|перевода|оплаты)|\b(?:pending|rejected|unsuccessful|not approved|otp|pin|cvv|cvc)\b/i;
+const OFFER =
+  /покупк[аиу]? от \d|внесите оплату|оплатите|успейте|получите к[еэ]шб[еэ]к|при оплате от|потратьте|поступило предложение|доступна покупка|в рассрочку до|действует скидка|скидка [\d.,]+% на покупк|к[еэ]шб[еэ]к до \d/i;
+// Убираем стандартный хвост из названия продавца. Коды и пароли фильтруем
+// по исходному сообщению, даже если они оказались после предупреждения.
+const DISCLAIMER = /если (?:(?:вы )?не совершали|(?:эту )?операцию совершили не вы).*$/i;
+const UNCONFIRMED =
+  /(?:к оплате|подтвердить оплату|не хватило|заявка на возврат|не поступил|приостановлен|буд(?:ет|ут) (?:произвед|обработан|возвращ)|возврат[^;]{0,40} в течение)/i;
+// Сопоставляем только коды рядом с числом, иначе название магазина может
+// совпасть с кодом валюты. Старый WebView без списка трактует любой код осторожно.
+const iso = Intl.supportedValuesOf?.("currency");
+const codes = iso?.filter(code => code !== "RUB" && code !== "RUR").join("|") || "(?!RU[BR])[A-Z]{3}";
+const FOREIGN = new RegExp(
+  String.raw`\d\s*(?:[€$£¥₸₺₴₹₼֏₾₿]|(?:` + codes +
+  String.raw`)(?![a-z])|доллар|евро|юан|тенге|гривен|грн|бел[.]? руб)|(?:[€$£¥₸₺₴₹₼֏₾₿]|(?<![a-z])(?:` +
+  codes + String.raw`))\s*[-+−]?\s*\d`, "i"
+);
+const PAN = /(?<!\d)(?:\d[ -]?){12,19}\d(?!\d)/g;
 // Перед суммой «12:45 500 ₽» минуты выглядят как разряд тысяч. Убирать
 // метки времени нужно до поиска денег, сохраняя исходный текст для сверки.
 const DATE_TIME =
-  /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?)(?=[T ]\d)|(?:\b|T)\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?Z?\b/gi;
+  /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?)(?=[T ]\d)|(?:\b|T)\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:Z|[+−-]\d{2}:?\d{2})?\b|(?:UTC|GMT|МСК|MSK)\s*[+−-]\s*\d{1,2}(?::?\d{2})?\b/gi;
 // Куски, которые не место: остаток, карта, время, дата.
 const BALANCE = new RegExp(
-  String.raw`(?:баланс|доступно|остаток|ост\.?|бал\.?|balance)\s*:?\s*` + MONEY,
+  String.raw`(?:баланс|доступно|остаток|ост\.?|бал\.?|balance|available)(?: (?:средств|денег|для покупок|для снятия|для оплаты|к снятию|к оплате))?(?: (?:по |на )?(?:карт[ые]|сч[её]т[еу]?|card)(?: [*•·…хx-]* *\d{4})?)?\s*[:=]?\s*[-+−]?\s*` + MONEY,
   "gi"
 );
 const CARD =
-  /(?:карт[аыеу]?|счёт|счет|сч\.?|card|mir|visa|ecmc|mc|maestro)\s*[*•·.\-]*\s*(\d{4})|[*•·]{1,2}\s?(\d{4})|\b(?:ECMC|MIR|VISA|MC|СЧЁТ|СЧЕТ)(\d{4})\b/i;
+  /(?:карт[аыеу]?|сч[её]т|сч\.?|card|mir|мир|visa|ecmc|mc|maestro|mastercard)\s*[*•·.…\-хx]*\s*(\d{4})(?!\d)|[*•·…]{1,4}\s?(\d{4})(?!\d)/i;
+const CARD_AT_END = new RegExp("(?:" + CARD.source + ")$", "i");
 
 function toNumber(token: string): number {
   const raw = token.replace(/ /g, "");
@@ -125,41 +154,65 @@ function merchantOf(text: string, amountMatch: string): string {
 
 export function parseBankNotification(item: BankNotification): BankSuggestion | null {
   const source = [item.title, item.text].filter(Boolean).join(". ").replace(/\s+/g, " ").trim();
-  if (!source || SKIP.test(source.replace(EXTRA_FAILURE, ""))) return null;
+  if (!source || !Number.isFinite(new Date(item.at).getTime()) ||
+      SKIP.test(source.replace(EXTRA_FAILURE, "").replace(/если (?:вы )?не совершали/gi, "")) || NOT_SETTLED.test(source) ||
+      UNCONFIRMED.test(source) || OFFER.test(source)) return null;
   // Точка между заголовком и телом нужна только для отображения и старого
   // ключа. В сообщении «Перевод» / «500 RUB. от Ивана» это одна фраза.
-  const phrase = [item.title, item.text].join(" ").replace(/\s+/g, " ").trim();
-  const transferIn = TRANSFER_IN.test(phrase);
-  if (!transferIn && OWN_TRANSFER.test(phrase)) return null;
+  // An attached short offset and a signed amount may look identical. Never
+  // concatenate the offset with the next group or allow one-tap recording.
+  const shortZone = /(\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?)[+−-](?:0?\d|1[0-4])(?= +\d)/;
+  const normalize = (s: string) => s.replace(shortZone, "$1 ").replace(DATE_TIME, " ").replace(/(?<=\d)['’ʼ](?=\d)/g, " ");
+  const phrase = normalize([item.title, item.text].join(" ")).replace(/\s+/g, " ").trim();
+  if (/срок оплаты|не требуется|(?:списани[ея]|оплат[аы]|возврат|плат[её]ж)[^;]{0,65}(?:завтра|через \d+ (?:дн|ден|час|мин|нед))/i.test(phrase)) return null;
+  const transfer = /перевод/i.test(phrase);
+  const sender = SENDER.test(phrase);
+  const transferIn = sender || (transfer && INCOMING.test(phrase));
+  if (!sender && OWN_TRANSFER.test(phrase)) return null;
   // «Перевод 500р от Ивана» — деньги пришли, хотя слово «перевод» есть и у трат.
   const expense = EXPENSE.test(phrase) && !(transferIn && !SPENT.test(phrase));
   const income = INCOME.test(phrase) || transferIn;
   if (!expense && !income) return null;
-  // «Возврат покупки» — это деньги назад, а не трата.
+  // «Возврат покупки» — деньги назад. «Покупка ... возврат до 10%» — трата.
+  const refund = phrase.search(REFUND);
+  const returning = refund >= 0 && (!expense || refund < phrase.search(EXPENSE));
   const type: BankSuggestion["type"] =
-    income && (!expense || /возврат|refund/i.test(source)) ? "INCOME" : "EXPENSE";
+    income && (!expense || returning) ? "INCOME" : "EXPENSE";
 
-  const withoutDate = source.replace(DATE_TIME, " ");
+  const safe = source.replace(PAN, digits => "*" + digits.replace(/\D/g, "").slice(-4));
+  // Маскирование не должно превращать слишком длинную сумму в допустимые
+  // последние четыре цифры. Считаем по исходнику, показываем безопасную копию.
+  const withoutDate = normalize(source);
   const withoutBalance = withoutDate.replace(BALANCE, " ");
-  const money = new RegExp(MONEY, "i").exec(withoutBalance);
+  const amounts = [...withoutBalance.matchAll(AMOUNTS)];
+  const feeFirst = amounts.length > 1 && /(?:комиссия|сбор|бонусы|ндс)\s*[:=]?\s*$/i.test(withoutBalance.slice(0, amounts[0].index));
+  const money = amounts[feeFirst ? 1 : 0];
   if (!money) return null;
+  const prefix = withoutBalance.slice(0, money.index);
+  if (/возврат до |возможен возврат|условия возврата/i.test(prefix)) return null;
+  if (/\d $/.test(prefix) && !CARD_AT_END.test(prefix.trimEnd())) return null;
+  // Сумма в валюте, а в рублях указан только курс или комиссия.
+  if (FOREIGN.test(prefix) && !/(?:списан[оы]?|зачислен[оы]?|эквивалент|итого)\s*[:=]?\s*[-+−]?\s*$/i.test(prefix)) return null;
   const amount = toNumber(money[1]);
   if (!(amount > 0) || amount > 100_000_000) return null;
 
-  const card = CARD.exec(source);
-  const review = (income && expense && !/возврат|refund/i.test(phrase)) ||
-    (/перевод/i.test(phrase) && !transferIn && !/ на | получател/i.test(phrase)) ||
-    new RegExp(MONEY, "i").test(withoutBalance.slice(money.index + money[0].length));
+  // «Зачисление на карту 1000 ₽» не содержит номера карты.
+  const card = CARD.exec(safe.replace(AMOUNTS, " "));
+  const merchant = merchantOf(normalize(safe).replace(DISCLAIMER, ""), money[0]);
+  const review = amounts.length > 1 || shortZone.test(source) || (income && expense && !returning) ||
+    (transfer && (!sender || / от \+| от \d| (?:договор|поручени|заявк)/i.test(phrase))) ||
+    FOREIGN.test(withoutBalance) || /^\d{1,3}[.,]\d{3}$/.test(money[1]);
   return {
     id: hash(`${item.package}|${item.at}|${source}`),
     type,
     amount,
-    merchant: merchantOf(withoutDate, money[0]),
-    card: card ? (card[1] ?? card[2] ?? card[3] ?? null) : null,
+    merchant: merchant === item.app || merchant === "Банк" ? "" : merchant,
+    card: card ? (card[1] ?? card[2] ?? null) : null,
     date: dayOf(item.at),
     at: item.at,
     app: item.app,
-    source: source.slice(0, 300),
+    source: safe.slice(0, 300),
+    parserVersion: 15,
     review
   };
 }

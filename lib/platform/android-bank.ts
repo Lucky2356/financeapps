@@ -6,11 +6,11 @@
 import type { BankNotification } from "@/lib/bank/notification-parse";
 import { isAndroidShell } from "@/lib/platform/device";
 
-async function call<T>(command: string): Promise<T | null> {
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T | null> {
   if (!isAndroidShell()) return null;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    return await invoke<T>(`plugin:installer|${command}`);
+    return await invoke<T>(`plugin:installer|${command}`, args);
   } catch {
     return null;
   }
@@ -27,14 +27,26 @@ export async function openBankAccess(): Promise<void> {
   await call("bank_open_settings");
 }
 
-/** Забрать накопленные уведомления — после этого телефон их забывает. */
-export async function takeBankNotifications(): Promise<BankNotification[]> {
-  const answer = await call<{ items?: string }>("bank_take");
+export const BANK_CONFIG_EVENT = "bank-config-changed";
+
+type InboxItem = BankNotification & { receipt: string };
+
+/** Reading the encrypted inbox never deletes anything until JS acknowledges it. */
+export async function syncBankNotifications(owner: string, enabled: boolean, clear = false): Promise<InboxItem[]> {
+  const answer = await call<{ items?: string }>("bank_sync", { owner, enabled, clear });
   if (!answer?.items) return [];
   try {
     const list: unknown = JSON.parse(answer.items);
-    return Array.isArray(list) ? (list as BankNotification[]) : [];
+    return Array.isArray(list) ? list.filter((item): item is InboxItem =>
+      item && item.owner === owner && typeof item.receipt === "string" && item.receipt.length > 0 &&
+      typeof item.package === "string" && typeof item.app === "string" &&
+      typeof item.title === "string" && typeof item.text === "string" && Number.isFinite(item.at)
+    ) : [];
   } catch {
     return [];
   }
+}
+
+export async function acknowledgeBankNotifications(owner: string, items: readonly InboxItem[]) {
+  await call("bank_ack", { owner, receipts: items.map(item => item.receipt).join(",") });
 }

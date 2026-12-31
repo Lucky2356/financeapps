@@ -11,7 +11,7 @@
 // диапазоне не считается, как в Excel. Текст в арифметике — ошибка, в
 // диапазоне пропускается.
 
-import { evaluate, type FormulaReference } from "@/lib/sheet/formula";
+import { evaluate, type CalculationMode, type FormulaReference } from "@/lib/sheet/formula";
 
 export type FreeShown = { value: number | null; error: boolean; text?: string };
 
@@ -92,8 +92,9 @@ export type PlainValue = (input: string) => { value: number | null; error: boole
 export function evaluateFreeGrid(
   inputs: ReadonlyMap<string, string>,
   plain: PlainValue,
-  legacy = false
+  mode: CalculationMode = "current"
 ): Map<string, FreeShown> {
+  const legacy = mode === "2.19.13";
   const done = new Map<string, FreeShown>();
   const visiting = new Set<string>();
   const cycles = new Set<string>();
@@ -158,7 +159,7 @@ export function evaluateFreeGrid(
       return "@";
     });
     if (broken) return { value: null, error: true };
-    const result = evaluate(source, refs, legacy);
+    const result = evaluate(source, refs, mode);
     if (!result) return { value: null, error: false };
     return result.ok ? { value: result.value, error: false } : { value: null, error: true };
   }

@@ -41,10 +41,10 @@ jobs:
       - name: Unit tests + coverage thresholds
         run: npm run test:coverage
 
-      - name: Compare a complete synthetic book from v2.19.0, v2.19.12 and v2.19.13 after upgrade
+      - name: Compare a complete synthetic book from v2.19.0, v2.19.12, v2.19.13 and v2.19.14 after upgrade
         run: |
           set -euo pipefail
-          for base in 710bc176acd22b427b96701dad293fa5a85a29ae 00307f1b29166d62d9602d46c580f54a3c102197 0521d8392bf046f98c7cd356b4ac1f6978a9caa4; do
+          for base in 710bc176acd22b427b96701dad293fa5a85a29ae 00307f1b29166d62d9602d46c580f54a3c102197 0521d8392bf046f98c7cd356b4ac1f6978a9caa4 e400dfa6ad6027a10ea83fa1e9c0841222e307ba; do
             echo "Checking upgrade from $base"
             git fetch --depth=1 origin "$base"
             previous="$(mktemp -d)"
@@ -60,6 +60,13 @@ jobs:
       # зависимостей, и тянуть в неё vitest значило бы завести первую.
       - name: Проверки службы
         run: npm run test:server
+
+      - name: Check Android bank notification filter on the JVM
+        run: |
+          javac -encoding UTF-8 -d "$RUNNER_TEMP" \
+            src-tauri/gen/android/app/src/main/java/ru/lucky2356/financeapps/BankFilter.java \
+            tests/android/BankFilterTest.java
+          java -cp "$RUNNER_TEMP" ru.lucky2356.financeapps.BankFilterTest
 
       # Арифметика окна (src-tauri/src/window_fit.rs) нарочно без Tauri: тесты
       # собираются одним rustc за секунды. Весь Rust-проект здесь не строится —

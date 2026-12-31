@@ -58,6 +58,7 @@ export function useQuickAddOpen({
     changeType
   } = form;
 
+  const [suggestion, setSuggestion] = useState<QuickAddRequest["suggestion"]>();
   const [preserveDraft, setPreserveDraft] = useState(false);
   async function openDialog(request: QuickAddRequest = {}) {
     // Rules and recent operations feed the category guess. Fetched when the
@@ -136,6 +137,7 @@ export function useQuickAddOpen({
     const draft = readDraft(readMine(DRAFT_KEY), Date.now());
     const separate = Boolean(request.scanReceipt || request.prefill || source ||
       (request.type && request.type !== draft?.type));
+    setSuggestion(request.suggestion);
     setPreserveDraft(Boolean(draft && separate));
     if (draft && !separate) {
       setType(draft.type);
@@ -175,6 +177,10 @@ export function useQuickAddOpen({
     // месте, человеку остаётся проверить категорию и нажать «Добавить».
     const prefill = request.prefill;
     if (prefill) {
+      if (request.suggestion) {
+        setAccountId("");
+        setCategoryId("");
+      }
       form.setEntryCurrency(prefill.currency ?? "");
       const written = String(prefill.amount);
       setAmount(written);
@@ -250,5 +256,5 @@ export function useQuickAddOpen({
     );
   }
 
-  return { openDialog, scanReceipt, preserveDraft };
+  return { openDialog, scanReceipt, preserveDraft, suggestion };
 }

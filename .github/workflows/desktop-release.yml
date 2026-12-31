@@ -454,7 +454,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 35, 36, 37]
-        previous: [v2.19.0, v2.19.13]
+        previous: [v2.19.0, v2.19.14]
     needs: [security, build-android]
     if: >-
       !cancelled() && needs.security.result == 'success' &&
@@ -481,7 +481,7 @@ jobs:
         run: |
           case "${{ matrix.previous }}" in
             v2.19.0) digest=582477cba9f1eaf3a73a187bf7b1deb80e7bea6d401095aa23a21710720a1339 ;;
-            v2.19.13) digest=8970f0d26786cb7f2c6e971cba6ec24b1657a3558f7742887cdd8ca2cf874f3e ;;
+            v2.19.14) digest=06d875826c23c90f2448da33943b4b0a583fac964b4086add52a95384fd1c05e ;;
             *) exit 1 ;;
           esac
           gh release download "${{ matrix.previous }}" -p '*.apk' -O previous.apk
@@ -612,7 +612,7 @@ jobs:
             adb shell dumpsys package "$package" | grep -F "$permission: granted=false"
             sleep 5
             python3 scripts/android-smoke.py upgrade
-            if [ "${{ matrix.previous }}" = v2.19.13 ]; then
+            if [ "${{ matrix.previous }}" = v2.19.14 ]; then
               adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
               sleep 5
               adb shell cmd overlay list | grep -F '[x] com.android.internal.systemui.navbar.gestural'

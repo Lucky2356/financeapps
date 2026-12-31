@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { PaymentLink } from "@/components/debts/payment-link";
 
 import { useState } from "react";
@@ -126,10 +127,10 @@ export function QuickAddFab({
   const needsAccount = review && (!sourceCurrency ||
     (type === "TRANSFER" && !activeAccounts.some(a => a.id === toAccountId && a.id !== accountId)));
   const needsCategory = restored && type !== "TRANSFER" && !filteredCategories.some(c => c.id === categoryId);
-  const { openDialog, scanReceipt, preserveDraft } = useQuickAddOpen({ form, t });
+  const { openDialog, scanReceipt, preserveDraft, suggestion } = useQuickAddOpen({ form, t });
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
   const { markRecorded, startOver, closing, closeWithDraft, failed, discardChanges } =
-    useQuickAddDraft(form, preserveDraft);
+    useQuickAddDraft(form, preserveDraft || Boolean(suggestion));
   const blocked = closing || needsAccount || needsCategory;
   const [details, setMore] = useState<boolean | null>(null);
   if (!open && details !== null) setMore(null);
@@ -138,7 +139,11 @@ export function QuickAddFab({
     form,
     confirmFutureDate,
     t,
-    markRecorded,
+    markRecorded: async (...ids) => {
+      if (suggestion) {
+        try { await suggestion.recorded(...ids); } catch { toast.warning(t("bank.cleanup")); }
+      } else await markRecorded();
+    },
     router
   });
   const { onDescriptionChange } = useQuickAddSuggestions(form);
@@ -217,7 +222,6 @@ export function QuickAddFab({
                   <Select value={form.entryCurrency || sourceCurrency || "RUB"}
                     onValueChange={keepChoice(value => {
                       form.setEntryCurrency(value);
-                      if (!restored) form.setRateOverride(null);
                     })}>
                     <SelectTrigger id="fab-currency" aria-label={t("fx.entry")} className="w-[5.5rem]">
                       <SelectValue />
@@ -403,9 +407,17 @@ export function QuickAddFab({
 
               </div>
 
+              {suggestion?.review && (
+                <label className="flex min-h-11 items-center gap-3 rounded-xl border bg-muted/40 p-3 text-sm">
+                  <input type="checkbox" required className="size-5 shrink-0 accent-primary"
+                    key={JSON.stringify([type, amount, accountId, toAccountId, sourceCurrency,
+                      form.entryCurrency, form.rateOverride, splitParts])} />
+                  {t("bank.confirm")}
+                </label>
+              )}
             </form>
           </div>
-          {cameraPossible() ? (
+          {!suggestion && cameraPossible() ? (
             <Button
               type="button"
               variant="outline"
@@ -416,7 +428,7 @@ export function QuickAddFab({
               {t("qa.receipt.scan")}
             </Button>
           ) : null}
-          {type !== "TRANSFER" && !review ? (
+          {type !== "TRANSFER" && !review && !suggestion ? (
             <FavoriteChips
               key={type}
               currency={sourceCurrency}
@@ -430,9 +442,9 @@ export function QuickAddFab({
             />
           ) : null}
           </div>
-              <DialogFooter className="grid grid-cols-[auto_1fr] gap-2 sm:flex">
+              <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
                 <Button type="button" variant="outline" disabled={busy || closing} onClick={() => void closeWithDraft()}>
-                  {t(failed ? "qa.draft.retry" : "tx.dialog.cancel")}
+                  {t(suggestion ? "bank.back" : failed ? "qa.draft.retry" : "tx.dialog.cancel")}
                 </Button>
                 <Button type="submit" form="quick-entry" disabled={busy || blocked} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>
               </DialogFooter>

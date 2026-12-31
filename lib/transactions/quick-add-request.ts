@@ -11,6 +11,8 @@ export type QuickAddRequest = {
   type?: "EXPENSE" | "INCOME" | "TRANSFER";
   fromAccountId?: string;
   scanReceipt?: boolean;
+  /** In-memory only. A cancelled edit never acknowledges the notification. */
+  suggestion?: { review: boolean; recorded: (...transactionIds: string[]) => Promise<void> };
   /** Подставить готовое — например, трату из уведомления банка. */
   prefill?: {
     currency?: string;

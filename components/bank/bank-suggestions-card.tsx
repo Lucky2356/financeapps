@@ -26,13 +26,16 @@ import {
   parseHandled,
   parseStored,
   pendingSuggestions,
-  resolveTarget
+  resolveTarget,
+  verifiedAccount,
+  similarNotice
 } from "@/lib/bank/suggestions";
 import type { ImportPageData, TransactionsPageData } from "@/lib/data";
 import { LOLI_LINKS_KEY, LOLI_PREFIX, parseLinks, withLink } from "@/lib/loli/inbox";
-import { formatCurrency, formatInputDate } from "@/lib/format";
+import { paymentCurrency, formatInputDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { LAST_ACCOUNT_KEY, readMine, writeMine } from "@/lib/storage/mine";
+import { flushExtras } from "@/lib/storage/private-extras";
 import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
 
 const SHOWN = 5;
@@ -96,7 +99,12 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
   }
 
   const pending = pendingSuggestions(
-    items,
+    items.map(item => {
+      if (item.id.startsWith(LOLI_PREFIX)) return item;
+      const similar = similarNotice(item, items);
+      const uncertain = !verifiedAccount(item, refs?.accounts ?? []);
+      return similar || uncertain || hidden ? { ...item, review: true } : item;
+    }),
     (ledger?.transactions ?? []).map((row) => ({
       id: row.id,
       amount: row.amount,
@@ -107,11 +115,11 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
       type: row.type
     })),
     new Set(parseHandled(readMine(BANK_RECORDED_KEY))),
-    (item) => target(item).accountId
+    (item) => item.id.startsWith(LOLI_PREFIX) ? target(item).accountId : verifiedAccount(item, refs?.accounts ?? [])
   );
   if (pending.length === 0) return null;
 
-  const money = (value: number) => formatCurrency(value, "RUB");
+  const money = (value: number) => paymentCurrency(value, "RUB");
   const when = (item: BankSuggestion) =>
     new Date(item.at).toLocaleString(locale === "en" ? "en-GB" : "ru-RU", {
       day: "numeric",
@@ -121,7 +129,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
     });
 
   function target(item: BankSuggestion) {
-    return resolveTarget(item, {
+    const resolved = resolveTarget(item, {
       accounts: (refs?.accounts ?? []) as Array<{
         id: string;
         name: string;
@@ -137,6 +145,8 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
       })),
       lastAccount: readMine(LAST_ACCOUNT_KEY)
     });
+    if (!item.id.startsWith(LOLI_PREFIX)) resolved.accountId = verifiedAccount(item, refs?.accounts ?? []);
+    return resolved;
   }
 
   function destination(item: BankSuggestion) {
@@ -148,8 +158,11 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
 
   function edit(item: BankSuggestion) {
     const { accountId, categoryId } = target(item);
-    forget(item.id);
     requestQuickAdd({
+      suggestion: {
+        review: Boolean(item.review),
+        recorded: (...ids) => complete(item.id, ...ids)
+      },
       type: item.type,
       prefill: {
         currency: "RUB",
@@ -162,6 +175,20 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
     });
   }
 
+  async function complete(id: string, ...ids: string[]) {
+    const [created] = ids;
+    if (created) {
+      writeMine(BANK_RECORDED_KEY, JSON.stringify(ids.reduce((all, key) => addHandled(all, key), parseHandled(readMine(BANK_RECORDED_KEY)))));
+      if (id.startsWith(LOLI_PREFIX)) {
+        const linked = withLink(parseLinks(readMine(LOLI_LINKS_KEY)), id.slice(LOLI_PREFIX.length), created);
+        writeMine(LOLI_LINKS_KEY, JSON.stringify(linked));
+      }
+    }
+    forget(id);
+    await flushExtras();
+    window.dispatchEvent(new Event(BANK_EVENT));
+  }
+
   async function record(item: BankSuggestion) {
     const { accountId, categoryId } = target(item);
     if (item.review || !accountId || !categoryId) return edit(item);
@@ -172,25 +199,17 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
         accountId,
         categoryId,
         amount: String(item.amount),
+        expectedCurrency: "RUB",
         date: item.date,
         description: item.merchant,
         ...deviceMember(item.type)
       });
-      writeMine(LAST_ACCOUNT_KEY, accountId);
-      // Трата из Лоли: запомнить, какая операция её записала, — чтобы правка
-      // или «отмени последнее» в Лоли нашли именно её.
-      if (item.id.startsWith(LOLI_PREFIX)) {
-        const loliId = item.id.slice(LOLI_PREFIX.length);
-        writeMine(
-          LOLI_LINKS_KEY,
-          JSON.stringify(withLink(parseLinks(readMine(LOLI_LINKS_KEY)), loliId, created.id))
-        );
+      try {
+        await complete(item.id, created.id);
+        writeMine(LAST_ACCOUNT_KEY, accountId);
+      } catch {
+        toast.warning(t("bank.cleanup"));
       }
-      writeMine(
-        BANK_RECORDED_KEY,
-        JSON.stringify(addHandled(parseHandled(readMine(BANK_RECORDED_KEY)), created.id))
-      );
-      forget(item.id);
       const category = refs?.categories.find((entry) => entry.id === categoryId)?.label ?? "";
       toast.success(t("bank.recorded", { amount: money(item.amount), category }), {
         action: {
@@ -238,8 +257,8 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
               <span
                 className={
                   item.type === "INCOME"
-                    ? "font-semibold tabular-nums text-success"
-                    : "font-semibold tabular-nums"
+                    ? "max-w-full [overflow-wrap:anywhere] font-semibold tabular-nums text-success"
+                    : "max-w-full [overflow-wrap:anywhere] font-semibold tabular-nums"
                 }
               >
                 {item.type === "INCOME" ? "+" : "−"}
@@ -247,7 +266,8 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
               </span>
               {item.review && (
                 <div className="min-w-0 basis-full text-sm">
-                  <p>{t("bank.reviewHint")}</p>
+                  <p>{t(similarNotice(item, items) ? "bank.similar" :
+                    !verifiedAccount(item, refs?.accounts ?? []) ? "bank.checkAccount" : "bank.reviewHint")}</p>
                   {!hidden && typeof item.source === "string" && item.source && (
                     <NotificationSource source={item.source} />
                   )}
@@ -257,6 +277,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                 <Button
                   type="button"
                   size="sm"
+                  className="min-h-11"
                   disabled={busy !== null}
                   onClick={() => void record(item)}
                   data-testid="bank-record"
@@ -266,6 +287,8 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                 {!item.review && <Button
                   type="button"
                   size="icon"
+                  className="size-11"
+                  disabled={busy !== null}
                   variant="ghost"
                   aria-label={t("bank.edit")}
                   onClick={() => edit(item)}
@@ -275,9 +298,14 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                 <Button
                   type="button"
                   size="icon"
+                  className="size-11"
+                  disabled={busy !== null}
                   variant="ghost"
                   aria-label={t("bank.dismiss")}
-                  onClick={() => forget(item.id)}
+                  onClick={() => {
+                    forget(item.id);
+                    void flushExtras().catch(() => toast.warning(t("bank.dismissFailed")));
+                  }}
                   data-testid="bank-dismiss"
                 >
                   <X className="size-4" />

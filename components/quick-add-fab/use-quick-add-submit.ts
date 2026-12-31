@@ -24,7 +24,7 @@ export function useQuickAddSubmit({
   form: QuickAddForm;
   confirmFutureDate: ReturnType<typeof useConfirmFutureDate>;
   t: ReturnType<typeof useI18n>["t"];
-  markRecorded: () => Promise<void>;
+  markRecorded: (...transactionIds: string[]) => Promise<void>;
   router: ReturnType<typeof useRouter>;
 }) {
   const {
@@ -111,7 +111,7 @@ export function useQuickAddSubmit({
           { duration: 10_000 }
         );
       }
-      await markRecorded();
+      await markRecorded(...(savedId ? [savedId] : []));
       setOpen(false);
       router.refresh();
     } catch (error) {
@@ -126,7 +126,7 @@ export function useQuickAddSubmit({
     if (extras.length !== splitParts.length) return toast.error(t("qa.split.errPart"));
     if (!(rest > 0)) return toast.error(t("qa.split.errRest"));
     try {
-      await apiClient.post("/transactions", {
+      const created = await apiClient.post("/transactions", {
         ...payload,
         action: "split",
         type,
@@ -142,7 +142,7 @@ export function useQuickAddSubmit({
         /* ignore */
       }
       toast.success(t("qa.split.added", { count: extras.length + 1 }));
-      await markRecorded();
+      await markRecorded(...created.map(row => row.id));
       setOpen(false);
       router.refresh();
     } catch (error) {
@@ -157,7 +157,7 @@ export function useQuickAddSubmit({
     if (accountId === toAccountId) return toast.error(t("qa.err.sameAccount"));
 
     try {
-      await apiClient.post("/transactions", {
+      const created = await apiClient.post("/transactions", {
         action: "transfer",
         amount: payload.amount,
         ...(payload.fxRate !== undefined ? { fxRate: payload.fxRate } : {}),
@@ -169,7 +169,7 @@ export function useQuickAddSubmit({
         toAccountId
       });
       toast.success(t("tx.toast.transferCreated"));
-      await markRecorded();
+      await markRecorded(...created.transactions.map(row => row.id));
       setOpen(false);
       router.refresh();
     } catch (error) {

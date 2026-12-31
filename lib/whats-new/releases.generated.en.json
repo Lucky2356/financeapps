@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.19.15",
+    "date": "2026-12-31",
+    "summary": "Review a bank notification without losing it when you close the form.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Bank notifications.",
+            "text": "Time zone offsets no longer change amounts. Improved detection of transfers between your own cards, contract dates, refunds and fees. Amounts show cents before saving."
+          },
+          {
+            "lead": "Review.",
+            "text": "Check the amount, account and transaction type when several accounts could match or notifications look alike. Back to list keeps the original suggestion and your personal draft."
+          },
+          {
+            "lead": "Spreadsheets.",
+            "text": "Fixed lost cents when adding products. Compare results with versions 2.19.13 and 2.19.14."
+          },
+          {
+            "lead": "Custom exchange rates.",
+            "text": "A rate alone now creates a draft. Returning to the original account pair and transaction type restores the rate."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.14",
     "date": "2026-12-31",
     "summary": "Compare spreadsheet results and check uncertain transactions against the original bank message.",
@@ -398,39 +427,6 @@
           {
             "lead": "Before updating.",
             "text": "Back up each device. Update all devices before syncing. Check existing discrepancies against your bank statement."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.17.2",
-    "date": "2026-12-26",
-    "summary": "Changes on both devices are checked before accounts, transactions, savings goals and loans are merged.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Sync.",
-            "text": "First sync counts both purchases when two separate payments have the same amount. Choosing an account name during conflict resolution keeps the current balance and account order."
-          },
-          {
-            "lead": "Archives and reconciliation.",
-            "text": "The app checks balance changes from edited, moved or deleted entries and securities debits or reversals on the other device. If the changes conflict, the merge pauses and keeps both versions."
-          },
-          {
-            "lead": "Transactions and backups.",
-            "text": "Deleting entries or undoing an import can no longer change archived balances. The app warns when copies disagree on a transaction amount or a securities debit reversal."
-          },
-          {
-            "lead": "Goals and loans.",
-            "text": "First sync includes independent withdrawals and loan payments. Overpayments cannot reduce principal below zero. Deleting a loan on one device while recording a payment on the other pauses the merge."
-          },
-          {
-            "lead": "Before updating.",
-            "text": "Back up each device and update both. Check any existing discrepancies against your statements. This update does not automatically repair earlier discrepancies."
           }
         ]
       }

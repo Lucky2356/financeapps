@@ -72,6 +72,14 @@ class WidgetArgs {
 }
 
 @InvokeArg
+class BankArgs {
+  lateinit var owner: String
+  var enabled: Boolean = false
+  var clear: Boolean = false
+  var receipts: String = ""
+}
+
+@InvokeArg
 class LoliConfigArgs {
   var enabled: Boolean = false
   var auto: Boolean = false
@@ -262,10 +270,26 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
-  fun bankTake(invoke: Invoke) {
-    val answer = JSObject()
-    answer.put("items", BankNotifications.take(activity))
-    invoke.resolve(answer)
+  fun bankSync(invoke: Invoke) {
+    val args = invoke.parseArgs(BankArgs::class.java)
+    try {
+      val answer = JSObject()
+      answer.put("items", BankNotifications.sync(activity, args.owner, args.enabled, args.clear))
+      invoke.resolve(answer)
+    } catch (_: Exception) {
+      invoke.reject("Bank inbox unavailable")
+    }
+  }
+
+  @Command
+  fun bankAck(invoke: Invoke) {
+    val args = invoke.parseArgs(BankArgs::class.java)
+    try {
+      BankNotifications.acknowledge(activity, args.owner, args.receipts.split(',').filter { it.isNotEmpty() }.toSet())
+      invoke.resolve()
+    } catch (_: Exception) {
+      invoke.reject("Bank inbox unavailable")
+    }
   }
 
   // ——— Лоли ————————————————————————————————————————————————————————————————

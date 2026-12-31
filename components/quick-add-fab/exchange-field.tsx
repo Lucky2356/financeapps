@@ -19,7 +19,7 @@ export function ExchangeField({ form }: { form: QuickAddForm }) {
   const pair = JSON.stringify([type, accountId, toAccountId, from, to]);
   const { unit, counter, rate } = quote(from, to, form.refs.currencyRates);
   const value = rateOverride?.pair === pair ? rateOverride.value : String(rate);
-  const changedPair = form.restored && rateOverride && rateOverride.pair !== pair;
+  const changedPair = rateOverride?.value.trim() && rateOverride.pair !== pair;
   const parsed = parseRate(value);
   const result = exchange(toNumber(form.amount), from, to, parsed);
   const valid = isUsableMoney(parsed);
@@ -30,7 +30,9 @@ export function ExchangeField({ form }: { form: QuickAddForm }) {
         : <input type="hidden" name="entryCurrency" value={from} />}
       {changedPair && (
         <p role="alert" className="rounded-xl border p-3 text-sm">
-          {t(from === to ? "qa.draft.noConversion" : "qa.draft.checkRate")}
+          {form.restored
+            ? t(from === to ? "qa.draft.noConversion" : "qa.draft.checkRate")
+            : t(from === to ? "qa.rate.noConversion" : "qa.rate.checkRate")}
         </p>
       )}
       {from !== to && (

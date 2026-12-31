@@ -38,11 +38,12 @@ const TYPES: readonly string[] = ["INCOME", "EXPENSE", "TRANSFER"];
 
 /** Есть ли что откладывать: пустой диалог, закрытый крестиком, черновика не оставляет. */
 export function hasContent(
-  draft: Pick<QuickDraft, "amount" | "description" | "tags" | "splitParts" | "toAccountId">
+  draft: Pick<QuickDraft, "amount" | "description" | "tags" | "splitParts" | "toAccountId" | "rate" | "pair">
 ): boolean {
   return Boolean(
     draft.amount.trim() || draft.description.trim() || draft.tags.trim() ||
-    draft.toAccountId || draft.splitParts?.some(part => part.categoryId || part.amount.trim())
+    (draft.pair && draft.rate?.trim()) || draft.toAccountId ||
+    draft.splitParts?.some(part => part.categoryId || part.amount.trim())
   );
 }
 

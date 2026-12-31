@@ -16,7 +16,7 @@ import { SelectItem } from "@/components/ui/select";
 import { BANK_ENABLED_KEY } from "@/lib/bank/suggestions";
 import type { SettingsPageData } from "@/lib/data";
 import { useI18n } from "@/lib/i18n/context";
-import { openBankAccess } from "@/lib/platform/android-bank";
+import { BANK_CONFIG_EVENT, openBankAccess } from "@/lib/platform/android-bank";
 import { writeMine } from "@/lib/storage/mine";
 
 type FinanceSectionProps = {
@@ -85,6 +85,7 @@ function FinanceSection({ settings, persist, phone, riskProfiles }: FinanceSecti
               checked={bankOn}
               onChange={(v) => {
                 writeMine(BANK_ENABLED_KEY, v ? "1" : "0");
+                window.dispatchEvent(new Event(BANK_CONFIG_EVENT));
                 setBankOn(v);
                 if (v && bankGranted === false) void openBankAccess();
               }}

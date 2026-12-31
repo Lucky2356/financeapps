@@ -4,7 +4,7 @@
 //
 // При запуске и каждый раз, когда приложение снова на экране: заплатили в
 // магазине, открыли приложение — трата уже ждёт на главной. Включается в
-// настройках («Траты из уведомлений банка»); выключено — не трогаем ничего.
+// настройках («Траты из уведомлений банка»); выключено — остановить сбор.
 
 import { useEffect } from "react";
 
@@ -18,35 +18,51 @@ import {
   parseHandled,
   parseStored
 } from "@/lib/bank/suggestions";
-import { takeBankNotifications } from "@/lib/platform/android-bank";
+import { acknowledgeBankNotifications, BANK_CONFIG_EVENT, syncBankNotifications } from "@/lib/platform/android-bank";
 import { isAndroidShell } from "@/lib/platform/device";
-import { readMine, writeMine } from "@/lib/storage/mine";
+import { currentWho, readMine, writeMine } from "@/lib/storage/mine";
+import { flushExtras } from "@/lib/storage/private-extras";
 
 export function BankWatch() {
   useEffect(() => {
     if (!isAndroidShell()) return;
-    async function look() {
-      if (readMine(BANK_ENABLED_KEY) !== "1") return;
-      const items = await takeBankNotifications();
+    let revision = 0;
+    async function sync(ticket: number) {
+      const owner = currentWho();
+      const enabled = readMine(BANK_ENABLED_KEY) === "1";
+      const active = () => revision === ticket && owner === currentWho() && readMine(BANK_ENABLED_KEY) === "1";
+      const items = await syncBankNotifications(owner, enabled);
+      if (!enabled || !active() || !items.length) return;
       const fresh = items
         .map((item) => parseBankNotification(item))
         .filter((item): item is BankSuggestion => item !== null);
-      if (fresh.length === 0) return;
-      const merged = mergeSuggestions(
-        parseStored(readMine(BANK_SUGGESTIONS_KEY)),
-        fresh,
-        Date.now(),
-        parseHandled(readMine(BANK_HANDLED_KEY))
-      );
-      writeMine(BANK_SUGGESTIONS_KEY, JSON.stringify(merged));
-      window.dispatchEvent(new Event(BANK_EVENT));
+      if (fresh.length) {
+        const merged = mergeSuggestions(
+          parseStored(readMine(BANK_SUGGESTIONS_KEY)),
+          fresh,
+          Date.now(),
+          parseHandled(readMine(BANK_HANDLED_KEY))
+        );
+        writeMine(BANK_SUGGESTIONS_KEY, JSON.stringify(merged));
+        await flushExtras();
+        if (!active()) return;
+        window.dispatchEvent(new Event(BANK_EVENT));
+      }
+      await acknowledgeBankNotifications(owner, items);
     }
-    void look();
+    // On storage failure leave the native batch intact for the next foreground event.
+    const look = () => void sync(++revision).catch(() => undefined);
+    look();
     const again = () => {
       if (document.visibilityState === "visible") void look();
     };
     document.addEventListener("visibilitychange", again);
-    return () => document.removeEventListener("visibilitychange", again);
+    window.addEventListener(BANK_CONFIG_EVENT, look);
+    return () => {
+      revision++;
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener(BANK_CONFIG_EVENT, look);
+    };
   }, []);
   return null;
 }

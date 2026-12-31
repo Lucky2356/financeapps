@@ -33,10 +33,10 @@ export function parseStored(raw: string | null): BankSuggestion[] {
         typeof (item as BankSuggestion).amount === "number" &&
         ((item as BankSuggestion).type === "EXPENSE" || (item as BankSuggestion).type === "INCOME")
     ).map(item => {
-      // Подсказки до 2.19.14 могли принять миллисекунды за тысячи или
+      // Подсказки до 2.19.15 могли принять миллисекунды за тысячи или
       // перепутать направление перевода. Не записывать их одним касанием.
-      if (item.review === undefined && typeof item.source === "string" &&
-          !item.id.startsWith(LOLI_PREFIX) && /перевод|\d{1,2}:\d\d:\d\d[.,]\d/i.test(item.source)) {
+      if (item.parserVersion !== 15 && typeof item.source === "string" &&
+          !item.id.startsWith(LOLI_PREFIX) && /перевод|UTC|GMT|МСК|\d{1,2}:\d\d:\d\d[.,+-]\d|(?:₽|руб|RUB).*\d+\s*(?:₽|руб|RUB)/i.test(item.source)) {
         return { ...item, review: true };
       }
       return item;
@@ -79,7 +79,9 @@ export function mergeSuggestions(
   const byId = new Map<string, BankSuggestion>();
   for (const item of [...current, ...fresh])
     if (item.at >= since && !done.has(item.id)) byId.set(item.id, item);
-  return [...byId.values()].sort((a, b) => b.at - a.at).slice(0, LIMIT);
+  const latest = [...byId.values()].sort((a, b) => b.at - a.at).slice(0, LIMIT);
+  return latest.map(item => !item.id.startsWith(LOLI_PREFIX) && similarNotice(item, latest)
+    ? { ...item, review: true } : item);
 }
 
 type Ref = { id: string };
@@ -172,4 +174,22 @@ export function resolveTarget(
       known(suggestCategoryId(text, refs.history, { type: item.type, rules: refs.rules })))
     : null;
   return { accountId, categoryId };
+}
+
+/** A guessed account is useful for editing, never enough for a one-tap debit. */
+export function verifiedAccount(
+  item: BankSuggestion,
+  accounts: Array<{ id: string; name: string; currency?: string; isArchived?: boolean }>
+) {
+  const active = accounts.filter(a => !a.isArchived && a.currency === "RUB");
+  const matches = item.card
+    ? active.filter(a => a.name.split(/\D+/).includes(item.card!))
+    : active;
+  return matches.length === 1 ? matches[0].id : null;
+}
+
+export function similarNotice(item: BankSuggestion, all: readonly BankSuggestion[]) {
+  return all.some(other => other.id !== item.id && other.type === item.type &&
+    other.amount === item.amount && other.date === item.date &&
+    Math.abs(other.at - item.at) <= 5 * 60_000 && (!other.card || !item.card || item.card === other.card));
 }

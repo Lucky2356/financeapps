@@ -1,7 +1,10 @@
 export function checkText(locale: string) {
   const en = locale === "en";
   return {
-    changed: en ? "Calculation differences (v2.19.13 → now)" : "Расхождения в расчётах (v2.19.13 → сейчас)",
+    changed: (version: string) => en ? `Calculation differences (v${version} → now)` : `Расхождения в расчётах (v${version} → сейчас)`,
+    decimalReview: en
+      ? "Intermediate amounts now use decimal arithmetic. Compare the totals below. The entries themselves have not changed."
+      : "Промежуточные суммы теперь считаются в десятичной системе. Сверьте итоги ниже. Сами записи не менялись.",
     review: en
       ? "Compare the same entries under both sets of rules. Codes like 1E3-20 are text. Start a formula with = to include it in totals. No entries were changed."
       : "Сравниваем одни и те же записи по старым и новым правилам. Коды вроде 1E3-20 считаются текстом. Чтобы учесть выражение в сумме, поставьте перед ним =. Сами записи не менялись.",

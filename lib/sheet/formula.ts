@@ -9,7 +9,17 @@
 // А ссылка вида B7 в приложении, где столбцы двигаются и прячутся, ломалась бы
 // молча.
 
+import Decimal from "decimal.js-light";
+
 export type FormulaResult = { ok: true; value: number } | { ok: false; error: string };
+export type CalculationMode = "current" | "2.19.13" | "2.19.14";
+
+// Keep intermediate products, rates and partial sums in decimal notation.
+// Never change the global Decimal options used by charts.
+const SheetDecimal = Decimal.clone({ precision: 42, rounding: Decimal.ROUND_HALF_UP });
+type Scalar = number | Decimal;
+const decimal = (n: Scalar) => typeof n === "number" ? new SheetDecimal(n) : n;
+const native = (n: Scalar) => typeof n === "number" ? n : n.toNumber();
 
 /**
  * Округлить до `digits` знаков, как Excel: половина — от нуля. Через запись
@@ -71,8 +81,8 @@ function checked(value: number, left: number, right: number) {
 // At 40 trillion the binary step is 0.0078125. Adding three cents separately
 // and subtracting the original amount used to leave only 0.0234375. Scale
 // through the decimal spelling rather than multiplying the binary value.
-export function addSheetValues(left: number, right: number, legacy = false): number {
-  if (!legacy && !(Number.isInteger(left) && Number.isInteger(right))) {
+function previousSum(left: number, right: number, mode: CalculationMode): number {
+  if (mode === "2.19.14" && !(Number.isInteger(left) && Number.isInteger(right))) {
     const a = shiftDecimal(left, 2);
     const b = shiftDecimal(right, 2);
     if (Number.isSafeInteger(a) && Number.isSafeInteger(b) && Number.isSafeInteger(a + b))
@@ -81,31 +91,69 @@ export function addSheetValues(left: number, right: number, legacy = false): num
   return checked(left + right, left, right);
 }
 
-const sum = (args: number[]) => args.reduce((total, n) => addSheetValues(total, n), 0);
-const FUNCTIONS: Record<string, (args: number[]) => number> = {
-  SUM: sum,
-  СУММ: sum,
-  // Циклом, а не Math.min(...args): диапазон свободного листа бывает в сотни
-  // тысяч чисел, и разворот в аргументы падал с RangeError. Пустой — ноль, как
-  // в Excel.
-  MIN: (args) => (args.length ? args.reduce((low, value) => Math.min(low, value)) : 0),
-  МИН: (args) => (args.length ? args.reduce((low, value) => Math.min(low, value)) : 0),
-  MAX: (args) => (args.length ? args.reduce((high, value) => Math.max(high, value)) : 0),
-  МАКС: (args) => (args.length ? args.reduce((high, value) => Math.max(high, value)) : 0),
-  ROUND: ([value, digits = 0]) => roundHalfAway(value, digits),
-  ОКРУГЛ: ([value, digits = 0]) => roundHalfAway(value, digits),
-  // Для диапазонов свободного листа (см. free-grid.ts): среднее и сколько
-  // чисел. Среднее пустого — ошибка (деления на ноль), как #ДЕЛ/0! в Excel.
-  AVERAGE: (args) => sum(args) / args.length,
-  СРЗНАЧ: (args) => sum(args) / args.length,
-  COUNT: (args) => args.length,
-  СЧЁТ: (args) => args.length,
-  СЧЕТ: (args) => args.length,
-  ABS: ([value]) => Math.abs(value)
-};
+function safeDecimal(result: Decimal, left: Scalar, right: Scalar): Decimal {
+  if (result.abs().gte(CENT_LIMIT) &&
+      (!result.isInteger() || !decimal(left).isInteger() || !decimal(right).isInteger() ||
+       result.abs().gt(Number.MAX_SAFE_INTEGER))) {
+    throw new FormulaError("Недостаточно точности для расчёта");
+  }
+  return result;
+}
+
+function add(left: Scalar, right: Scalar, mode: CalculationMode): Scalar {
+  if (mode !== "current") return previousSum(native(left), native(right), mode);
+  if (typeof left === "number" && typeof right === "number" &&
+      Number.isInteger(left) && Number.isInteger(right)) return checked(left + right, left, right);
+  return safeDecimal(decimal(left).plus(right), left, right);
+}
+
+function product(left: Scalar, right: Scalar, divide: boolean, mode: CalculationMode): Scalar {
+  if (divide && (typeof right === "number" ? right === 0 : right.isZero()))
+    throw new FormulaError("Деление на ноль");
+  if (mode !== "current") {
+    const a = native(left), b = native(right);
+    return checked(divide ? a / b : a * b, a, b);
+  }
+  return safeDecimal(divide ? decimal(left).div(right) : decimal(left).times(right), left, right);
+}
+
+function rounded(n: Scalar, places: number): number {
+  const digits = Math.trunc(places);
+  if (digits > 324) return native(n);
+  if (digits < -16) return 0;
+  const scale = new SheetDecimal(`1e${digits}`);
+  return decimal(n).times(scale).toDecimalPlaces(0).div(scale).toNumber();
+}
+
+export function selectionTotals(values: number[]) {
+  const total = values.reduce<Scalar>((sum, n) => add(sum, n, "current"), 0);
+  return { sum: rounded(total, 2), average: rounded(decimal(total).div(values.length), 2) };
+}
+
+const negate = (n: Scalar) => typeof n === "number" ? -n : n.negated();
+const FUNCTION_NAMES = /^(SUM|СУММ|MIN|МИН|MAX|МАКС|AVERAGE|СРЗНАЧ|COUNT|СЧЁТ|СЧЕТ|ABS|ROUND|ОКРУГЛ)$/;
+
+function callFunction(name: string, args: Scalar[], mode: CalculationMode): Scalar {
+  if (/^(COUNT|СЧЁТ|СЧЕТ)$/.test(name)) return args.length;
+  if (/^(SUM|СУММ|AVERAGE|СРЗНАЧ)$/.test(name)) {
+    const total = args.reduce<Scalar>((sum, n) => add(sum, n, mode), 0);
+    return /^(SUM|СУММ)$/.test(name) ? total : product(total, args.length, true, mode);
+  }
+  if (/^(MIN|МИН|MAX|МАКС)$/.test(name)) {
+    const maximum = name === "MAX" || name === "МАКС";
+    return args.length ? args.reduce((best, n) =>
+      (typeof best === "number" && typeof n === "number" ? best < n : decimal(best).lt(n)) === maximum
+        ? n : best) : 0;
+  }
+  const [value, places = 0] = args;
+  if (value === undefined) throw new FormulaError("Нужно число");
+  if (name === "ABS") return typeof value === "number" ? Math.abs(value) : value.abs();
+  return checked(mode === "current" ? rounded(value, native(places)) :
+    roundHalfAway(native(value), native(places)), 0, 0);
+}
 
 type Token =
-  | { kind: "number"; value: number }
+  | { kind: "number"; value: number; raw: string }
   | { kind: "ref"; values: readonly number[]; text: boolean }
   | { kind: "op"; value: "+" | "-" | "*" | "/" }
   | { kind: "percent" }
@@ -167,7 +215,7 @@ function tokenize(source: string, references: readonly FormulaReference[]): Toke
       }
       const value = sheetNumber(raw);
       if (value === null) throw new FormulaError(`Непонятное число «${raw}»`);
-      tokens.push({ kind: "number", value });
+      tokens.push({ kind: "number", value, raw });
       continue;
     }
     if ("+-*/".includes(char)) {
@@ -229,45 +277,45 @@ function tokenize(source: string, references: readonly FormulaReference[]): Toke
 }
 
 /** Разбор сверху вниз: выражение → слагаемые → множители → число/скобки/функция. */
-function parse(tokens: Token[], legacy: boolean): number {
+function parse(tokens: Token[], mode: CalculationMode): Scalar {
   let at = 0;
   const peek = () => tokens[at];
 
-  function expression(): number {
+  function expression(): Scalar {
     let value = term();
     for (;;) {
       const token = peek();
       if (token?.kind !== "op" || (token.value !== "+" && token.value !== "-")) return value;
       at += 1;
       const right = term();
-      value = addSheetValues(value, token.value === "+" ? right : -right, legacy);
+      value = add(value, token.value === "+" ? right : negate(right), mode);
     }
   }
 
-  function term(): number {
+  function term(): Scalar {
     let value = factor();
     for (;;) {
       const token = peek();
       if (token?.kind !== "op" || (token.value !== "*" && token.value !== "/")) return value;
       at += 1;
       const right = factor();
-      if (token.value === "/" && right === 0) throw new FormulaError("Деление на ноль");
-      value = checked(token.value === "*" ? value * right : value / right, value, right);
+      value = product(value, right, token.value === "/", mode);
     }
   }
 
-  function factor(): number {
+  function factor(): Scalar {
     const token = peek();
     if (!token) throw new FormulaError("Формула оборвалась");
     if (token.kind === "op" && (token.value === "-" || token.value === "+")) {
       at += 1;
       const value = factor();
-      return token.value === "-" ? -value : value;
+      return token.value === "-" ? negate(value) : value;
     }
-    let value: number;
+    let value: Scalar;
     if (token.kind === "number") {
       at += 1;
-      value = token.value;
+      value = mode === "current" && /[.eE]/.test(token.raw) && token.value !== 0
+        ? new SheetDecimal(token.raw) : token.value;
     } else if (token.kind === "ref") {
       if (token.text || token.values.length > 1) throw new FormulaError("Нужно одно число");
       at++;
@@ -278,12 +326,11 @@ function parse(tokens: Token[], legacy: boolean): number {
       if (peek()?.kind !== "close") throw new FormulaError("Не хватает «)»");
       at += 1;
     } else if (token.kind === "name") {
-      const fn = FUNCTIONS[token.value];
-      if (!fn) throw new FormulaError(`Неизвестная функция «${token.value}»`);
+      if (!FUNCTION_NAMES.test(token.value)) throw new FormulaError(`Неизвестная функция «${token.value}»`);
       at += 1;
       if (peek()?.kind !== "open") throw new FormulaError(`После ${token.value} нужна «(»`);
       at += 1;
-      const args: number[] = [];
+      const args: Scalar[] = [];
       const aggregate = /^(SUM|СУММ|MIN|МИН|MAX|МАКС|AVERAGE|СРЗНАЧ|COUNT|СЧЁТ|СЧЕТ)$/.test(
         token.value
       );
@@ -320,16 +367,13 @@ function parse(tokens: Token[], legacy: boolean): number {
       }
       if (peek()?.kind !== "close") throw new FormulaError("Не хватает «)»");
       at += 1;
-      if (legacy && /^(SUM|СУММ|AVERAGE|СРЗНАЧ)$/.test(token.value)) {
-        const total = args.reduce((acc, n) => addSheetValues(acc, n, true), 0);
-        value = checked(/^(SUM|СУММ)$/.test(token.value) ? total : total / args.length, 0, 0);
-      } else value = checked(fn(args), 0, 0);
+      value = callFunction(token.value, args, mode);
     } else {
       throw new FormulaError("Лишний знак в формуле");
     }
     while (peek()?.kind === "percent") {
       at += 1;
-      value = checked(value / 100, value, 100);
+      value = product(value, 100, true, mode);
     }
     return value;
   }
@@ -346,17 +390,21 @@ function parse(tokens: Token[], legacy: boolean): number {
 export function evaluate(
   input: string,
   freeRefs?: readonly FormulaReference[],
-  legacy = false
+  mode: CalculationMode = "current"
 ): FormulaResult | null {
   const trimmed = input.replace(/ /g, " ").trim();
   if (!trimmed) return null;
   const source = trimmed.startsWith("=") ? trimmed.slice(1) : trimmed;
   if (!source.trim()) return null;
   try {
-    const value = parse(tokenize(source, freeRefs ?? []), legacy);
+    const result = parse(tokenize(source, freeRefs ?? []), mode);
+    const value = native(result);
     if (!Number.isFinite(value)) return { ok: false, error: "Не число" };
+    if (value === 0 && typeof result !== "number" && !result.isZero())
+      throw new FormulaError("Недостаточно точности для расчёта");
     // Budget cells book money in cents. A free sheet can contain rates and ratios.
-    return { ok: true, value: freeRefs ? value : roundHalfAway(value) };
+    if (freeRefs) return { ok: true, value };
+    return { ok: true, value: mode === "current" ? rounded(result, 2) : roundHalfAway(value) };
   } catch (cause) {
     return {
       ok: false,

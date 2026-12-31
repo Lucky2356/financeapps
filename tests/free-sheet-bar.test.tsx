@@ -56,6 +56,18 @@ beforeEach(() => {
 });
 
 describe("строка формулы и выбор клетки", () => {
+  it("показывает расхождение с 2.19.14 после умножения, не переписывая формулу", () => {
+    const input = "=40000000000000+0.1*0.1+0.1*0.1+0.1*0.1-40000000000000";
+    page.data.free.cells = [{ r: 0, c: 0, input }];
+    try {
+      render(<I18nProvider><FreeSheet sheetId="s1" onChanged={() => undefined} /></I18nProvider>);
+      fireEvent.click(screen.getByText(/Расхождения в расчётах .*2\.19\.14/));
+      expect(screen.getAllByText("A1 · 0.02 → 0.03").some(node => node.closest("details")?.open)).toBe(true);
+      expect(writes()).toHaveLength(0);
+    } finally {
+      page.data.free.cells = [];
+    }
+  });
   it("сверяет старый код и зависимую формулу при открытии без записи в книгу", () => {
     const cells = ["1E3-20", "20", "=SUM(A1:A2)"].map((input, r) => ({ r, c: 0, input }));
     page.data.free.cells = cells;
