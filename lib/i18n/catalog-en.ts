@@ -2497,6 +2497,8 @@ export const en: Messages = {
   "wb.insertRow": "Row above",
   "wb.insertCol": "Column left",
   "wb.undo": "Undo",
+  "wb.prevRows": "Previous rows",
+  "wb.nextRows": "Next rows",
   "wb.formulaBar": "Contents of cell {cell}",
   "wb.formulaBarHint": "A number, text or formula: =A1*2, =SUM(B1:B10)",
   "wb.formulaBarPick": "Select a cell",

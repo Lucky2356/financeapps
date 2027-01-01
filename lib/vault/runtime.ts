@@ -25,6 +25,7 @@
 // имена ячеек на службе берутся из имён ключей, и уйди приставка наверх, второе
 // устройство ТОГО ЖЕ человека не нашло бы его ячеек никогда.
 
+import { protectPhone } from "@/lib/platform/phone-privacy";
 import { DesktopStorageAdapter } from "@/lib/storage/DesktopStorageAdapter";
 import { EncryptingStorageAdapter } from "@/lib/storage/EncryptingStorageAdapter";
 import { NamespacedStorageAdapter } from "@/lib/storage/NamespacedStorageAdapter";
@@ -126,6 +127,7 @@ export const peopleReady: Promise<Roster | null> = choosePerson(
  */
 export async function switchPerson(id: string): Promise<void> {
   await rememberLastUsed(device, id);
+  await protectPhone("switch");
   markPersonChosen();
   window.location.reload();
 }

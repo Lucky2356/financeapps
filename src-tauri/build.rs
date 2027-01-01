@@ -19,6 +19,7 @@ fn main() {
         "notify_permission",
         "notify_schedule",
         "notify_cancel_all",
+        "notify_redact",
         "widget_update",
         "screen_privacy",
         "bank_status",

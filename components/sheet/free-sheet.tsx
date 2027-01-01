@@ -638,9 +638,9 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
           </div>
 
           {pageSize < size.rows && <div className="flex items-center justify-center gap-3 text-sm">
-            <Button type="button" variant="outline" aria-label="↑" disabled={!startRow} onClick={() => select({ r: startRow - pageSize, c: selected?.c ?? 0 })}>↑</Button>
+            <Button type="button" variant="outline" aria-label={t("wb.prevRows")} disabled={!startRow} onClick={() => select({ r: startRow - pageSize, c: selected?.c ?? 0 })}>↑</Button>
             <span aria-live="polite">{startRow + 1}–{startRow + rows.length} / {size.rows}</span>
-            <Button type="button" variant="outline" aria-label="↓" disabled={startRow + pageSize >= size.rows} onClick={() => select({ r: startRow + pageSize, c: selected?.c ?? 0 })}>↓</Button>
+            <Button type="button" variant="outline" aria-label={t("wb.nextRows")} disabled={startRow + pageSize >= size.rows} onClick={() => select({ r: startRow + pageSize, c: selected?.c ?? 0 })}>↓</Button>
           </div>}
           <div
             ref={gridRef}

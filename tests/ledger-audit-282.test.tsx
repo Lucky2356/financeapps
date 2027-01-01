@@ -68,7 +68,13 @@ const run = (async (action: () => Promise<unknown>, options?: { onSuccess?: () =
 
 beforeEach(() => {
   vi.clearAllMocks();
-  apiClientMock.get.mockResolvedValue(wholeLedger);
+  apiClientMock.get.mockImplementation(async (path: string) => {
+    const url = new URL(path, "https://local.invalid");
+    if (url.pathname !== "/transactions/split-counts") return wholeLedger;
+    return url.searchParams.getAll("group").map(id => [
+      id, wholeLedger.transactions.filter(row => row.splitGroupId === id).length
+    ]);
+  });
   apiClientMock.delete.mockResolvedValue(undefined);
 });
 

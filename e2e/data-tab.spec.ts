@@ -46,5 +46,5 @@ test("в списке категорий видно иконки", async ({ page
   // header and the ledger rows do.
   const option = page.getByRole("option").first();
   await expect(option).toBeVisible();
-  await expect(option.locator("svg")).toHaveCount(1);
+  await expect(option.locator("svg:not(.lucide-check)")).toHaveCount(1);
 });

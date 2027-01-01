@@ -33,6 +33,7 @@ object Reminders {
   const val ACTION = "ru.lucky2356.financeapps.REMINDER"
 
   /** Заменить всё расписание новым. `json` — массив {id, at, title, body, link}. */
+  @Synchronized
   fun schedule(context: Context, json: String) {
     val items = JSONArray(json)
     cancelAll(context, false)
@@ -41,11 +42,33 @@ object Reminders {
     arm(context, items)
   }
 
-  fun cancelAll(context: Context, clearPosted: Boolean = true) {
-    if (clearPosted) {
-      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      if (Build.VERSION.SDK_INT >= 26) manager.activeNotifications.filter { it.notification.channelId == CHANNEL }.forEach { manager.cancel(it.id) }
+  /** Keep planned times when the vault locks, but discard all private text. */
+  @Synchronized
+  fun redact(context: Context) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val items = JSONArray(prefs.getString(ITEMS, "[]"))
+    val title = context.getString(R.string.app_name)
+    val body = context.getString(R.string.reminder_neutral)
+    for (index in 0 until items.length()) {
+      items.getJSONObject(index).put("title", title).put("body", body)
     }
+    prefs.edit().putString(ITEMS, items.toString()).apply()
+    clearPosted(context, keepNeutral = true)
+  }
+
+  private fun clearPosted(context: Context, keepNeutral: Boolean = false) {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= 26) {
+      manager.activeNotifications.filter {
+        it.notification.channelId == CHANNEL &&
+          (!keepNeutral || !it.notification.extras.getBoolean("financeapps.neutral", false))
+      }.forEach { manager.cancel(it.id) }
+    }
+  }
+
+  @Synchronized
+  fun cancelAll(context: Context, removePosted: Boolean = true) {
+    if (removePosted) clearPosted(context)
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val previous = JSONArray(prefs.getString(ITEMS, "[]"))
     val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -57,7 +80,12 @@ object Reminders {
   }
 
   /** После перезагрузки будильники пропадают — ставим запомненные заново. */
+  @Synchronized
   fun rearm(context: Context) {
+    // The WebView is not running after restart or package replacement.
+    // Rebuild pending intents without leaving old detailed content available.
+    redact(context)
+    SpendWidget.store(context, "••••", "")
     val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ITEMS, "[]")
     arm(context, JSONArray(stored))
   }
@@ -77,9 +105,7 @@ object Reminders {
     val intent = Intent(context, ReminderReceiver::class.java)
       .setAction(ACTION)
       .putExtra("id", item.optInt("id"))
-      .putExtra("title", item.optString("title"))
-      .putExtra("body", item.optString("body"))
-      .putExtra("link", item.optString("link"))
+      .putExtra("at", item.optLong("at"))
     return PendingIntent.getBroadcast(
       context,
       item.optInt("id"),
@@ -88,7 +114,31 @@ object Reminders {
     )
   }
 
-  fun show(context: Context, id: Int, title: String, body: String, link: String) {
+  // A queued broadcast can arrive after a lock or profile change. Never
+  // trust text from the Intent, including old alarms from previous versions.
+  @Synchronized
+  fun deliver(context: Context, id: Int, at: Long) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val items = JSONArray(prefs.getString(ITEMS, "[]"))
+    for (index in 0 until items.length()) {
+      val item = items.getJSONObject(index)
+      if (item.optInt("id") != id) continue
+      val scheduled = item.optLong("at")
+      if (at == -1L) {
+        // A pre-2.19.16 alarm may already be in the delivery queue during
+        // upgrade. Only display a generic notice for an existing due entry.
+        if (scheduled <= 0L || scheduled > System.currentTimeMillis()) continue
+        show(context, id, context.getString(R.string.app_name),
+          context.getString(R.string.reminder_neutral), "financeapps://open?path=/")
+        return
+      }
+      if (scheduled != at) continue
+      show(context, id, item.optString("title"), item.optString("body"), item.optString("link"))
+      return
+    }
+  }
+
+  private fun show(context: Context, id: Int, title: String, body: String, link: String) {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       manager.createNotificationChannel(
@@ -114,6 +164,8 @@ object Reminders {
       .setContentIntent(tap)
       .setAutoCancel(true)
       .build()
+    notification.extras.putBoolean("financeapps.neutral",
+      title == context.getString(R.string.app_name) && body == context.getString(R.string.reminder_neutral))
     // Уведомления запрещены — молча: разрешение спрашивает страница.
     if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
       manager.notify(id, notification)
@@ -124,12 +176,10 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     when (intent.action) {
-      Reminders.ACTION -> Reminders.show(
+      Reminders.ACTION -> Reminders.deliver(
         context,
         intent.getIntExtra("id", 0),
-        intent.getStringExtra("title") ?: return,
-        intent.getStringExtra("body") ?: "",
-        intent.getStringExtra("link") ?: "financeapps://open?path=/"
+        intent.getLongExtra("at", -1L)
       )
       Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Reminders.rearm(context)
     }

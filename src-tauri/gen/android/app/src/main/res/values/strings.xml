@@ -11,4 +11,5 @@
     <string name="widget_description">Сколько можно тратить сегодня и кнопка «+»</string>
     <string name="widget_open_app">Откройте приложение, чтобы посчитать</string>
     <string name="reminder_channel">Напоминания</string>
+    <string name="reminder_neutral">Откройте приложение, чтобы проверить напоминания</string>
 </resources>

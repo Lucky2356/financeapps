@@ -457,9 +457,13 @@ export class LocalApiClient implements ApiClient {
   }
 
   private async readBook(key: string, checkCurrent: () => void): Promise<LocalState> {
-    const cache = (state: LocalState) => {
+    const cache = (state: LocalState, detachedRows = false) => {
       checkCurrent();
-      const book = freezeLedgerOutsideProduction(structuredClone(state));
+      // Zod already rebuilt each transaction and its nested objects. Keep a
+      // separate copy when storage received the same object during migration.
+      const book = freezeLedgerOutsideProduction(detachedRows
+        ? { ...structuredClone({ ...state, transactions: [] }), transactions: state.transactions }
+        : structuredClone(state));
       this.stateCache = { key, state: book };
       return book;
     };
@@ -498,7 +502,7 @@ export class LocalApiClient implements ApiClient {
           "elsewhere"
         );
       }
-      return cache(migrated);
+      return cache(migrated, migrated.schemaVersion === storedVersion);
     }
     // Nothing below may overwrite what is stored: the only reason we are here
     // is that this build cannot read it, and "cannot read" is not "may erase".

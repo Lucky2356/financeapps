@@ -86,6 +86,7 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
                   })
                 : t("allow.perDayShort")}
           </span>
+          {!open && data.upcoming > 0 && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{locale === "en" ? "Upcoming payments" : "Предстоящие платежи"} · <span className="font-medium tabular-nums text-foreground">{money(data.upcoming)}</span></span>}
         </span>
         <span className={cn("min-w-0 max-w-[48%] text-right text-lg font-semibold tabular-nums [overflow-wrap:anywhere]", TONE[data.status])}>
           <AnimatedMoney value={Math.max(data.leftToday, 0)} currency={currency} />
@@ -97,7 +98,6 @@ export function DailyAllowanceCard({ currency }: { currency: string }) {
           )}
         />
       </button>
-      {!open && data.upcoming > 0 && <p className="px-4 pb-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">{locale === "en" ? "Upcoming payments" : "Предстоящие платежи"} · <span className="font-medium tabular-nums text-foreground">{money(data.upcoming)}</span></p>}
       <Expand open={open}>
         <CardContent className="space-y-3 border-t pt-3">
           {over ? (

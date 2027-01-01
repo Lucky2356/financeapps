@@ -2516,6 +2516,8 @@ const ru: Messages = {
   "wb.insertRow": "Строка выше",
   "wb.insertCol": "Столбец левее",
   "wb.undo": "Отменить",
+  "wb.prevRows": "Предыдущие строки",
+  "wb.nextRows": "Следующие строки",
   "wb.formulaBar": "Содержимое клетки {cell}",
   "wb.formulaBarHint": "Число, текст или формула: =A1*2, =СУММ(B1:B10)",
   "wb.formulaBarPick": "Выберите клетку",

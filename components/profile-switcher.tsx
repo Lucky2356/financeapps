@@ -1,5 +1,6 @@
 "use client";
 
+import { protectPhone } from "@/lib/platform/phone-privacy";
 import { Check, CircleDollarSign, Edit2, Plus, Trash2, User } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -116,6 +117,7 @@ function ProfileSwitcherInner({ compact }: { compact: boolean }) {
   async function switchTo(profileId: string) {
     try {
       await apiClient.post("/profiles/switch", { profileId });
+      await protectPhone("switch");
       window.location.reload();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("prof.switchFail"));
@@ -160,6 +162,7 @@ function ProfileSwitcherInner({ compact }: { compact: boolean }) {
       await apiClient.delete(`/profiles?id=${encodeURIComponent(profileId)}`);
       toast.success(t("prof.deleted"));
       if (profileId === list?.activeProfileId) {
+        await protectPhone("switch");
         window.location.reload();
       } else {
         await loadProfiles();

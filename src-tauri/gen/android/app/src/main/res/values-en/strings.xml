@@ -11,4 +11,5 @@
     <string name="widget_description">Daily spending allowance and quick entry</string>
     <string name="widget_open_app">Open the app to calculate</string>
     <string name="reminder_channel">Reminders</string>
+    <string name="reminder_neutral">Open the app to review reminders</string>
 </resources>

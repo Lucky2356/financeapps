@@ -7,6 +7,7 @@
 // человек увидел бы приложение без единого счёта и операции и решил бы, что
 // всё пропало. Поэтому запертое состояние не пускает вниз ничего.
 
+import { protectPhone } from "@/lib/platform/phone-privacy";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { VaultChangeWatch } from "@/components/sync/vault-change-watch";
@@ -66,6 +67,7 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
         const here = await listPeople();
         if (here.length > 1) {
           setPeople(here);
+          void protectPhone("lock");
           setPhase("who");
           return;
         }
@@ -79,7 +81,10 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
       if (ticket !== revision.current) return;
       if (status === "unlocked") {
         await openExtras(currentWho(), vaultStorage, mineKey).catch(() => closeExtras());
-      } else closeExtras();
+      } else {
+        closeExtras();
+        void protectPhone(status === "fresh" ? "switch" : "lock");
+      }
       if (ticket !== revision.current) return;
       setPhase(status === "unlocked" ? "open" : status);
 
@@ -110,6 +115,7 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
       // До проверки замка содержимое книги не показываем.
       if (ticket === revision.current) {
         closeExtras();
+        void protectPhone("lock");
         setPhase("error");
       }
     }

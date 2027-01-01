@@ -2,7 +2,7 @@
 
 // Напоминания и виджет на телефоне (Android).
 //
-// Расписание на неделю вперёд собирается при запуске, после каждой правки
+// Расписание на месяц вперёд собирается при запуске, после каждой правки
 // (с задержкой — правки идут пачками) и при возвращении в приложение, и
 // целиком заменяет прежнее (lib/reminders/plan.ts → InstallerPlugin.kt). Туда
 // же — «Можно тратить сегодня» для виджета. Вне Android ничего не делает:
@@ -23,6 +23,9 @@ import {
   updateWidget
 } from "@/lib/platform/android-notify";
 import { isAndroidShell } from "@/lib/platform/device";
+import {
+  currentPhoneUpdate, nextPhoneUpdate, protectPhone, resumePhoneUpdates, writePhoneUpdate
+} from "@/lib/platform/phone-privacy";
 import { areAmountsHidden, PREFERENCES_CHANGED } from "@/lib/preferences";
 import { planReminders } from "@/lib/reminders/plan";
 import { readMine, writeMine } from "@/lib/storage/mine";
@@ -35,7 +38,6 @@ export function eveningReminderOn(): boolean {
   return readMine(EVENING_REMINDER_KEY) !== "0";
 }
 
-let revision = 0;
 let warned = false;
 
 const today = () => {
@@ -51,7 +53,8 @@ export async function refreshPhoneReminders(): Promise<void> {
   const t = (key: string, values?: Record<string, string | number>) =>
     translate(locale, key, values);
   const day = today();
-  const ticket = ++revision;
+  const ticket = nextPhoneUpdate();
+  if (ticket === null) return;
   const settings = await apiClient.get("/settings").catch(() => null);
   const payments = Boolean(settings?.paymentReminders);
   const evening = eveningReminderOn();
@@ -62,14 +65,15 @@ export async function refreshPhoneReminders(): Promise<void> {
     evening && settings ? apiClient.get(`/transactions?from=${day}&to=${day}&limit=10`).catch(() => null) : null,
     apiClient.get("/allowance").catch(() => null)
   ]);
-  if (ticket !== revision) return;
-  if (!allowance) await updateWidget("••••", "");
-  const currency = forecast?.currency ?? budgets?.currency ?? "RUB";
+  if (!currentPhoneUpdate(ticket)) return;
+  const masked = areAmountsHidden();
+  if (!allowance || masked) await writePhoneUpdate(ticket, () => updateWidget("••••", ""));
+  const currency = forecast?.currency ?? budgets?.currency ?? settings?.currency ?? "RUB";
   const money = (value: number) => formatCurrency(value, currency);
 
   // Виджет — всегда: он на рабочем столе, только если человек его поставил.
-  if (allowance) {
-    await updateWidget(
+  if (allowance && !masked) {
+    await writePhoneUpdate(ticket, () => updateWidget(
       money(Math.max(allowance.leftToday, 0)),
       t("widget.note", {
         date: new Date().toLocaleDateString(locale === "en" ? "en-GB" : "ru-RU", {
@@ -77,12 +81,12 @@ export async function refreshPhoneReminders(): Promise<void> {
           month: "short"
         })
       })
-    );
+    ));
   }
 
-  if (!settings || ticket !== revision || (payments && (!forecast || !budgets || !accounts)) || (evening && !todays)) return;
+  if (!settings || !currentPhoneUpdate(ticket) || (payments && (!forecast || !budgets || !accounts)) || (evening && !todays)) return;
   if (!payments && !evening) {
-    await cancelReminders();
+    await writePhoneUpdate(ticket, cancelReminders);
     return;
   }
 
@@ -128,7 +132,7 @@ export async function refreshPhoneReminders(): Promise<void> {
     t
   });
   if (items.length === 0) {
-    await cancelReminders();
+    await writePhoneUpdate(ticket, cancelReminders);
     return;
   }
   const neutral = areAmountsHidden() || readMine("reminder-details") !== "1";
@@ -137,8 +141,10 @@ export async function refreshPhoneReminders(): Promise<void> {
     body: locale === "en" ? "Open the app to review reminders" : "Откройте приложение, чтобы проверить напоминания"
   })) : items;
   const granted = await askNotifications();
-  if (revision !== ticket) return;
-  if (!granted || !(await scheduleReminders(safe))) {
+  if (!currentPhoneUpdate(ticket)) return;
+  const scheduled = granted && await writePhoneUpdate(ticket, () => scheduleReminders(safe));
+  if (!currentPhoneUpdate(ticket)) return;
+  if (!scheduled) {
     if (!warned) toast.warning(locale === "en" ? "Reminders unavailable. Check notification settings." : "Напоминания недоступны. Проверьте разрешение и канал уведомлений.");
     warned = true;
     return;
@@ -156,6 +162,7 @@ export async function refreshPhoneReminders(): Promise<void> {
 export function PhoneReminders() {
   useEffect(() => {
     if (!isAndroidShell()) return;
+    resumePhoneUpdates();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const soon = (delay: number) => {
       if (timer) clearTimeout(timer);
@@ -169,7 +176,7 @@ export function PhoneReminders() {
       hidden = areAmountsHidden();
       // The launcher keeps the previous text even after the app is closed.
       // Mask it immediately, even if a fresh balance cannot be read.
-      if (hidden) { revision++; void cancelReminders(); void updateWidget("••••", ""); }
+      if (hidden) void protectPhone("privacy");
       soon(0);
     };
     window.addEventListener(PREFERENCES_CHANGED, privacyChanged);
@@ -178,7 +185,7 @@ export function PhoneReminders() {
     };
     document.addEventListener("visibilitychange", back);
     return () => {
-      revision++;
+      void protectPhone("lock");
       stop();
       window.removeEventListener(PREFERENCES_CHANGED, privacyChanged);
       document.removeEventListener("visibilitychange", back);

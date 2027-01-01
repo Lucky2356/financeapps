@@ -31,6 +31,10 @@ export async function scheduleReminders(items: readonly ReminderItem[]): Promise
   return result?.scheduled === true;
 }
 
+export async function redactReminders(): Promise<void> {
+  await call("notify_redact");
+}
+
 export async function cancelReminders(): Promise<void> {
   await call("notify_cancel_all");
 }

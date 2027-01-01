@@ -251,6 +251,12 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
+  fun notifyRedact(invoke: Invoke) {
+    Reminders.redact(activity)
+    invoke.resolve()
+  }
+
+  @Command
   fun notifyCancelAll(invoke: Invoke) {
     Reminders.cancelAll(activity)
     invoke.resolve()

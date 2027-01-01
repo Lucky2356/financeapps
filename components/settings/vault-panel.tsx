@@ -2,6 +2,7 @@
 
 // Замок в настройках: чем открывается эта книга и что с этим можно сделать.
 
+import { protectPhone } from "@/lib/platform/phone-privacy";
 import { readMine, writeMine } from "@/lib/storage/mine";
 import { isAndroidShell } from "@/lib/platform/device";
 import { Fingerprint, Lock, LockOpen } from "lucide-react";
@@ -270,6 +271,7 @@ export function VaultPanel() {
           </label>
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" defaultChecked={readMine("reminder-details") === "1"} onChange={event => {
+              if (!event.target.checked) void protectPhone("privacy");
               writeMine("reminder-details", event.target.checked ? "1" : "0");
               void import("@/components/phone-reminders").then(m => m.refreshPhoneReminders()).catch(() => toast.error(t("set.saveError")));
             }}/>
