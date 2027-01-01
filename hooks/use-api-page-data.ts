@@ -83,13 +83,17 @@ export function useApiPageData<T>(initialData: T, path: string): PageData<T> {
     setFailed(false);
   }
 
+  const latestRead = useRef({ sequence: 0 });
   const load = useCallback(async () => {
+    const ticket = ++latestRead.current.sequence;
     try {
       // Путь проверен сигнатурой выше; здесь он уже просто строка.
       const next = (await apiClient.get(path as ReadPath)) as T;
+      if (ticket !== latestRead.current.sequence) return null;
       writePageData(path, next);
       return { next, failed: false };
     } catch {
+      if (ticket !== latestRead.current.sequence) return null;
       const cached = readPageData<T>(path);
       return { next: cached ?? initialDataRef.current, failed: cached === undefined };
     }
@@ -97,16 +101,18 @@ export function useApiPageData<T>(initialData: T, path: string): PageData<T> {
 
   const reload = useCallback(async () => {
     const result = await load();
+    if (!result) return;
     setFailed(result.failed);
     setData(result.next);
     setReady(true);
   }, [load]);
 
   useEffect(() => {
+    const reads = latestRead.current;
     let cancelled = false;
     void (async () => {
       const result = await load();
-      if (cancelled) return;
+      if (cancelled || !result) return;
       setFailed(result.failed);
       setData(result.next);
       // И после неудачного чтения тоже: заглушка навсегда хуже честной
@@ -115,6 +121,7 @@ export function useApiPageData<T>(initialData: T, path: string): PageData<T> {
     })();
     return () => {
       cancelled = true;
+      reads.sequence++;
     };
   }, [load]);
 

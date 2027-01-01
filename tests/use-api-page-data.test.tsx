@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 async function loadHook(get = vi.fn()) {
@@ -13,11 +13,23 @@ async function loadHook(get = vi.fn()) {
   const useApiPageData = mod.useApiPageData as unknown as <T>(
     initialData: T,
     path: string
-  ) => { data: T; ready: boolean };
+  ) => { data: T; ready: boolean; reload: () => Promise<void> };
   return { useApiPageData, get, cache };
 }
 
 describe("useApiPageData", () => {
+  it("ignores an older response after a newer read populated the screen and cache", async () => {
+    let finish!: (value: string) => void;
+    const slow = new Promise<string>(resolve => { finish = resolve; });
+    const get = vi.fn().mockReturnValueOnce(slow).mockResolvedValue("current");
+    const { useApiPageData, cache } = await loadHook(get);
+    const { result } = renderHook(() => useApiPageData("", "/sheet"));
+    await act(async () => { await result.current.reload(); });
+    await act(async () => { finish("old"); await slow; });
+    expect(result.current.data).toBe("current");
+    expect(cache.readPageData("/sheet")).toBe("current");
+  });
+
   afterEach(() => {
     vi.doUnmock("@/lib/api/client");
     vi.resetModules();

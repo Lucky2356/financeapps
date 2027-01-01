@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -42,9 +42,11 @@ export function useSheetData({
 
   // Правки видны сразу, а в книгу уходят следом — ждать ответа на каждую
   // клетку в таблице на 20 столбцов было бы мучением.
+  const pendingWrites = useRef(0);
   const [sheet, setSheet] = useState<SheetPageData>(loaded);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // A previous write can broadcast an intermediate snapshot during rapid undo.
+    if (pendingWrites.current) return;
     setSheet(loaded);
   }, [loaded]);
 
@@ -94,6 +96,7 @@ export function useSheetData({
         }));
         setUndo((stack) => [...stack.slice(-49), before]);
       }
+      pendingWrites.current++;
       setSheet((was) => {
         let cells = was.cells;
         let months = was.months;
@@ -112,7 +115,8 @@ export function useSheetData({
         setUndo([]);
         setRedo([]);
         toast.error((cause as Error).message);
-        await reload();
+      } finally {
+        if (--pendingWrites.current === 0) await reload();
       }
     },
     [sheet.cells, reload, sheetId]
