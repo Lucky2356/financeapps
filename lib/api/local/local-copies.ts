@@ -14,7 +14,7 @@ import {
   profileList,
   profileStateKey
 } from "@/lib/api/local/profiles";
-import { createBlankState, migrateLocalState, standardCategoriesFrom } from "@/lib/api/local/state";
+import { createInitialState, createBlankState, migrateLocalState, standardCategoriesFrom } from "@/lib/api/local/state";
 import type { StoreContext } from "@/lib/api/local/store-context";
 import { apiText } from "@/lib/i18n/api-text";
 import { dataText } from "@/lib/i18n/data-text";
@@ -194,9 +194,14 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
   const states: Record<string, unknown> = {};
   for (const id of ids) {
     const existing = await ctx.storage.getItem<unknown>(profileStateKey(id));
-    if (existing) states[id] = existing;
+    states[id] = existing ?? createInitialState();
   }
-  await ctx.storage.setItem<BeforeClearStored>(BEFORE_CLEAR_KEY, {
+  const previous = await beforeClearCopy(ctx);
+  // A second click while the book is still blank must not replace the only recovery copy.
+  const blank = list.profiles.length === 1 && list.activeProfileId === DEFAULT_PROFILE.id &&
+    JSON.stringify(states[DEFAULT_PROFILE.id]) ===
+      JSON.stringify(createBlankState(standardCategoriesFrom(states[DEFAULT_PROFILE.id])));
+  if (!previous || !blank) await ctx.storage.setItem<BeforeClearStored>(BEFORE_CLEAR_KEY, {
     savedAt: new Date().toISOString(),
     list,
     states
@@ -229,6 +234,7 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
   for (const key of await ctx.storage.keys()) {
     if (
       key === LEGACY_STATE_KEY ||
+      (key.startsWith("assistant:") && key.endsWith(":device")) ||
       key.endsWith(PRE_UPGRADE_SUFFIX) ||
       key.endsWith(RESCUE_SUFFIX) ||
       // Ежедневные копии — тоже данные целиком. Отменить очистку можно и
@@ -274,7 +280,12 @@ function prepareProfiles(stored: LocalCopyStored) {
       !stored.states || typeof stored.states !== "object" || Array.isArray(stored.states)) {
     throw new Error(apiText("api.copy.partlyUnreadable"));
   }
-  const ids = new Set([...stored.list.profiles.map((profile) => profile.id), DEFAULT_PROFILE.id]);
+  const ids = new Set(stored.list.profiles.map(profile => profile.id));
+  if (ids.size !== stored.list.profiles.length ||
+      stored.list.profiles.some(profile => !profile.id || !Object.hasOwn(stored.states, profile.id))) {
+    throw new Error(apiText("api.copy.partlyUnreadable"));
+  }
+  ids.add(DEFAULT_PROFILE.id);
   return Object.entries(stored.states).map(([profileId, raw]) => {
     const readable = readableState(raw);
     if (!ids.has(profileId) || !readable) throw new Error(apiText("api.copy.partlyUnreadable"));
@@ -293,16 +304,7 @@ export async function undoClear(ctx: StoreContext): Promise<void> {
   }
   const stored = (await ctx.storage.getItem<BeforeClearStored>(BEFORE_CLEAR_KEY))!;
   const profiles = prepareProfiles(stored);
-  for (const { profileId, state } of profiles) {
-    await ctx.storage.setItem(PROFILE_LIST_KEY, {
-      ...stored.list,
-      activeProfileId: profileId
-    } satisfies ProfileList);
-    ctx.invalidateStateCache();
-    await ctx.save(state, { stamp: false });
-  }
-  await ctx.storage.setItem(PROFILE_LIST_KEY, stored.list);
-  ctx.invalidateStateCache();
+  await applyProfiles(ctx, stored.list, profiles, true);
   await ctx.storage.removeItem(BEFORE_CLEAR_KEY);
 }
 
@@ -328,9 +330,9 @@ export async function takeLocalCopy(
   let operations = 0;
   for (const id of ids) {
     const existing = await ctx.storage.getItem<unknown>(profileStateKey(id));
-    if (!existing) continue;
-    states[id] = existing;
-    const rows = (existing as { transactions?: unknown }).transactions;
+    if (!existing && !list.profiles.some(p => p.id === id)) continue;
+    states[id] = existing ?? createInitialState();
+    const rows = (states[id] as { transactions?: unknown }).transactions;
     if (Array.isArray(rows)) operations += rows.length;
   }
 
@@ -383,18 +385,7 @@ export async function restoreLocalCopy(ctx: StoreContext, id: string): Promise<v
   if (!stored?.states) throw new Error(apiText("api.backup.noSuchCopy"));
   const profiles = prepareProfiles(stored);
   await takeLocalCopy(ctx, "before-restore");
-  for (const { profileId, state } of profiles) {
-    await ctx.storage.setItem(PROFILE_LIST_KEY, {
-      ...stored.list,
-      activeProfileId: profileId
-    } satisfies ProfileList);
-    ctx.invalidateStateCache();
-    // С новой отметкой: возвращённое — это правка, сделанная сейчас, и на
-    // других устройствах она обязана перевесить то, что было после копии.
-    await ctx.save(state);
-  }
-  await ctx.storage.setItem(PROFILE_LIST_KEY, stored.list);
-  ctx.invalidateStateCache();
+  await applyProfiles(ctx, stored.list, profiles, false);
 }
 
 /**
@@ -418,5 +409,48 @@ export async function pruneKeptPhotos(ctx: StoreContext) {
     }
   } catch {
     /* подметём в следующий раз */
+  }
+}
+
+// The journal uses the same encrypted adapter as local snapshots and is excluded
+// from replication. Its deletion commits a complete multi-profile restore.
+const RESTORE_JOURNAL = "restore-in-progress:device";
+type Journal = { list: ProfileList; previous: Array<{ id: string; value: unknown }> };
+
+export async function recoverInterruptedRestore(ctx: StoreContext) {
+  const marker = await ctx.storage.getItem<Journal>(RESTORE_JOURNAL);
+  if (!marker) return;
+  for (const { id, value } of marker.previous) {
+    if (value == null) await ctx.storage.removeItem(profileStateKey(id));
+    else await ctx.storage.setItem(profileStateKey(id), value);
+  }
+  await ctx.storage.setItem(PROFILE_LIST_KEY, marker.list);
+  ctx.invalidateStateCache();
+  await ctx.storage.removeItem(RESTORE_JOURNAL);
+}
+
+async function applyProfiles(
+  ctx: StoreContext,
+  list: ProfileList,
+  profiles: ReturnType<typeof prepareProfiles>,
+  undo: boolean
+) {
+  const previous: Journal["previous"] = [];
+  for (const { profileId } of profiles) {
+    previous.push({ id: profileId, value: await ctx.storage.getItem(profileStateKey(profileId)) });
+  }
+  await ctx.storage.setItem<Journal>(RESTORE_JOURNAL, { list: await profileList(ctx), previous });
+  try {
+    for (const { profileId, state } of profiles) {
+      await ctx.storage.setItem(PROFILE_LIST_KEY, { ...list, activeProfileId: profileId });
+      ctx.invalidateStateCache();
+      await ctx.save(state, { stamp: !undo });
+    }
+    await ctx.storage.setItem(PROFILE_LIST_KEY, list);
+    ctx.invalidateStateCache();
+    await ctx.storage.removeItem(RESTORE_JOURNAL);
+  } catch (error) {
+    await recoverInterruptedRestore(ctx);
+    throw error;
   }
 }

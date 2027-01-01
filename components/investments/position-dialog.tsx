@@ -75,6 +75,8 @@ export function PositionDialog({
   // Pre-filled with whatever the position is filed under today; the list also
   // carries that value when it came from somewhere else (a bond, a fund), so
   // opening the dialog never silently reclassifies a holding.
+  const [quantityDraft, setQuantityDraft] = useState(String(position?.quantity ?? ""));
+  const [priceDraft, setPriceDraft] = useState(String(position?.averageBuyPrice ?? ""));
   const [sector, setSector] = useState(position?.sector ?? "");
   const sectorOptions = [...new Set([...(sector ? [sector] : []), ...MARKET_SECTORS])];
 
@@ -257,7 +259,7 @@ export function PositionDialog({
                 min="0"
                 step="0.000001"
                 inputMode="decimal"
-                defaultValue={position?.quantity ?? ""}
+                value={quantityDraft} onChange={event => setQuantityDraft(event.target.value)}
                 required
               />
             </div>
@@ -272,7 +274,7 @@ export function PositionDialog({
                 min="0"
                 step="0.0001"
                 inputMode="decimal"
-                defaultValue={position?.averageBuyPrice ?? ""}
+                value={priceDraft} onChange={event => setPriceDraft(event.target.value)}
                 required
               />
             </div>

@@ -153,6 +153,14 @@ export function ImportExportPanel({
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [mapping, setMapping] = useState<CsvColumnMapping>(emptyMapping);
+  const [importPending, setImportPending] = useState(false);
+  const [exportPending, setExportPending] = useState(false);
+  const [fromDay, setFromDay] = useState("");
+  const [toDay, setToDay] = useState("");
+  const [anonymous, setAnonymous] = useState(false);
+  const exportRows = useMemo(() => !fromDay && !toDay ? transactionData.transactions :
+    transactionData.transactions.filter(row => (!fromDay || row.date.slice(0,10) >= fromDay) && (!toDay || row.date.slice(0,10) <= toDay)),
+    [fromDay, toDay, transactionData.transactions]);
   const [restorePending, setRestorePending] = useState(false);
   const [preUpgrade, setPreUpgrade] = useState<PreUpgradeBackup | null>(null);
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
@@ -202,21 +210,35 @@ export function ImportExportPanel({
     if (parsed.fields.length > 0) setImportStep(2);
   }
 
-  async function exportCsv() {
-    const content = new ExportService().transactionsToCsv(
-      transactionData.transactions,
-      pageData.accounts
-    );
-    await fileSystem.saveTextFile("transactions-export.csv", content, "text/csv;charset=utf-8");
-  }
-
-  async function exportJson() {
-    const content = new ExportService().transactionsToJson(transactionData.transactions);
-    await fileSystem.saveTextFile(
-      "transactions-export.json",
-      content,
-      "application/json;charset=utf-8"
-    );
+  async function exportLedger(csv: boolean) {
+    if (exportPending || !exportRows.length) return;
+    setExportPending(true);
+    try {
+      const service = new ExportService();
+      const parts: string[] = [];
+      const batch = 2500;
+      for (let start = 0; start < exportRows.length; start += batch) {
+        const chunk = exportRows.slice(start, start + batch);
+        if (csv) {
+          const content = service.transactionsToCsv(anonymous ? chunk.map(row => ({
+            ...row, account: { ...row.account, label: "" }, category: { ...row.category, label: "" }, description: ""
+          })) : chunk, pageData.accounts);
+          parts.push(start ? content.slice(content.indexOf("\n") + 1) : content);
+        } else {
+          const content = JSON.stringify(anonymous ? chunk.map(row => ({
+            date: row.date.slice(0,10), amount: row.amount, type: row.type, currency: row.accountCurrency ?? pageData.currency
+          })) : chunk);
+          parts.push(content.slice(1,-1));
+        }
+        if (start + batch < exportRows.length) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      const result = csv ? parts.join("\r\n") :
+        '{"exportedAt":"' + new Date().toISOString() + '","transactions":[' + parts.join(",") + ']}';
+      await fileSystem.saveTextFile("transactions-export." + (csv ? "csv" : "json"), result,
+        csv ? "text/csv;charset=utf-8" : "application/json;charset=utf-8");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("imp.toast.backupError"));
+    } finally { setExportPending(false); }
   }
 
   async function downloadTemplate() {
@@ -252,11 +274,13 @@ export function ImportExportPanel({
     try {
       const backup = await apiClient.get("/backup");
       const stamp = todayDay();
-      await fileSystem.saveTextFile(
+      const saved = await fileSystem.saveTextFile(
         `financial-assistant-backup-${stamp}.json`,
         await backupFileText(JSON.stringify(backup, null, 2), password),
         "application/json;charset=utf-8"
       );
+      if (saved === false) return;
+      await apiClient.post("/backup/saved");
       toast.success(t("imp.toast.backupSaved"));
       setSaveTarget(null);
       await reloadReferences();
@@ -285,7 +309,7 @@ export function ImportExportPanel({
   async function exportPreUpgrade(password: string | null) {
     if (!preUpgrade) return;
     try {
-      await fileSystem.saveTextFile(
+      const saved = await fileSystem.saveTextFile(
         `financial-assistant-before-${preUpgrade.toVersion ?? "upgrade"}.json`,
         await backupFileText(
           JSON.stringify(
@@ -297,6 +321,7 @@ export function ImportExportPanel({
         ),
         "application/json;charset=utf-8"
       );
+      if (saved === false) return;
       toast.success(t("imp.toast.backupSaved"));
       setSaveTarget(null);
     } catch (error) {
@@ -311,10 +336,12 @@ export function ImportExportPanel({
   }
 
   async function pickBackupForRestore() {
-    const file = await fileSystem.pickTextFile(".json,application/json");
-    if (!file) return;
-
+    setRestorePayload(null);
+    setRestorePreview(null);
+    forgetLockedFile();
     try {
+      const file = await fileSystem.pickTextFile(".json,application/json");
+      if (!file) return;
       const parsed = JSON.parse(file.content) as unknown;
       forgetLockedFile();
       if (isEncryptedBackup(parsed)) {
@@ -375,10 +402,13 @@ export function ImportExportPanel({
 
   async function submitImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (importPending) return;
     const rowsToImport =
       skipDuplicates && duplicateIndices.size > 0
         ? rows.filter((_, index) => !duplicateIndices.has(index))
         : rows;
+    if (!rowsToImport.length) return;
+    setImportPending(true);
     const payload = {
       rows: JSON.stringify(rowsToImport),
       ...mapping
@@ -401,7 +431,7 @@ export function ImportExportPanel({
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("imp.toast.importError"));
-    }
+    } finally { setImportPending(false); }
   }
 
   async function undoLastImport() {
@@ -618,16 +648,24 @@ export function ImportExportPanel({
           {/* A copy is for this app; these two are for anything else — kept
                 quiet and on one line, because that is how often they are used. */}
           <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
-            <span className="text-muted-foreground">{t("imp.exportTitle")}</span>
-            <Button type="button" variant="ghost" size="sm" onClick={exportCsv}>
+            <span className="text-muted-foreground">{t("imp.exportTitle")} · {exportRows.length}</span>
+            <details className="w-full">
+              <summary className="cursor-pointer py-2">{locale === "en" ? "Period and privacy" : "Период и конфиденциальность"}</summary>
+              <div className="flex flex-wrap gap-3 py-2">
+                <label>{locale === "en" ? "From" : "С"} <input className="rounded border bg-background p-2" type="date" value={fromDay} max={toDay} onChange={e => setFromDay(e.target.value)}/></label>
+                <label>{locale === "en" ? "To" : "По"} <input className="rounded border bg-background p-2" type="date" value={toDay} min={fromDay} onChange={e => setToDay(e.target.value)}/></label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={anonymous} onChange={e => setAnonymous(e.target.checked)}/>{locale === "en" ? "Omit names and descriptions" : "Без названий и описаний"}</label>
+              </div>
+            </details>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void exportLedger(true)} disabled={exportPending || !exportRows.length}>
               <Download className="size-4" />
               CSV
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={exportJson}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void exportLedger(false)} disabled={exportPending || !exportRows.length}>
               <FileJson className="size-4" />
               JSON
             </Button>
-            <span className="text-xs text-muted-foreground">{t("imp.exportHint")}</span>
+            <span className="text-xs text-muted-foreground">{anonymous ? (locale === "en" ? "Dates and amounts remain visible." : "Даты и суммы останутся видны.") : t("imp.exportHint")}</span>
           </div>
         </CardContent>
       </Card>
@@ -697,7 +735,7 @@ export function ImportExportPanel({
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={pickCsv}
+                  onClick={() => void pickCsv().catch(error => toast.error(error instanceof Error ? error.message : t("imp.toast.importError")))}
                   className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/10"
                 >
                   <Upload className="size-8 text-primary" />
@@ -910,9 +948,9 @@ export function ImportExportPanel({
                   </div>
                 </div>
                 {validation.warnings.length > 0 && (
-                  <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-                    {validation.warnings.slice(0, 5).map((w) => (
-                      <li key={w} className="truncate">
+                  <ul className="mt-3 max-h-48 overflow-auto space-y-1 text-sm text-muted-foreground">
+                    {validation.warnings.map((w, index) => (
+                      <li key={index} className="break-words">
                         · {w}
                       </li>
                     ))}
@@ -939,7 +977,7 @@ export function ImportExportPanel({
               <ResponsiveTable
                 rows={rows.slice(0, 6).map((row, index) => ({ row, index }))}
                 rowKey={({ index }) => String(index)}
-                columns={fields.slice(0, 5).map((f, order) => ({
+                columns={[...new Set([...Object.values(mapping).filter((f): f is string => !!f && fields.includes(f)), ...fields.slice(0, 5)])].map((f, order) => ({
                   header: f,
                   primary: order === 0,
                   className: "whitespace-nowrap",
@@ -962,7 +1000,7 @@ export function ImportExportPanel({
                 <Button type="button" variant="outline" onClick={() => setImportStep(2)}>
                   {t("ob.back")}
                 </Button>
-                <Button type="submit" disabled={validation.validRows === 0}>
+                <Button type="submit" disabled={importPending || validation.validRows <= (skipDuplicates ? duplicateIndices.size : 0)}>
                   <Upload className="size-4" />
                   {t("imp.importBtn", {
                     n: skipDuplicates

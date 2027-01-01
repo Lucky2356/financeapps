@@ -22,17 +22,38 @@ export async function pickSyncFolder(): Promise<string | null> {
 }
 
 // Encrypts the current local state and writes it to the sync folder.
-export async function pushToFolder(folder: string, passphrase: string): Promise<void> {
+type ConfirmSnapshot = (date: string | null) => Promise<boolean>;
+
+async function currentSnapshot(folder: string) {
+  try {
+    return await readSyncFile(folder);
+  } catch (error) {
+    if (String(error) === "SYNC_FILE_MISSING") return null;
+    throw error;
+  }
+}
+
+export async function pushToFolder(folder: string, passphrase: string, confirm?: ConfirmSnapshot): Promise<boolean> {
+  const initial = confirm ? await currentSnapshot(folder) : null;
+  if (confirm && initial !== null) {
+    const { exportedAt, backup } = JSON.parse(await decryptString(initial, passphrase));
+    if (!backup) throw new Error(apiText("api.folder.empty"));
+    if (!(await confirm(exportedAt ?? null))) return false;
+  }
   const backup = await apiClient.get("/backup");
   const payload = JSON.stringify({ exportedAt: new Date().toISOString(), backup });
   const encrypted = await encryptString(payload, passphrase);
+  if (confirm && (await currentSnapshot(folder)) !== initial) {
+    throw new Error(apiText("sync.folderChanged"));
+  }
   await writeSyncFile(folder, encrypted);
+  return true;
 }
 
-export type PullResult = { exportedAt: string | null };
+export type PullResult = { exportedAt: string | null; cancelled?: boolean };
 
 // Reads and decrypts the snapshot from the sync folder and restores it locally.
-export async function pullFromFolder(folder: string, passphrase: string): Promise<PullResult> {
+export async function pullFromFolder(folder: string, passphrase: string, confirm?: ConfirmSnapshot): Promise<PullResult> {
   let encrypted: string;
   try {
     encrypted = await readSyncFile(folder);
@@ -42,6 +63,9 @@ export async function pullFromFolder(folder: string, passphrase: string): Promis
   const decoded = await decryptString(encrypted, passphrase);
   const parsed = JSON.parse(decoded) as { exportedAt?: string; backup?: unknown };
   if (!parsed.backup) throw new Error(apiText("api.folder.empty"));
+  if (confirm && !(await confirm(parsed.exportedAt ?? null))) {
+    return { exportedAt: parsed.exportedAt ?? null, cancelled: true };
+  }
   // /backup reads the document from the `backup` field of the request body —
   // the same shape the restore button sends. Posting the bare document made
   // every pull fail with «Файл не похож на резервную копию…».

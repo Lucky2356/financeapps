@@ -12,7 +12,7 @@ import { addBooked, percent, roundMoney } from "@/lib/utils";
 import { translate } from "@/lib/i18n/catalog";
 import { getClientLocale } from "@/lib/i18n/client-locale";
 import { intlLocale } from "@/lib/i18n/display-locale";
-import { CashflowForecastService } from "@/services/CashflowForecastService";
+import { CashflowForecastService, liquidAccountTypes } from "@/services/CashflowForecastService";
 import { categoryBreakdown, topCategories } from "@/lib/categories/breakdown";
 import { pickBestWorstMonth } from "@/lib/analytics/best-month";
 import { paymentAmount } from "@/lib/debts/auto-pay";
@@ -29,7 +29,7 @@ import { computeDailyAllowance, type Allowance } from "@/lib/analytics/daily-all
 import type { DashboardData, TransactionRow } from "@/types/finance";
 import type { WhatIfBase } from "@/lib/whatif/simulate";
 import { type LocalState, recomputeLiability, monthStart } from "@/lib/api/local/state";
-import { debtInBase, ratesOf, sumInBase } from "@/lib/api/local/money";
+import { ratesOf, sumInBase } from "@/lib/api/local/money";
 import { budgetRows } from "@/lib/api/local/budgets";
 import { goalsPage } from "@/lib/api/local/goals";
 import { recurringPage } from "@/lib/api/local/recurring";
@@ -72,9 +72,8 @@ export function forecastPage(state: LocalState): ForecastPageData {
       recurringTransactions: schedule.recurringTransactions,
       interestAccruals: schedule.interestAccruals,
       goals: goalsPage(state).goals,
-      // Долги — тоже в основной валюте, как счета выше и шаблоны (inBase):
-      // платёж 500 $ — это 45 000 ₽ расхода, а не 500.
-      liabilities: state.liabilities.map((item) => debtInBase(state, recomputeLiability(item)))
+      liabilities: state.liabilities.map(item => instalment(recomputeLiability(item), state.transactions)),
+      convertInstalment: (amount, currency) => convert(amount, currency, state.currency, rates)
     },
     getClientLocale()
   );
@@ -470,6 +469,11 @@ export function financeInput(state: LocalState, alreadyFiltered = false) {
  */
 export function whatIfBase(state: LocalState): WhatIfBase {
   const rows = countableRows(state.transactions, false);
+  const open = state.accounts.filter(a => !a.isArchived && liquidAccountTypes.has(a.type));
+  const accounts = new Set(open.map(a => a.id));
+  const recurring = state.recurringTransactions.filter(row =>
+    row.isActive && row.type === "EXPENSE" && accounts.has(row.account.id));
+  const scheduled = new Set(recurring.map(row => row.id));
   // Платежи по долгам с минимальным платежом идут ниже отдельной строкой.
   // Долг без него (кредитка, закрытый) платежом в месяц не считается — его
   // платежи остаются обычным расходом, иначе они пропали бы вовсе.
@@ -486,6 +490,9 @@ export function whatIfBase(state: LocalState): WhatIfBase {
     let expense = 0;
     for (const row of rows) {
       if (!keys.some((key) => row.date.startsWith(key))) continue;
+      // Posted regular expenses have already changed cash. Reserve their
+      // next actual due dates instead of adding another historical average.
+      if (row.recurringId && scheduled.has(row.recurringId)) continue;
       if (row.type === "INCOME") income = addBooked(income, row.amount);
       // Платёж по долгу — тоже расход, но платежи по долгам идут ниже
       // отдельной строкой (debtPayments): посчитать их и тут значило бы
@@ -506,7 +513,18 @@ export function whatIfBase(state: LocalState): WhatIfBase {
       .map(item => instalment(item, state.transactions, now)),
     now, (amount, item) => convert(amount, item.currency, state.currency, rates)
   );
-  const open = state.accounts.filter((account) => !account.isArchived);
+  const regular = Array<number>(13).fill(0);
+  if (recurring.length) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const end = new Date(now.getFullYear(), now.getMonth() + 13, 0);
+    const events = new CashflowForecastService().recurringEvents(recurring, today, end);
+    const offsets = new Map(regular.map((_, i) => [keyOf(i), i]));
+    for (const event of events) {
+      const i = offsets.get(event.date.slice(0, 7));
+      if (i !== undefined) regular[i] = addBooked(regular[i], event.amount);
+    }
+  }
+  const average = roundMoney(total.expense / keys.length);
   return {
     currency: state.currency,
     liquid: sumInBase(
@@ -518,7 +536,11 @@ export function whatIfBase(state: LocalState): WhatIfBase {
       open.filter((account) => account.type === "SAVINGS")
     ),
     avgIncome: roundMoney(total.income / keys.length),
-    avgExpense: roundMoney(total.expense / keys.length),
+    avgExpense: roundMoney(average + regular[0]),
+    ...(recurring.length ? {
+      expenseSchedule: regular.slice(0, 12).map(value => roundMoney(average + value)),
+      ongoingExpense: roundMoney(average + regular.slice(1).reduce((a,b) => a+b, 0) / 12)
+    } : {}),
     debtPayments: debtSchedule[0].amount,
     debtSchedule,
     cushionTarget: state.emergencyFundMonthsTarget,

@@ -8,6 +8,9 @@ export const privateKeys = new Set([
   "quick-add-draft",
   "tx-saved-filters",
   "bank-suggestions",
+  "quick-favorites",
+  "security-search-recent",
+  "bank-sources",
   "bank-handled",
   "bank-recorded",
   "loli-links"
@@ -95,7 +98,7 @@ export async function openExtras(
       /* storage unavailable */
     }
     if (old !== null) legacy.push(original);
-    const value = stored?.[key] ?? old;
+    const value = stored?.[key] ?? (key === "security-search-recent" ? null : old);
     if (typeof value === "string") s.values.set(key, value);
   }
   const expired =

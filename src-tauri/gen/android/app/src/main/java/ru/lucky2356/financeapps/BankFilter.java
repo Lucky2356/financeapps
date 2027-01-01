@@ -12,13 +12,18 @@ final class BankFilter {
     private static final Pattern RUB = pattern(
         "[0-9] *(?:₽|руб(?:лей|ля|ль)?(?![а-яё])|р\\.?(?![а-яё])|ru[br](?![a-z]))");
     private static final Pattern MOVEMENT = pattern(
-        "расход|покупк|оплат|списан|спис\\.|снятие|выдача налич|перевод|payment|purchase|debit|" +
+        "расход|плат[её]ж|внесение налич|покупк|оплат|списан|спис\\.|снятие|выдача налич|перевод|payment|purchase|debit|" +
         "зачислен|пополнен|поступлен|поступил|вам перевели|возврат|возвращ[её]н|к[еэ]шб[еэ]к|cashback|refund");
     private static final Pattern SECRET = pattern(
-        "код|парол|code|password|подтвердите|для подтверждения|никому не сообщ|" +
+        "(?<![а-яё])код(?![а-яё])|парол|code|password|подтвердите|для подтверждения|никому не (?:сообщ|говор|назыв|переда)|" +
+        "пин(?![а-яё])|пин[- ]?код|введите|не делитесь|для завершения|одноразов|подтверждени[ея] (?:покупки|операции)|" +
         "(?<![a-z])(?:otp|pin|cvv2?|cvc2?)(?![a-z])");
     private static final Pattern SPACE = Pattern.compile("[\\s\\p{Z}]+");
     private static final Pattern INVISIBLE = Pattern.compile("\\p{Cf}");
+
+    static boolean secret(String text) {
+        return SECRET.matcher(SPACE.matcher(INVISIBLE.matcher(text).replaceAll("")).replaceAll(" ")).find();
+    }
 
     static boolean accept(String title, String body) {
         // Never keep only a prefix omitting a trailing refusal or a secret warning.

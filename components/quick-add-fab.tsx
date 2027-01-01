@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { PaymentLink } from "@/components/debts/payment-link";
 
 import { useState } from "react";
@@ -131,6 +132,12 @@ export function QuickAddFab({
   const { betterCard, tripHere, limitNote } = useQuickAddHints(form);
   const { markRecorded, startOver, closing, closeWithDraft, failed, discardChanges } =
     useQuickAddDraft(form, preserveDraft || Boolean(suggestion));
+  const amountsHidden = useAmountsHidden();
+  function leaveEntry() {
+    suggestion?.keep?.({ type, amount, description, date, accountId, toAccountId, categoryId,
+      tags, entryCurrency: form.entryCurrency, rateOverride: form.rateOverride, splitParts });
+    void closeWithDraft();
+  }
   const blocked = closing || needsAccount || needsCategory;
   const [details, setMore] = useState<boolean | null>(null);
   if (!open && details !== null) setMore(null);
@@ -172,7 +179,7 @@ export function QuickAddFab({
 
       <Dialog open={open} onOpenChange={next => {
         if (next) setOpen(true);
-        else if (!busy) void closeWithDraft();
+        else if (!busy) leaveEntry();
       }}>
         <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] gap-3 max-sm:p-4">
           <DialogHeader>
@@ -407,10 +414,16 @@ export function QuickAddFab({
 
               </div>
 
+              {!amountsHidden && suggestion?.source && (
+                <details className="min-w-0 text-sm">
+                  <summary className="cursor-pointer py-3 text-primary">{t("bank.source")}</summary>
+                  <p className="rounded-lg bg-muted p-2 [overflow-wrap:anywhere]">{suggestion.source()}</p>
+                </details>
+              )}
               {suggestion?.review && (
                 <label className="flex min-h-11 items-center gap-3 rounded-xl border bg-muted/40 p-3 text-sm">
                   <input type="checkbox" required className="size-5 shrink-0 accent-primary"
-                    key={JSON.stringify([type, amount, accountId, toAccountId, sourceCurrency,
+                    key={JSON.stringify([type, amount, date, categoryId, accountId, toAccountId, sourceCurrency,
                       form.entryCurrency, form.rateOverride, splitParts])} />
                   {t("bank.confirm")}
                 </label>
@@ -443,7 +456,7 @@ export function QuickAddFab({
           ) : null}
           </div>
               <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
-                <Button type="button" variant="outline" disabled={busy || closing} onClick={() => void closeWithDraft()}>
+                <Button type="button" variant="outline" disabled={busy || closing} onClick={leaveEntry}>
                   {t(suggestion ? "bank.back" : failed ? "qa.draft.retry" : "tx.dialog.cancel")}
                 </Button>
                 <Button type="submit" form="quick-entry" disabled={busy || blocked} className="min-h-11 bg-primary text-primary-foreground hover:bg-primary/90">{busy ? t("ux.saving") : t("common.add")}</Button>

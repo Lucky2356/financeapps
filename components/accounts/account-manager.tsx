@@ -5,7 +5,7 @@ import { Archive, ArrowRightLeft, Edit2, Ellipsis, Plus, ReceiptText, Scale, Wal
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { earnsInterest, interestSchedule, totalInterest } from "@/lib/accounts/interest";
 import { depositOutlook } from "@/lib/accounts/deposits";
@@ -58,6 +58,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
     AccountsPageData["accounts"][number] | null
   >(null);
   const [query, setQuery] = useState("");
+  const actionOrigin = useRef<HTMLElement | null>(null);
   const [actions, setActions] = useState<AccountsPageData["accounts"][number] | null>(null);
   const [order, setOrder] = useState("default");
   const visible = pageData.accounts.filter(a =>
@@ -234,7 +235,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                               </Link>
                             </Button>
                             <Button type="button" variant="ghost" size="icon"
-                              onClick={() => setActions(account)} data-testid="account-actions"
+                              onClick={e => {actionOrigin.current = e.currentTarget; setActions(account);}} data-testid="account-actions"
                               title={t("common.actions")} aria-label={t("common.actions") + " · " + account.name}>
                               <Ellipsis className="size-4" />
                             </Button>
@@ -265,7 +266,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
                         </p>
                         <Button type="button" variant="ghost" size="icon"
                           className="size-11 shrink-0 text-muted-foreground"
-                          onClick={() => setActions(account)} data-testid="account-card-actions"
+                          onClick={e => {actionOrigin.current = e.currentTarget; setActions(account);}} data-testid="account-card-actions"
                           aria-label={t("common.actions") + " · " + account.name}>
                           <Ellipsis />
                         </Button>
@@ -300,7 +301,7 @@ export function AccountManager({ data }: { data: AccountsPageData }) {
       {/* Single controlled dialog for editing any account */}
       <Dialog open={actions !== null} onOpenChange={open => !open && setActions(null)}>
         {actions && (
-          <DialogContent className="max-w-sm gap-2">
+          <DialogContent className="max-w-sm gap-2" onCloseAutoFocus={e => {if (actionOrigin.current?.isConnected) {e.preventDefault(); actionOrigin.current.focus();}}}>
             <DialogHeader><DialogTitle>{actions.name}</DialogTitle></DialogHeader>
             <Button className="min-h-12 justify-start" variant="ghost" data-testid="reconcile-open"
               onClick={() => {setActions(null); setReconciling(actions);}}>

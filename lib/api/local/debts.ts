@@ -157,7 +157,7 @@ export function payDebt(state: LocalState, body: unknown) {
   // именно: удаление переплаты вернёт долгу эту долю, а не всю сумму.
   const applied = roundMoney(Math.min(amount, Math.max(liability.balance, 0)));
   const balance = Math.max(0, roundMoney(liability.balance - applied));
-  recordDebtApplied(state, tx.id, applied);
+  recordDebtApplied(state, tx.id, applied, amount);
   // Заплатили в этом месяце — автоплатёж второй раз не спишет.
   const month = tx.date.slice(0, 7);
   state.liabilities = state.liabilities.map((item) =>

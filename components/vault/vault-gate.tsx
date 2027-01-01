@@ -13,7 +13,7 @@ import { VaultChangeWatch } from "@/components/sync/vault-change-watch";
 import { FirstRun } from "@/components/vault/first-run";
 import { ONBOARDING_STORAGE_KEY } from "@/lib/onboarding";
 import { openExtras, closeExtras } from "@/lib/storage/private-extras";
-import { writeMine, currentWho, mineKey } from "@/lib/storage/mine";
+import { readMine, writeMine, currentWho, mineKey } from "@/lib/storage/mine";
 import { APP_VERSION } from "@/lib/constants";
 import { WHATS_NEW_KEY } from "@/lib/whats-new/seen";
 import { UnlockScreen } from "@/components/vault/unlock-screen";
@@ -128,6 +128,43 @@ export function VaultGate({ children }: { children: React.ReactNode }) {
   // Пока неизвестно — пусто. Не «приложение», не «замок»: показать приложение и
   // через миг сменить его на замок значит мигнуть человеку в лицо, а показать
   // замок тому, у кого его нет, — напугать на ровном месте.
+  useEffect(() => {
+    if (phase !== "open") return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let deadline = 0;
+    let active = true;
+    let locking = false;
+    async function lock() {
+      if (!active || locking) return;
+      locking = true;
+      try {
+        if (await accountService.hasPassword() && active) {
+          await accountService.lock();
+          announceVaultChanged();
+        }
+      } finally { locking = false; }
+    }
+    function reset() {
+      if (timer) clearTimeout(timer);
+      const minutes = Number(readMine("idle-lock"));
+      deadline = minutes > 0 ? Date.now() + minutes * 60000 : 0;
+      if (deadline) timer = setTimeout(() => void lock(), minutes * 60000);
+    }
+    function visibility() {
+      if ((document.hidden && readMine("idle-lock") === "-1") || (deadline && Date.now() >= deadline)) void lock();
+    }
+    const events = ["pointerdown", "keydown", "wheel", "idle-lock-change"];
+    events.forEach(name => window.addEventListener(name, reset, { passive: true }));
+    document.addEventListener("visibilitychange", visibility);
+    reset();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      events.forEach(name => window.removeEventListener(name, reset));
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [phase]);
+
   if (phase === "error")
     return (
       <div role="alert" className="p-6">

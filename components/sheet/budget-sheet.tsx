@@ -16,6 +16,7 @@
 // правится в окне: в клетку шириной в палец формулу не напечатать.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { checkText } from "./check-text";
 import { Button } from "@/components/ui/button";
 
@@ -66,6 +67,7 @@ export function BudgetSheet({ sheetId = "main" }: { sheetId?: string }) {
     reloadRefs,
     computed,
     categories,
+    currency,
     categoryById,
     facts,
     save,
@@ -124,7 +126,8 @@ export function BudgetSheet({ sheetId = "main" }: { sheetId?: string }) {
   }, [helpOpen, hasColumns]);
 
   const { t } = useI18n();
-  const money = (value: number) => formatCurrency(Math.round(value), "RUB");
+  const masked = useAmountsHidden();
+  const money = (value: number) => currency ? formatCurrency(value, currency) : plain(value);
   const plain = (value: number) =>
     value.toLocaleString(locale === "en" ? "en-GB" : "ru-RU", { maximumFractionDigits: 2 });
 
@@ -190,6 +193,7 @@ export function BudgetSheet({ sheetId = "main" }: { sheetId?: string }) {
 
   // ── Вид ─────────────────────────────────────────────────────────────────
 
+  if (masked) return <p className="p-5 text-center text-muted-foreground" role="status">{locale === "en" ? "Budget hidden. Show amounts to view and edit it." : "Бюджет скрыт. Включите показ сумм, чтобы работать с таблицей."}</p>;
   if (sheet.columns.length === 0) {
     return (
       <SheetEmpty

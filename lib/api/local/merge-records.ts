@@ -3,6 +3,8 @@
 // (mergeBackup, mergeProfiles), здесь только сличение и склейка строк.
 // Вынесено из LocalApiClient.
 
+import { MergeBlockedError } from "@/lib/sync/merge-blocked";
+import { getClientLocale } from "@/lib/i18n/client-locale";
 import { checkMoneyMerge } from "@/lib/sync/check-money-merge";
 import { id } from "@/lib/api/local/helpers";
 import { applyDebtPayment } from "@/lib/api/local/ledger";
@@ -95,6 +97,15 @@ function addRows<T>(
  */
 export function mergeRecords(state: LocalState, incoming: LocalState): number {
   checkMoneyMerge(null, state, incoming);
+  const existingRows = new Map(state.transactions.map(row => [row.id, row]));
+  for (const row of incoming.transactions) {
+    const local = existingRows.get(row.id);
+    if (local && (local.transferId ?? null) !== (row.transferId ?? null)) {
+      throw new MergeBlockedError(getClientLocale() === "en"
+        ? "Transfer links disagree. Both copies kept. Match both sides of the transfer before merging."
+        : "Связи перевода расходятся. Обе копии сохранены. Проверьте обе стороны перевода до объединения.");
+    }
+  }
   const tally: Tally = { added: 0 };
   const here = whatIsHere(state);
 
@@ -429,7 +440,11 @@ function mergeSheets(
   }
   const hasRow = (sheetId: string) => (state.sheets ?? []).some((row) => row.id === sheetId);
 
-  for (const tab of listSheets(incoming)) {
+  const tabs = listSheets(incoming);
+  const free = new Set(tabs.filter(tab => tab.kind === "free").map(tab => tab.id));
+  if (free.size) state.freeCells = addRows(tally, state.freeCells ?? [],
+    (incoming.freeCells ?? []).filter(cell => free.has(cell.sheetId)), cell => cell.id);
+  for (const tab of tabs) {
     const row = (incoming.sheets ?? []).find((item) => item.id === tab.id);
 
     if (tab.kind === "free") {
@@ -437,12 +452,6 @@ function mergeSheets(
         state.sheets = [...(state.sheets ?? []), row];
         tally.added += 1;
       }
-      state.freeCells = addRows(
-        tally,
-        state.freeCells ?? [],
-        (incoming.freeCells ?? []).filter((cell) => cell.sheetId === tab.id),
-        (cell) => cell.id
-      );
       continue;
     }
 

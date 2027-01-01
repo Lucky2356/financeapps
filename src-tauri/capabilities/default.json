@@ -10,6 +10,7 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "fs:allow-read-file",
+    "fs:allow-stat",
     "fs:allow-write-text-file",
     "window-state:allow-restore-state",
     "window-state:allow-save-window-state",

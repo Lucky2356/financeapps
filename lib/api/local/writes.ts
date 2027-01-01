@@ -1,4 +1,5 @@
 import { importCsvRows, undoLastImport } from "@/lib/api/local/statement-import";
+import { isoDay } from "@/lib/net-worth-snapshots";
 // Таблицы записей и удалений: путь → обработчик. Здесь те, что меняют только
 // документ: обработчик правит переданный ему `state` и возвращает ответ, а
 // сохраняет документ LocalApiClient — один раз, после обработчика, и только
@@ -356,7 +357,8 @@ function byId(remove: (state: LocalState, itemId: string, request: DeleteRequest
 export const STATE_DELETES = {
   "/accounts": byId((state, itemId) => {
     state.accounts = state.accounts.map((account) =>
-      account.id === itemId ? { ...account, isArchived: true } : account
+      account.id === itemId && !account.isArchived
+        ? { ...account, isArchived: true, archivedOn: isoDay(new Date()) } : account
     );
   }),
   "/transactions": ({ state, searchParams, itemId }) => {

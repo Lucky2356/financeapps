@@ -7,7 +7,7 @@
 
 import { BellRing, Pencil, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useAmountsHidden } from "@/components/amounts-toggle";
@@ -36,7 +36,9 @@ import { paymentCurrency, formatInputDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/context";
 import { LAST_ACCOUNT_KEY, readMine, writeMine } from "@/lib/storage/mine";
 import { flushExtras } from "@/lib/storage/private-extras";
-import { requestQuickAdd } from "@/lib/transactions/quick-add-request";
+import { createCategorySuggester } from "@/lib/category-suggest";
+import { transferKeyOf } from "@/lib/transactions/transfers";
+import { requestQuickAdd, type BankEdit } from "@/lib/transactions/quick-add-request";
 
 const SHOWN = 5;
 
@@ -63,15 +65,27 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
   const [refs, setRefs] = useState<ImportPageData | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  const [shown, setShown] = useState(SHOWN);
+  const [drafts, setDrafts] = useState<Record<string, BankEdit>>({});
+  const [debtCategories, setDebtCategories] = useState<string[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const ticket = useRef(0);
   const load = useCallback(async () => {
-    const stored = parseStored(readMine(BANK_SUGGESTIONS_KEY));
+    const current = ++ticket.current;
+    const stored = parseStored(readMine(BANK_SUGGESTIONS_KEY))
+      .filter(item => item.id.startsWith(LOLI_PREFIX) || item.at >= Date.now() - 14 * 86400000);
     setItems(stored);
     if (stored.length === 0) return;
     const since = formatInputDate(new Date(Date.now() - 16 * 86_400_000));
-    const [recent, references] = await Promise.all([
+    const [recent, references, debts] = await Promise.all([
       apiClient.get(`/transactions?from=${since}&limit=all`).catch(() => null),
-      apiClient.get("/import").catch(() => null)
+      apiClient.get("/import").catch(() => null),
+      apiClient.get("/debts").catch(() => null)
     ]);
+    if (current !== ticket.current) return;
+    setLoadError(!recent || !references || !debts);
+    setDebtCategories(debts ? (debts.liabilities ?? []).flatMap(row =>
+      !row.settledAt && row.balance > 0 && row.paymentCategoryId ? [row.paymentCategoryId] : []) : null);
     setLedger(recent);
     setRefs(references);
   }, []);
@@ -95,21 +109,49 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
       BANK_HANDLED_KEY,
       JSON.stringify(addHandled(parseHandled(readMine(BANK_HANDLED_KEY)), id))
     );
+    const fingerprint = items.find(row => row.id === id)?.fingerprint;
+    if (fingerprint) writeMine(BANK_HANDLED_KEY, JSON.stringify(
+      addHandled(addHandled(parseHandled(readMine(BANK_HANDLED_KEY)), id), "seen:" + fingerprint)));
     setItems(next);
   }
 
+  async function restore(item: BankSuggestion, recordedId?: string) {
+    if (recordedId) {
+      await apiClient.delete(`/transactions?id=${encodeURIComponent(recordedId)}`);
+      writeMine(BANK_RECORDED_KEY, JSON.stringify(parseHandled(readMine(BANK_RECORDED_KEY)).filter(id => id !== recordedId)));
+    }
+    const current = parseStored(readMine(BANK_SUGGESTIONS_KEY));
+    writeMine(BANK_HANDLED_KEY, JSON.stringify(parseHandled(readMine(BANK_HANDLED_KEY)).filter(id => id !== item.id)));
+    if (!current.some(x => x.id === item.id)) writeMine(BANK_SUGGESTIONS_KEY,
+      JSON.stringify([{ ...item, review: true }, ...current]));
+    await flushExtras();
+    window.dispatchEvent(new Event(BANK_EVENT));
+    router.refresh();
+  }
+
+  const indexed = useMemo(() => {
+    const history = (ledger?.transactions ?? []).map(row => ({
+      description: row.description,
+      type: row.type === "INCOME" ? "INCOME" as const : "EXPENSE" as const,
+      category: { id: row.category.id }
+    }));
+    return { history, suggester: createCategorySuggester(history) };
+  }, [ledger]);
   const pending = pendingSuggestions(
     items.map(item => {
       if (item.id.startsWith(LOLI_PREFIX)) return item;
       const similar = similarNotice(item, items);
       const uncertain = !verifiedAccount(item, refs?.accounts ?? []);
-      return similar || uncertain || hidden ? { ...item, review: true } : item;
+      return similar || uncertain || hidden || loadError || !!drafts[item.id] || !ledger
+        ? { ...item, review: true } : item;
     }),
     (ledger?.transactions ?? []).map((row) => ({
       id: row.id,
       amount: row.amount,
       accountId: row.account.id,
       accountName: row.account.label,
+      transfer: Boolean(transferKeyOf(row)),
+      description: row.description ?? null,
       currency: row.accountCurrency ?? ledger?.currency ?? currency,
       date: row.date,
       type: row.type
@@ -138,11 +180,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
       }>,
       categories: refs?.categories ?? [],
       rules: ledger?.rules ?? [],
-      history: (ledger?.transactions ?? []).map((row) => ({
-        description: row.description,
-        type: row.type === "INCOME" ? "INCOME" : "EXPENSE",
-        category: { id: row.category.id }
-      })),
+      ...indexed,
       lastAccount: readMine(LAST_ACCOUNT_KEY)
     });
     if (!item.id.startsWith(LOLI_PREFIX)) resolved.accountId = verifiedAccount(item, refs?.accounts ?? []);
@@ -160,10 +198,13 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
     const { accountId, categoryId } = target(item);
     requestQuickAdd({
       suggestion: {
-        review: Boolean(item.review),
+        source: item.source ? () => item.source : undefined,
+        draft: drafts[item.id],
+        keep: (draft) => setDrafts(all => ({ ...all, [item.id]: draft })),
+        review: Boolean(item.review || drafts[item.id]),
         recorded: (...ids) => complete(item.id, ...ids)
       },
-      type: item.type,
+      type: item.possibleTransfer ? "TRANSFER" : item.type,
       prefill: {
         currency: "RUB",
         amount: item.amount,
@@ -191,7 +232,8 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
 
   async function record(item: BankSuggestion) {
     const { accountId, categoryId } = target(item);
-    if (item.review || !accountId || !categoryId) return edit(item);
+    if (item.review || !accountId || !categoryId || !debtCategories || !ledger ||
+        debtCategories.includes(categoryId) || item.possibleTransfer || drafts[item.id]) return edit(item);
     setBusy(item.id);
     try {
       const created = await apiClient.post("/transactions", {
@@ -214,11 +256,9 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
       toast.success(t("bank.recorded", { amount: money(item.amount), category }), {
         action: {
           label: t("fav.undo"),
-          onClick: () =>
-            void apiClient
-              .delete(`/transactions?id=${encodeURIComponent(created.id)}`)
-              .then(() => toast.success(t("fav.undone")))
-              .catch(() => undefined)
+          onClick: () => void restore(item, created.id)
+            .then(() => toast.success(t("fav.undone")))
+            .catch(() => toast.error(t("tx.toast.saveError")))
         }
       });
       router.refresh();
@@ -238,18 +278,22 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
+        {loadError && <p role="alert" className="mb-2 text-sm">
+          {locale === "en" ? "Could not check the ledger and debts." : "Не удалось сверить журнал и долги."}
+          <Button type="button" variant="link" onClick={() => void load()}>{locale === "en" ? "Retry" : "Повторить"}</Button>
+        </p>}
         <ul className="divide-y rounded-lg border">
-          {pending.slice(0, SHOWN).map((item) => (
+          {pending.slice(0, shown).map((item) => (
             <li
               key={item.id}
               className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2"
               data-testid="bank-suggestion"
             >
               <div className="min-w-0 flex-1 basis-36">
-                <p className="truncate font-medium">
-                  {item.merchant || (item.type === "INCOME" ? t("bank.income") : t("bank.expense"))}
+                <p className="font-medium [overflow-wrap:anywhere]">
+                  {(!hidden && item.merchant) || (item.type === "INCOME" ? t("bank.income") : t("bank.expense"))}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {when(item)} · {item.app}
                 </p>
                 <p className="break-words text-xs text-muted-foreground">{destination(item)}</p>
@@ -268,11 +312,13 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                 <div className="min-w-0 basis-full text-sm">
                   <p>{t(similarNotice(item, items) ? "bank.similar" :
                     !verifiedAccount(item, refs?.accounts ?? []) ? "bank.checkAccount" : "bank.reviewHint")}</p>
-                  {!hidden && typeof item.source === "string" && item.source && (
-                    <NotificationSource source={item.source} />
-                  )}
+                  {item.possibleTransfer && <p>{locale === "en" ? "Check if this is a transfer between your accounts." : "Проверьте, не перевод ли это между своими счетами."}</p>}
+                  {!hidden && item.alternateAmount != null && <p>
+                    {locale === "en" ? "Other possible amount" : "Другой вариант суммы"} — {money(item.alternateAmount)}
+                  </p>}
                 </div>
               )}
+              {!hidden && item.source && <div className="basis-full min-w-0"><NotificationSource source={item.source} /></div>}
               <div className="flex max-w-full flex-wrap items-center gap-1">
                 <Button
                   type="button"
@@ -280,6 +326,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                   className="min-h-11"
                   disabled={busy !== null}
                   onClick={() => void record(item)}
+                  aria-label={t(item.review ? "bank.review" : "bank.record") + " · " + item.app + " · " + when(item)}
                   data-testid="bank-record"
                 >
                   {t(item.review ? "bank.review" : "bank.record")}
@@ -290,7 +337,7 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                   className="size-11"
                   disabled={busy !== null}
                   variant="ghost"
-                  aria-label={t("bank.edit")}
+                  aria-label={t("bank.edit") + " · " + item.app + " · " + when(item)}
                   onClick={() => edit(item)}
                 >
                   <Pencil className="size-4" />
@@ -301,10 +348,12 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
                   className="size-11"
                   disabled={busy !== null}
                   variant="ghost"
-                  aria-label={t("bank.dismiss")}
+                  aria-label={t("bank.dismiss") + " · " + item.app + " · " + when(item)}
                   onClick={() => {
                     forget(item.id);
-                    void flushExtras().catch(() => toast.warning(t("bank.dismissFailed")));
+                    void flushExtras().then(() => toast(t("bank.dismiss"), {
+                      action: { label: t("fav.undo"), onClick: () => void restore(item).catch(() => toast.error(t("tx.toast.saveError"))) }
+                    })).catch(() => toast.warning(t("bank.dismissFailed")));
                   }}
                   data-testid="bank-dismiss"
                 >
@@ -314,11 +363,12 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
             </li>
           ))}
         </ul>
-        {pending.length > SHOWN ? (
-          <p className="text-xs text-muted-foreground">
-            {t("bank.more", { count: pending.length - SHOWN })}
-          </p>
-        ) : null}
+        {pending.length > shown && (
+          <Button type="button" variant="outline" className="mt-2 min-h-11 w-full"
+            onClick={() => setShown(n => n + SHOWN)}>
+            {t("bank.more", { count: Math.min(SHOWN, pending.length - shown) })}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

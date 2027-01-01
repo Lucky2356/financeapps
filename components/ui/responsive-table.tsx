@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { getClientLocale } from "@/lib/i18n/client-locale";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -66,6 +71,10 @@ export function ResponsiveTable<T>({
   /** Действие строки — кнопка удаления и подобное. Одно и то же в обоих видах. */
   cardAction?: (row: T) => ReactNode;
 }) {
+  const phone = useMediaQuery("(max-width: 767px)");
+  const [offset, setOffset] = useState(0);
+  const start = offset < rows.length ? offset : 0;
+  const visible = rows.slice(start, start + 100);
   if (rows.length === 0 && empty !== undefined) {
     return <>{empty}</>;
   }
@@ -78,7 +87,7 @@ export function ResponsiveTable<T>({
     <>
       {/* Таблица шире карточки, поэтому прокрутка своя: страница вбок не ездит
           (см. app/globals.css), а таблица — может. */}
-      <div className="hidden overflow-x-auto md:block">
+      {!phone && <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
@@ -94,7 +103,7 @@ export function ResponsiveTable<T>({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {visible.map((row) => (
               <tr key={rowKey(row)} className="border-b last:border-0">
                 {columns.map((column) => (
                   <td
@@ -109,10 +118,10 @@ export function ResponsiveTable<T>({
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
 
-      <div className="grid gap-2 md:hidden">
-        {rows.map((row) => (
+      {phone && <div className="grid gap-2 md:hidden">
+        {visible.map((row) => (
           <div key={rowKey(row)} className="rounded-lg border p-3">
             {primary || cardAction ? (
               <div className="flex items-start justify-between gap-2">
@@ -134,7 +143,12 @@ export function ResponsiveTable<T>({
             </dl>
           </div>
         ))}
-      </div>
+      </div>}
+      {rows.length > 100 && <div className="flex items-center justify-center gap-2 text-sm">
+        <button type="button" className="min-h-11 px-2 disabled:opacity-50" disabled={!start} onClick={() => setOffset(start - 100)}>{getClientLocale() === "en" ? "Previous" : "Назад"}</button>
+        <span aria-live="polite">{start + 1}–{start + visible.length} / {rows.length}</span>
+        <button type="button" className="min-h-11 px-2 disabled:opacity-50" disabled={start + 100 >= rows.length} onClick={() => setOffset(start + 100)}>{getClientLocale() === "en" ? "Next" : "Дальше"}</button>
+      </div>}
 
       {/* Подвал — один на оба вида: он одинаковый, а второй такой же в разметке
           означал бы два элемента с одним data-testid и вечную неоднозначность

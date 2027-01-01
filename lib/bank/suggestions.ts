@@ -2,12 +2,12 @@
 //
 // Лежат только на этом телефоне (как черновик быстрого добавления) — в книгу
 // попадает лишь то, что человек записал. Сливаются по ключу уведомления;
-// старше двух недель и сверх полусотни — забываются: это подсказка «только что
+// старше двух недель и сверх лимита — забываются: это подсказка «только что
 // заплатили», а не архив банка.
 
-import type { BankSuggestion } from "@/lib/bank/notification-parse";
+import { bankSecret, type BankSuggestion } from "@/lib/bank/notification-parse";
 import { matchRule, type CategorizationRule } from "@/lib/categorization-rules";
-import { suggestCategoryId } from "@/lib/category-suggest";
+import { suggestCategoryId, type CategorySuggester } from "@/lib/category-suggest";
 import { LOLI_PREFIX, loliCategory } from "@/lib/loli/inbox";
 
 export const BANK_SUGGESTIONS_KEY = "bank-suggestions";
@@ -15,10 +15,10 @@ export const BANK_ENABLED_KEY = "bank-notifications";
 export const BANK_EVENT = "bank-suggestions-changed";
 /** Уже записанные или отклонённые — банк может прислать то же уведомление снова. */
 export const BANK_HANDLED_KEY = "bank-handled";
-const HANDLED_LIMIT = 300;
+const HANDLED_LIMIT = 1000;
 
 const KEEP_DAYS = 14;
-const LIMIT = 50;
+export const BANK_LIMIT = 250;
 
 export function parseStored(raw: string | null): BankSuggestion[] {
   if (!raw) return [];
@@ -31,11 +31,12 @@ export function parseStored(raw: string | null): BankSuggestion[] {
         typeof item === "object" &&
         typeof (item as BankSuggestion).id === "string" &&
         typeof (item as BankSuggestion).amount === "number" &&
+        !bankSecret([item.source, item.merchant].join(" ")) &&
         ((item as BankSuggestion).type === "EXPENSE" || (item as BankSuggestion).type === "INCOME")
     ).map(item => {
       // Подсказки до 2.19.15 могли принять миллисекунды за тысячи или
       // перепутать направление перевода. Не записывать их одним касанием.
-      if (item.parserVersion !== 15 && typeof item.source === "string" &&
+      if (item.parserVersion !== 16 && item.parserVersion !== 15 && typeof item.source === "string" &&
           !item.id.startsWith(LOLI_PREFIX) && /перевод|UTC|GMT|МСК|\d{1,2}:\d\d:\d\d[.,+-]\d|(?:₽|руб|RUB).*\d+\s*(?:₽|руб|RUB)/i.test(item.source)) {
         return { ...item, review: true };
       }
@@ -78,20 +79,30 @@ export function mergeSuggestions(
   const done = new Set(handled);
   const byId = new Map<string, BankSuggestion>();
   for (const item of [...current, ...fresh])
-    if (item.at >= since && !done.has(item.id)) byId.set(item.id, item);
-  const latest = [...byId.values()].sort((a, b) => b.at - a.at).slice(0, LIMIT);
+    if (item.at >= since && !done.has(item.id)) {
+      byId.set(item.id, item.fingerprint && done.has("seen:" + item.fingerprint) ? { ...item, review: true } : item);
+    }
+  // Keep the pending queue intact. Android retains the unacknowledged remainder.
+  let accepted = 0;
+  const latest = [...byId.values()]
+    .filter(row => row.id.startsWith(LOLI_PREFIX) || accepted++ < BANK_LIMIT)
+    .sort((a, b) => b.at - a.at);
   return latest.map(item => !item.id.startsWith(LOLI_PREFIX) && similarNotice(item, latest)
     ? { ...item, review: true } : item);
 }
 
 type Ref = { id: string };
-type Recorded = { amount: number; date: string; type: string; id?: string; currency?: string; accountId?: string; accountName?: string };
+type Recorded = { description?: string | null; transfer?: boolean; amount: number; date: string; type: string; id?: string; currency?: string; accountId?: string; accountName?: string };
 
 /** Операции, записанные кнопкой «Записать» из уведомления, — на этом телефоне. */
 export const BANK_RECORDED_KEY = "bank-recorded";
 
 function covers(row: Recorded, item: BankSuggestion): boolean {
-  if (row.currency && row.currency !== "RUB") return false;
+  if (row.transfer || (row.currency && row.currency !== "RUB")) return false;
+  if (row.description !== undefined && !item.id.startsWith(LOLI_PREFIX)) {
+    const label = (text: string | null) => text?.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!label(item.merchant) || label(item.merchant) !== label(row.description)) return false;
+  }
   if (item.card && row.accountName && !row.accountName.includes(item.card)) return false;
   return (
     row.type === item.type &&
@@ -144,6 +155,7 @@ export function resolveTarget(
     rules: CategorizationRule[];
     history: Parameters<typeof suggestCategoryId>[1];
     lastAccount: string | null;
+    suggester?: CategorySuggester;
   }
 ): { accountId: string | null; categoryId: string | null } {
   // Уведомление — в рублях, значит и счёт рублёвый: 450 ₽ на долларовом счёте
@@ -171,7 +183,8 @@ export function resolveTarget(
   const text = item.merchant;
   const categoryId = text
     ? (known(matchRule(text, refs.rules)) ??
-      known(suggestCategoryId(text, refs.history, { type: item.type, rules: refs.rules })))
+      known(refs.suggester ? refs.suggester.suggest(text, { type: item.type }) :
+        suggestCategoryId(text, refs.history, { type: item.type, rules: refs.rules })))
     : null;
   return { accountId, categoryId };
 }
@@ -179,9 +192,11 @@ export function resolveTarget(
 /** A guessed account is useful for editing, never enough for a one-tap debit. */
 export function verifiedAccount(
   item: BankSuggestion,
-  accounts: Array<{ id: string; name: string; currency?: string; isArchived?: boolean }>
+  accounts: Array<{ id: string; name: string; currency?: string; isArchived?: boolean; type?: string }>
 ) {
-  const active = accounts.filter(a => !a.isArchived && a.currency === "RUB");
+  const active = accounts.filter(a => !a.isArchived && a.currency === "RUB" &&
+    (a.type ? a.type === "DEBIT_CARD" || a.type === "CREDIT_CARD" : !/наличн|cash/i.test(a.name)));
+  if (!item.card && accounts.filter(a => !a.isArchived && a.currency === "RUB").length !== 1) return null;
   const matches = item.card
     ? active.filter(a => a.name.split(/\D+/).includes(item.card!))
     : active;

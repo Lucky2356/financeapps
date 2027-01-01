@@ -233,20 +233,30 @@ function inTheirOrder(
   mineRows: Map<string, Row>,
   theirsRows: Map<string, Row>
 ): Row[] {
-  const order: string[] = [...theirsRows.keys()].filter((key) => merged.has(key));
-  const placed = new Set(order);
-  let previous: string | null = null;
+  // Weave local runs around the remote anchors in a single pass.
+  const after = new Map<string | null, string[]>();
+  let anchor: string | null = null;
   for (const key of mineRows.keys()) {
-    if (merged.has(key) && !placed.has(key)) {
-      const at = previous === null ? 0 : order.indexOf(previous) + 1;
-      order.splice(at, 0, key);
-      placed.add(key);
+    if (!merged.has(key)) continue;
+    if (theirsRows.has(key)) anchor = key;
+    else {
+      const run = after.get(anchor) ?? [];
+      run.push(key);
+      after.set(anchor, run);
     }
-    if (placed.has(key)) previous = key;
   }
-  // Остальное (строка из основы, уцелевшая при споре) — в конец, как было.
-  for (const key of merged.keys()) if (!placed.has(key)) order.push(key);
-  return order.map((key) => merged.get(key)!);
+  const result: Row[] = [];
+  const append = (key: string | null) => {
+    for (const id of after.get(key) ?? []) result.push(merged.get(id)!);
+  };
+  append(null);
+  for (const key of theirsRows.keys()) {
+    if (!merged.has(key)) continue;
+    result.push(merged.get(key)!);
+    append(key);
+  }
+  for (const [key, row] of merged) if (!mineRows.has(key) && !theirsRows.has(key)) result.push(row);
+  return result;
 }
 
 /** Слияние одного раздела. Дописывает спорные строки в `conflicts`. */
@@ -299,6 +309,12 @@ function mergeCollection(
     }
 
     // Тронуто с обеих — но одинаково. Это не спор.
+    // Identical defaults on two fresh devices have different local creation times.
+    if (collection === "profiles" && rowHere && rowThere &&
+        sameRow({ ...rowHere, createdAt: undefined }, { ...rowThere, createdAt: undefined })) {
+      merged.set(key, rowThere);
+      continue;
+    }
     if (rowHere && rowThere && sameRow(rowHere, rowThere)) {
       merged.set(key, stampOf(rowHere) >= stampOf(rowThere) ? rowHere : rowThere);
       continue;
@@ -307,7 +323,7 @@ function mergeCollection(
     // A rename and a posting are independent. Compare the descriptive
     // fields separately so a later name cannot reopen a closed account.
     if (collection === "accounts" && rowHere && rowThere && was) {
-      const details = (row: Row) => ({ ...row, balance: undefined, isArchived: undefined });
+      const details = (row: Row) => ({ ...row, balance: undefined, isArchived: undefined, archivedOn: undefined });
       const here = details(rowHere),
         there = details(rowThere),
         before = details(was);
@@ -338,7 +354,10 @@ function mergeCollection(
     if (!rowHere || !rowThere) {
       const mark = (rowHere ? theirsMarks : mineMarks).get(graveId(collection, key));
       const buried = mark ? Date.parse(mark.deletedAt) : NaN;
-      if (Number.isFinite(buried) && stampOf(survivor) < buried) continue; // похоронено позже
+      if (Number.isFinite(buried) && stampOf(survivor) < buried) {
+        if (was) conflicts.push({ collection, key, mine: rowHere, theirs: rowThere, chosen: rowHere ? "theirs" : "mine" });
+        continue;
+      }
     }
 
     // Настоящий спор. Предварительно кладём то, что не теряет данных: при
@@ -443,6 +462,23 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
   }
 
   // Account reconciliation also needs the merged cash movements in the portfolio.
+  if (Array.isArray(mine.profiles) && Array.isArray(theirs.profiles)) {
+    state.profiles = mergeCollection("profiles", row => typeof row.id === "string" ? row.id : null,
+      base, mine, theirs, mineMarks, theirsMarks, conflicts);
+  }
+  if (base && Array.isArray(base.sheets) && Array.isArray(state.sheets)) {
+    const present = new Set(state.sheets.map(row => row.id));
+    const removed = new Set(base.sheets.filter(row => !present.has(row.id)).map(row => row.id));
+    for (const name of ["freeCells","sheetCells","sheetColumns","sheetMonths","sheetTargets"]) {
+      const cells = state[name];
+      if (Array.isArray(cells) && cells.some(cell => removed.has(cell.sheetId))) {
+        throw new MergeBlockedError(getClientLocale() === "en"
+          ? "Sheet deleted on one device and edited on another. Both copies kept. Restore the sheet or save both copies before retrying."
+          : "На одном устройстве лист удалён, на другом изменён. Обе копии сохранены. Верните лист или сохраните обе копии перед повтором.");
+      }
+    }
+  }
+
   Object.assign(state, mergeNested(base, mine, theirs, conflicts));
   if (base) {
     const replayed = reconcileSales(base, mine, theirs, state);
@@ -457,13 +493,22 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
     if (!(field in mine) && !(field in theirs)) continue;
     const here = Array.isArray(mine[field]) ? (mine[field] as unknown[]) : [];
     const there = Array.isArray(theirs[field]) ? (theirs[field] as unknown[]) : [];
-    state[field] = [...new Set([...there, ...here])].sort();
+    const previous = new Set(Array.isArray(base?.[field]) ? base[field] as unknown[] : []);
+    const localSet = new Set(here);
+    const remoteSet = new Set(there);
+    const used = new Set([state.plans, state.planNotes].flatMap(rows => Array.isArray(rows) ? rows.map(row => row.month) : []));
+    state[field] = [...new Set([...there, ...here])].filter(month =>
+      !previous.has(month) || used.has(month) || (localSet.has(month) && remoteSet.has(month))
+    ).sort();
   }
 
   // Следы удалений объединяются: след, до которого одно устройство ещё не
   // дошло, обязан до него доехать, иначе удалённое воскреснет на следующем круге.
   const marks = new Map(theirsMarks);
-  for (const [key, mark] of mineMarks) if (!marks.has(key)) marks.set(key, mark);
+  for (const [key, mark] of mineMarks) {
+    const other = marks.get(key);
+    if (!other || Date.parse(mark.deletedAt) > Date.parse(other.deletedAt)) marks.set(key, mark);
+  }
   if (marks.size > 0 || DELETIONS_FIELD in theirs) state[DELETIONS_FIELD] = [...marks.values()];
 
   // Остальные поля: тронувший прав, при обоюдной правке — чужое (оно уже
@@ -474,6 +519,7 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
       ...STAMPED.map(([collection]) => collection),
       ...NESTED_ROWS.map(([parent]) => parent),
       ...UNIONS,
+      "profiles",
       DELETIONS_FIELD
     ]);
     for (const field of Object.keys(mine)) {

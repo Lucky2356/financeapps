@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.16] — 2027-01-01
+
+Pre-release for testing calculations, data transfers and Android notifications.
+
+### Fixed
+- **Calculations.** Updated FIFO accounting, loan payments and formula rounding. Statement import skips ambiguous amounts.
+- **Sync.** Improved concurrent editing and added integrity checks before replacing a book during restore.
+- **Notifications.** Updated bank transaction parsing and Android reminder scheduling.
+- **Spreadsheets.** The budget respects hidden amounts. Large sheets display rows in batches.
+- **Privacy.** New AI keys stay on the device. Enter your key again on each device after upgrading. If you previously synced a book containing a key, rotate it with your provider.
+
 ## [2.19.15] — 2026-12-31
 
 Review a bank notification without losing it when you close the form.

@@ -122,7 +122,8 @@ function rounded(n: Scalar, places: number): number {
   if (digits > 324) return native(n);
   if (digits < -16) return 0;
   const scale = new SheetDecimal(`1e${digits}`);
-  return decimal(n).times(scale).toDecimalPlaces(0).div(scale).toNumber();
+  // Leave six guard digits for truncated repeating quotients before rounding a tie.
+  return decimal(n).times(scale).toSignificantDigits(36).toDecimalPlaces(0).div(scale).toNumber();
 }
 
 export function selectionTotals(values: number[]) {
@@ -145,6 +146,8 @@ function callFunction(name: string, args: Scalar[], mode: CalculationMode): Scal
       (typeof best === "number" && typeof n === "number" ? best < n : decimal(best).lt(n)) === maximum
         ? n : best) : 0;
   }
+  if (mode === "current" && args.length > (name === "ABS" ? 1 : 2))
+    throw new FormulaError("Слишком много аргументов");
   const [value, places = 0] = args;
   if (value === undefined) throw new FormulaError("Нужно число");
   if (name === "ABS") return typeof value === "number" ? Math.abs(value) : value.abs();

@@ -11,6 +11,8 @@
 
 export type BankNotification = {
   package: string;
+  nativeKey?: string;
+  grouped?: boolean;
   app: string;
   title: string;
   text: string;
@@ -37,6 +39,10 @@ export type BankSuggestion = {
   review?: boolean;
   /** Для повторной проверки очереди после обновления правил. */
   parserVersion?: number;
+  possibleTransfer?: boolean;
+  alternateAmount?: number;
+  origin?: string;
+  fingerprint?: string;
   /** Статья, которую назвал источник сам (Лоли: «на продукты»). */
   category?: string;
 };
@@ -47,9 +53,9 @@ const MONEY = String.raw`(?<!\d)(?<!\d[.,])(\d+(?:[.,]\d+)*|\d{1,3}(?: \d{3})+(?
 const AMOUNTS = new RegExp(MONEY, "gi");
 
 const EXPENSE =
-  /покупк|оплат|списан|спис\.|снятие|выдача налич|перевод(?! от)|(?:^|\s)расход(?![а-яё])|payment|purchase|debit/i;
+  /плат[её]ж|покупк|оплат|списан|спис\.|снятие|выдача налич|перевод(?! от)|(?:^|\s)расход(?![а-яё])|payment|purchase|debit/i;
 const INCOME =
-  /зачислен|пополнен|поступлен|поступил|вам перевели|возврат|возвращ[её]н|к[еэ]шб[еэ]к|cashback|refund/i;
+  /внесение налич|зачислен|пополнен|поступлен|поступил|вам перевели|возврат|возвращ[её]н|к[еэ]шб[еэ]к|cashback|refund/i;
 const REFUND = /возврат|возвращ[её]н|refund/i;
 const INCOMING = /(?:входящий|поступил|получен|зачислен) перевод|перевод (?:получен|поступил)|зачислен(?:о|а|ы)? на (?:карту|сч[её]т)/i;
 // Маска и платёжная система могут стоять между «с моей карты» и «на мою карту».
@@ -66,7 +72,7 @@ const SENDER = new RegExp(
 const SPENT = /покупк|оплат|списан|спис\.|снятие|выдача налич|payment|purchase|debit/i;
 // Не трата и не доход: отказ, код, недостаточно средств, «ожидается».
 const SKIP =
-  /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись)|прош(?:[её]л|л))|неуспеш|между\s+(?:своими|моими|вашими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|код|пароль|code|password|declined|ожидает|запланир|предодобр|кредитн(?:ый|ого) лимит/i;
+  /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись)|прош(?:[её]л|л))|неуспеш|между\s+(?:своими|моими|вашими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|(?<![а-яё])код(?![а-яё])|парол|code|password|declined|ожидает|запланир|предодобр|кредитн(?:ый|ого) лимит/i;
 const EXTRA_FAILURE = /не удалось (?:отправить (?:вам )?(?:электронный )?чек|начислить бонусы)(?![а-яё])/gi;
 const NOT_SETTLED =
   /не (?:был[аио]? )?(?:списан|зачислен|подтвержд|заверш|оплачен|перевед[её]н|обработан|выполн|произош|провед)|подтвердите|для подтверждения|никому не сообщ|(?:запрос|заявка) на (?:перевод|оплат)|в обработке|заблокирован|буд(?:ет|ут) (?:списан|зачислен|выполн|перевед)|ожидается|предстоит|запросил[аи]? перевод|попытка (?:списания|перевода|оплаты)|\b(?:pending|rejected|unsuccessful|not approved|otp|pin|cvv|cvc)\b/i;
@@ -93,7 +99,7 @@ const DATE_TIME =
   /\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}(?:[-/.](?:\d{4}|\d{2}))?)(?=[T ]\d)|(?:\b|T)\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:Z|[+−-]\d{2}:?\d{2})?\b|(?:UTC|GMT|МСК|MSK)\s*[+−-]\s*\d{1,2}(?::?\d{2})?\b/gi;
 // Куски, которые не место: остаток, карта, время, дата.
 const BALANCE = new RegExp(
-  String.raw`(?:баланс|доступно|остаток|ост\.?|бал\.?|balance|available)(?: (?:средств|денег|для покупок|для снятия|для оплаты|к снятию|к оплате))?(?: (?:по |на )?(?:карт[ые]|сч[её]т[еу]?|card)(?: [*•·…хx-]* *\d{4})?)?\s*[:=]?\s*[-+−]?\s*` + MONEY,
+  String.raw`(?:собственных средств|осталось|баланс|доступно|остаток(?: лимита)?|ост\.?|бал\.?|balance|available)(?: (?:средств|денег|для покупок|для снятия|для оплаты|к снятию|к оплате))?(?: (?:по |на )?(?:карт[ые]|сч[её]т[еу]?|card)(?: [*•·…хx-]* *\d{4})?)?\s*[:=]?\s*[-+−]?\s*` + MONEY,
   "gi"
 );
 const CARD =
@@ -125,7 +131,7 @@ function hash(text: string): string {
 /** Место: что осталось от текста без суммы, карты, остатка, времени и слов банка. */
 function merchantOf(text: string, amountMatch: string): string {
   let rest = text.replace(BALANCE, " ");
-  rest = rest.replace(amountMatch, " | ");
+  rest = rest.replace(amountMatch, " | ").replace(AMOUNTS, " ").replace(/\d+\s*коп(?:\.|ейк[аи]|еек)?/gi, " ");
   rest = rest
     .replace(new RegExp(CARD.source, "gi"), " ")
     .replace(/\b\d{1,2}[.:]\d{2}(?:[.:]\d{2,4})?\b/g, " ")
@@ -152,8 +158,25 @@ function merchantOf(text: string, amountMatch: string): string {
   return candidate.slice(0, 60);
 }
 
+// Strip invisible format marks before parsing words and numbers, including
+// bank-generated bidi and zero-width separators.
+export function bankSecret(text: string) {
+  return /(?:(?<![а-яё])код(?![а-яё])|пин(?![а-яё])|пин[- ]?код|введите|никому не (?:говор|назыв|переда|сообщ)|не делитесь|для завершения|одноразов|подтверждени[ея] (?:покупки|операции)|(?<![a-z])(?:otp|pin|cvc2?|cvv2?)(?![a-z]))/i.test(text.replace(/\p{Cf}/gu, ""));
+}
+
+function operationDate(text: string, at: number) {
+  const d = /(?:^|\s)(?:(20\d\d)-(\d\d)-(\d\d)|(\d\d)[./](\d\d)[./](20\d\d))(?=$|[\s,T])/i.exec(text);
+  if (!d) return dayOf(at);
+  const date = new Date(Number(d[1] ?? d[6]), Number(d[2] ?? d[5]) - 1, Number(d[3] ?? d[4]));
+  return date.getMonth() === Number(d[2] ?? d[5]) - 1 && date.getDate() === Number(d[3] ?? d[4]) && date.getTime() <= at &&
+    at - date.getTime() <= 14 * 86400000 ? dayOf(date.getTime()) : dayOf(at);
+}
+
 export function parseBankNotification(item: BankNotification): BankSuggestion | null {
-  const source = [item.title, item.text].filter(Boolean).join(". ").replace(/\s+/g, " ").trim();
+  const parts = [item.title, item.text].map(v => v.replace(/\p{Cf}/gu, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const source = parts.join(". ");
+  const combined = parts.join(" ");
+  if (bankSecret(combined) || /не (?:был[оаи]? )?(?:одобр|исполн|произвед|принят|разреш)|запрошен|в ожидании|на рассмотрении|на проверке|холд(?![а-яё])|зарезервир|напоминаем об? |поступят|поступит|оформлен[ао]? возврат|возврат.{0,50}оформлен|отложен|ожидание|authorization hold|on hold|not completed|not processed/i.test(combined)) return null;
   if (!source || !Number.isFinite(new Date(item.at).getTime()) ||
       SKIP.test(source.replace(EXTRA_FAILURE, "").replace(/если (?:вы )?не совершали/gi, "")) || NOT_SETTLED.test(source) ||
       UNCONFIRMED.test(source) || OFFER.test(source)) return null;
@@ -169,11 +192,12 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
     .replace(/(:\d{2}(?:[.,]\d+)?)([+−-])(?=\d{4}(?:[.,]\d{1,2})? *(?:₽|р|ru[br]))/gi, "$1 $2")
     .replace(/(?<!:)(\b\d{1,2}:\d{2})([+−-])(?=[1-9]\d? \d{3}(?:[.,]\d{1,2})? *(?:₽|р|ru[br]))/gi, "$1 $2")
     .replace(shortZone, "$1 ").replace(DATE_TIME, " ").replace(/(?<=\d)['’ʼ](?=\d)/g, " ");
-  const phrase = normalize([item.title, item.text].join(" ")).replace(/\s+/g, " ").trim();
+  const phrase = normalize(combined).replace(/\s+/g, " ").trim();
   if (/срок оплаты|не требуется|(?:списани[ея]|оплат[аы]|возврат|плат[её]ж)[^;]{0,65}(?:завтра|через \d+ (?:дн|ден|час|мин|нед))/i.test(phrase)) return null;
   const transfer = /перевод/i.test(phrase);
   const sender = SENDER.test(phrase);
-  const transferIn = sender || (transfer && INCOMING.test(phrase));
+  const transferIn = sender || (transfer && (INCOMING.test(phrase) || /вам перевод|(?:^|[\s:])\+\s*\d[\d .,]*\s*(?:₽|р|ru[br])/i.test(phrase)));
+  const possibleTransfer = /снятие|выдача налич|внесение налич|между (?:счетами|счётами|картами)|со? сво(?:его|ей) (?:карт|сч[её]т)|с [*•]\d{4} на [*•]\d{4}/i.test(phrase);
   if (!sender && OWN_TRANSFER.test(phrase)) return null;
   // «Перевод 500р от Ивана» — деньги пришли, хотя слово «перевод» есть и у трат.
   const expense = EXPENSE.test(phrase) && !(transferIn && !SPENT.test(phrase));
@@ -182,7 +206,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   // «Возврат покупки» — деньги назад. «Покупка ... возврат до 10%» — трата.
   const refund = phrase.search(REFUND);
   const returning = refund >= 0 && (!expense || refund < phrase.search(EXPENSE));
-  const type: BankSuggestion["type"] =
+  let type: BankSuggestion["type"] =
     income && (!expense || returning) ? "INCOME" : "EXPENSE";
 
   const safe = source.replace(PAN, digits => "*" + digits.replace(/\D/g, "").slice(-4));
@@ -191,34 +215,53 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const withoutDate = normalize(source);
   const withoutBalance = withoutDate.replace(BALANCE, " ");
   const amounts = [...withoutBalance.matchAll(AMOUNTS)];
-  const feeFirst = amounts.length > 1 && /(?:комиссия|сбор|бонусы|ндс)\s*[:=]?\s*$/i.test(withoutBalance.slice(0, amounts[0].index));
-  const money = amounts[feeFirst ? 1 : 0];
+  const principal = amounts.filter(m => !/(?:комиссия|сбор|бонусы|ндс|к[еэ]шб[еэ]к|cashback)\s*[:=]?\s*$/i.test(withoutBalance.slice(0, m.index)));
+  const partialRefund = amounts.find(m => /(?:частичный )?возврат\s*[:=]?\s*$/i.test(withoutBalance.slice(0, m.index)));
+  const money = amounts.length > 1 ? partialRefund ?? principal[0] : amounts[0];
+  if (partialRefund && amounts.length > 1) type = "INCOME";
   if (!money) return null;
   const prefix = withoutBalance.slice(0, money.index);
   if (/возврат до |возможен возврат|условия возврата/i.test(prefix)) return null;
   if (/\d $/.test(prefix) && !CARD_AT_END.test(prefix.trimEnd())) return null;
   // Сумма в валюте, а в рублях указан только курс или комиссия.
   if (FOREIGN.test(prefix) && !/(?:списан[оы]?|зачислен[оы]?|эквивалент|итого)\s*[:=]?\s*[-+−]?\s*$/i.test(prefix)) return null;
-  const amount = toNumber(money[1]);
+  const cents = /^\s*(\d+)\s*коп(?:\.|ейк[аи]|еек)?(?![а-яё])/i.exec(withoutBalance.slice(money.index! + money[0].length));
+  const main = toNumber(money[1]);
+  if (cents && (cents[1].length > 2 || !Number.isInteger(main))) return null;
+  const amount = cents ? (main * 100 + Number(cents[1])) / 100 : main;
   if (!(amount > 0) || amount > 100_000_000) return null;
 
   // «Зачисление на карту 1000 ₽» не содержит номера карты.
   const card = CARD.exec(safe.replace(AMOUNTS, " "));
   const merchant = merchantOf(normalize(safe).replace(DISCLAIMER, ""), money[0]);
-  const review = amounts.length > 1 || shortZone.test(source) || (income && expense && !returning) ||
+  // A short timezone and a signed amount can be indistinguishable. Present
+  // both readings instead of silently recording a clipped three-digit tail.
+  const signed = /\d{1,2}:\d\d:\d\d(?:[.,]\d+)?([+−-])([1-9]\d?) (\d{3}(?:[.,]\d{1,2})?)\s*(?:₽|р|ru[br])/i.exec(combined);
+  const larger = signed ? toNumber(signed[2] + signed[3]) : amount;
+  const preferLarger = Boolean(signed && signed[2].length === 1 &&
+    (signed[1] === "+" ? type === "INCOME" : type === "EXPENSE"));
+  const date = operationDate(combined, item.at);
+  const review = possibleTransfer || Boolean(item.grouped) || date !== dayOf(item.at) ||
+    /\d{2}[./]\d{2}[./]20\d\d|20\d\d-\d\d-\d\d/.test(combined) ||
+    (income && /[-−]\s*\d/.test(prefix) && !expense) ||
+    amounts.length > 1 || shortZone.test(source) || (income && expense && !returning) ||
     (transfer && (!sender || / от \+| от \d| (?:договор|поручени|заявк)/i.test(phrase))) ||
     FOREIGN.test(withoutBalance) || /^\d{1,3}[.,]\d{3}$/.test(money[1]);
   return {
-    id: hash(`${item.package}|${item.at}|${source}`),
+    id: hash(`${item.package}|${item.at}|${source}${item.nativeKey ? "|" + item.nativeKey : ""}`),
+    origin: item.package,
+    fingerprint: hash(`${item.package}|${type}|${preferLarger ? larger : amount}|${date}|${card?.[1] ?? card?.[2] ?? ""}`),
+    possibleTransfer,
     type,
-    amount,
+    amount: preferLarger ? larger : amount,
+    alternateAmount: larger !== amount ? (preferLarger ? amount : larger) : undefined,
     merchant: merchant === item.app || merchant === "Банк" ? "" : merchant,
     card: card ? (card[1] ?? card[2] ?? null) : null,
-    date: dayOf(item.at),
+    date,
     at: item.at,
     app: item.app,
     source: safe.slice(0, 300),
-    parserVersion: 15,
+    parserVersion: 16,
     review
   };
 }

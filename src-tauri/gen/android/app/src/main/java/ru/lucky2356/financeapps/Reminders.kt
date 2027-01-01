@@ -34,14 +34,18 @@ object Reminders {
 
   /** Заменить всё расписание новым. `json` — массив {id, at, title, body, link}. */
   fun schedule(context: Context, json: String) {
-    cancelAll(context)
     val items = JSONArray(json)
+    cancelAll(context, false)
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       .edit().putString(ITEMS, items.toString()).apply()
     arm(context, items)
   }
 
-  fun cancelAll(context: Context) {
+  fun cancelAll(context: Context, clearPosted: Boolean = true) {
+    if (clearPosted) {
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (Build.VERSION.SDK_INT >= 26) manager.activeNotifications.filter { it.notification.channelId == CHANNEL }.forEach { manager.cancel(it.id) }
+    }
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val previous = JSONArray(prefs.getString(ITEMS, "[]"))
     val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -88,7 +92,7 @@ object Reminders {
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       manager.createNotificationChannel(
-        NotificationChannel(CHANNEL, "Напоминания", NotificationManager.IMPORTANCE_DEFAULT)
+        NotificationChannel(CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT)
       )
     }
     val open = Intent(context, MainActivity::class.java)
@@ -103,6 +107,7 @@ object Reminders {
     )
     val notification = NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_reminder)
+      .setVisibility(NotificationCompat.VISIBILITY_SECRET)
       .setContentTitle(title)
       .setContentText(body)
       .setStyle(NotificationCompat.BigTextStyle().bigText(body))

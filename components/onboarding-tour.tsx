@@ -134,6 +134,7 @@ export function OnboardingTour() {
           <Button
             className="h-auto min-h-10 w-full whitespace-normal px-3 text-center sm:w-auto"
             variant="ghost"
+            hidden={step === 0 && !replay}
             onClick={finish}
           >
             {t("ob.skip")}
@@ -147,7 +148,7 @@ export function OnboardingTour() {
                   onClick={() => replay ? setStep(1) : finish()}
                   disabled={loadingSample}
                 >
-                  {t("ob.fromScratch")}
+                  {replay ? t("ob.next") : t("ob.fromScratch")}
                 </Button>
                 <Button
                   className="h-auto min-h-10 w-full whitespace-normal px-3 text-center sm:w-auto"

@@ -21,14 +21,19 @@ class SpendWidget : AppWidgetProvider() {
     for (id in ids) manager.updateAppWidget(id, views(context))
   }
 
+  override fun onDisabled(context: Context) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+  }
+
   companion object {
     private const val PREFS = "financeapps.widget"
 
     fun store(context: Context, amount: String, note: String) {
-      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .edit().putString("amount", amount).putString("note", note).apply()
       val manager = AppWidgetManager.getInstance(context)
       val ids = manager.getAppWidgetIds(ComponentName(context, SpendWidget::class.java))
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      if (ids.isEmpty() || amount == "••••") prefs.edit().clear().apply()
+      else prefs.edit().putString("amount", amount).putString("note", note).apply()
       for (id in ids) manager.updateAppWidget(id, views(context))
     }
 

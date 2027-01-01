@@ -122,6 +122,10 @@ export function SheetGrid({
     <div
       ref={tableRef}
       tabIndex={0}
+      onFocus={event => {
+        if (event.target === event.currentTarget && !selected && computed.rows.length && event.currentTarget.matches(":focus-visible"))
+          selectCell({ row: 0, col: 0 });
+      }}
       role="grid"
       aria-label={words.emptyTitle}
       onKeyDown={onKeyDown}

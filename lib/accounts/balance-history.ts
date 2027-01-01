@@ -53,37 +53,51 @@ export function afterSnapshot(date: string, month: string, through?: string) {
 
 export function balanceHistory(input: {
   accounts: readonly HistoryAccount[];
-  flows: readonly HistoryFlow[];
+  flows: Iterable<HistoryFlow>;
   goalsNow: number;
   goalMovements: readonly HistoryGoalMovement[];
   months: readonly string[];
   /** Optional inclusive day, in the last month, for a year-to-date snapshot. */
   through?: string;
 }): BalanceHistory {
-  // Что случилось ПОСЛЕ конца месяца m: всё, что датировано месяцем позже m.
-  const after = (month: string, items: Array<{ date: string; value: number }>) =>
-    items.reduce(
-      (sum, item) => afterSnapshot(item.date, month, input.through) ? addBooked(sum, item.value) : sum,
-      0
-    );
-
-  const byAccount = new Map<string, Array<{ date: string; value: number }>>();
+  // A posting changes every snapshot strictly before it. Find the end
+  // of that prefix once, then accumulate backwards per account. No copy
+  // of the ledger and no per-month rescans, including for partial months.
+  const months = [...new Set(input.months)].sort();
+  const indexes = new Map(months.map((month, index) => [month, index]));
+  const empty = () => Array<number>(months.length).fill(0);
+  const add = (buckets: number[], date: string, amount: number) => {
+    let low = 0, high = months.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (afterSnapshot(date, months[mid], input.through)) low = mid + 1;
+      else high = mid;
+    }
+    if (low) buckets[low - 1] = addBooked(buckets[low - 1], amount);
+  };
+  const rewind = (balance: number, buckets: number[]) => {
+    let delta = 0;
+    const values = empty();
+    for (let i = buckets.length - 1; i >= 0; i--) {
+      delta = addBooked(delta, buckets[i]);
+      values[i] = addBooked(balance, -delta);
+    }
+    return input.months.map(month => values[indexes.get(month)!]);
+  };
+  const byAccount = new Map(input.accounts.map(account => [account.id, empty()]));
   for (const flow of input.flows) {
-    const list = byAccount.get(flow.accountId) ?? [];
-    list.push({ date: flow.date, value: flow.signed });
-    byAccount.set(flow.accountId, list);
+    const buckets = byAccount.get(flow.accountId);
+    if (buckets) add(buckets, flow.date, flow.signed);
   }
-  const goalFlows = input.goalMovements.map((item) => ({ date: item.date, value: item.amount }));
+  const goalFlows = empty();
+  for (const item of input.goalMovements) add(goalFlows, item.date, item.amount);
 
   return {
     months: [...input.months],
-    accounts: input.accounts.map((account) => {
-      const flows = byAccount.get(account.id) ?? [];
-      return {
-        ...account,
-        values: input.months.map((month) => addBooked(account.balance, -after(month, flows)))
-      };
-    }),
-    goals: input.months.map((month) => addBooked(input.goalsNow, -after(month, goalFlows)))
+    accounts: input.accounts.map((account) => ({
+      ...account,
+      values: rewind(account.balance, byAccount.get(account.id)!)
+    })),
+    goals: rewind(input.goalsNow, goalFlows)
   };
 }

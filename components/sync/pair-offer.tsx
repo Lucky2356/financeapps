@@ -1,5 +1,7 @@
 "use client";
 
+import { clipboardNotice, copySensitive } from "@/lib/platform/copy-sensitive";
+
 // Картинка для нового устройства — на том, где данные уже есть.
 //
 // Человек видит одно: код на экране и подсказку, что с ним сделать. Всё
@@ -299,19 +301,16 @@ export function PairOffer({
 
       <div className="flex flex-wrap gap-2">
         {offer && !expired ? (
-          <Button
+          <><p className="basis-full text-xs text-muted-foreground">{clipboardNotice()}</p><Button
             type="button"
             variant="secondary"
             onClick={() =>
-              void navigator.clipboard
-                ?.writeText(offer.link)
-                .then(() => toast.success(t("sync2.offer.copied")))
-                .catch(() => undefined)
+              void copySensitive(offer.link).then(ok => { if (ok) toast.success(t("sync2.offer.copied")); })
             }
           >
             <Copy className="size-4" />
             {t("sync2.offer.copy")}
-          </Button>
+          </Button></>
         ) : null}
         <Button type="button" variant="outline" disabled={busy} onClick={() => void make()}>
           <RefreshCw className="size-4" />

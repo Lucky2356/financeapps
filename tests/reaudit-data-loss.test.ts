@@ -128,7 +128,9 @@ describe("копии возвращаются, даже если в них ес�
     const raw = await storage.getItem(KEY);
     const fresh = new LocalApiClient(new MemoryStorageAdapter());
     await fresh.post("/backup", { backup: raw });
-    expect((await fresh.get("/transactions?limit=all")).transactions.length).toBe(2);
+    const rows = (await fresh.get("/transactions?limit=all")).transactions;
+    expect(rows).toHaveLength(3);
+    expect(rows.map(row => row.amount).sort((a, b) => a - b)).toEqual([10, 20, 30]);
   });
 
   it("спасение не роняет книгу из-за поля, которого нет в списке", async () => {

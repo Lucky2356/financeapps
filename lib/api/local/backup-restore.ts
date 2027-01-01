@@ -4,6 +4,7 @@
 // Вынесено из LocalApiClient; зовётся через StoreContext. Сама склейка строк
 // при объединении — в merge-records.ts.
 
+import { photoKey, PHOTO_MAX_CHARS, isPhotoData, type StoredPhoto } from "@/lib/photos/receipt-photo";
 import { convert, isSupportedCurrency } from "@/lib/currency";
 import { roundMoney } from "@/lib/utils";
 import { id } from "@/lib/api/local/helpers";
@@ -16,7 +17,7 @@ import {
   profileList,
   profileStateKey
 } from "@/lib/api/local/profiles";
-import { localStateSchema, salvageLocalState } from "@/lib/api/local/schemas";
+import { localStateSchema } from "@/lib/api/local/schemas";
 import { quotedRate, type Conversion, type MergeApproval } from "@/lib/backup/merge-currency";
 import { backupDocument, rebaseAmounts } from "@/lib/api/local/settings";
 import { type LocalState, migrateLocalState } from "@/lib/api/local/state";
@@ -50,20 +51,16 @@ export type ProfilesBackup = {
   profiles: Array<{ profile: UserProfile; backup: BackupDocument }>;
 };
 
-/**
- * The exported file records when it was made, so the stamp goes into the
- * payload here — and into storage inside the queue, on a state read again,
- * so an export cannot roll back whatever was saved meanwhile.
- */
+/** Build the archive without marking a cancelled or failed save as successful. */
 export async function exportBackup(ctx: StoreContext, state: LocalState) {
-  const stamped = new Date().toISOString();
-  const payload = await backupDocument({ ...state, lastBackupAt: stamped });
-  await ctx.serialize(async () => {
-    const fresh = await ctx.state();
-    fresh.lastBackupAt = stamped;
-    await ctx.save(fresh);
-  });
-  return payload;
+  const payload = await backupDocument({ ...state, lastBackupAt: new Date().toISOString() });
+  const receipts: Array<{ id: string; photo: StoredPhoto }> = [];
+  for (const row of state.transactions) {
+    if (row.photo !== "synced") continue;
+    const photo = await ctx.storage.getItem<StoredPhoto>(photoKey(row.id, "synced"));
+    if (isPhotoData(photo)) receipts.push({ id: row.id, photo });
+  }
+  return { ...payload, ...(receipts.length ? { receipts } : {}) };
 }
 
 export async function restoreBackup(ctx: StoreContext, body: unknown) {
@@ -75,9 +72,7 @@ export async function restoreBackup(ctx: StoreContext, body: unknown) {
     payload && typeof payload === "object" && "backup" in payload
       ? (payload as { backup?: unknown }).backup
       : payload;
-  // Своя же выгрузка с одной кривой строкой (длинная метка, лимит старой
-  // версии) отвергалась целиком — «файл не похож на копию». Читается так
-  // же, как своя книга при запуске: кривое отбрасывается, остальное — на месте.
+  // Never apply startup salvage implicitly to an explicit restore.
   assertNotNewer(document);
   const readable = readableState(document);
   if (!readable) throw new Error(apiText("api.backup.notBackup"));
@@ -88,7 +83,7 @@ export async function restoreBackup(ctx: StoreContext, body: unknown) {
   // switch the AI features off on every restore, and the owner would go
   // looking for the fault in the wrong place. The machine keeps its own.
   const current = await ctx.state();
-  if (!restored.aiApiKey) restored.aiApiKey = current.aiApiKey ?? "";
+  restored.aiApiKey = restored.aiProvider === current.aiProvider ? current.aiApiKey ?? "" : "";
 
   // С новой отметкой, как и «Вернуть» местную копию (restoreLocalCopy):
   // восстановление — это правка, сделанная СЕЙЧАС. С отметками из файла
@@ -98,7 +93,28 @@ export async function restoreBackup(ctx: StoreContext, body: unknown) {
   // 5000. Отметку получают только строки, которые восстановление и правда
   // меняет; совпавшие с нынешними сохраняют свою, так что старая книга
   // целиком «свежей» не становится.
-  await ctx.save(restored);
+  const photos = (document as { receipts?: unknown }).receipts ?? [];
+  if (!Array.isArray(photos)) throw new Error(apiText("api.backup.notBackup"));
+  const ids = new Set(restored.transactions.filter(row => row.photo === "synced").map(row => row.id));
+  const rollback = new Map<string, StoredPhoto | null>();
+  try {
+    for (const entry of photos) {
+      if (!ids.delete(entry?.id) || !isPhotoData(entry.photo) || entry.photo.data.length > PHOTO_MAX_CHARS ||
+          !/^data:image\/(?:jpeg|png|webp);base64,/i.test(entry.photo.data)) {
+        throw new Error(apiText("api.backup.notBackup"));
+      }
+      const key = photoKey(entry.id, "synced");
+      rollback.set(key, await ctx.storage.getItem<StoredPhoto>(key));
+      await ctx.storage.setItem(key, entry.photo);
+    }
+    await ctx.save(restored);
+  } catch (error) {
+    for (const [key, photo] of rollback) {
+      if (photo) await ctx.storage.setItem(key, photo);
+      else await ctx.storage.removeItem(key);
+    }
+    throw error;
+  }
   return { restored: true };
 }
 
@@ -336,7 +352,7 @@ export async function exportAllProfiles(ctx: StoreContext): Promise<ProfilesBack
         ? await ctx.state(false)
         : await readProfileState(ctx, profile);
     if (!state) continue;
-    profiles.push({ profile: { ...profile }, backup: await backupDocument(state) });
+    profiles.push({ profile: { ...profile }, backup: await exportBackup(ctx, state) });
   }
   return {
     format: "profiles",
@@ -358,10 +374,8 @@ async function readProfileState(
 ): Promise<LocalState | null> {
   const raw = await ctx.storage.getItem<unknown>(profileStateKey(profile.id));
   if (raw == null) return null;
-  const parsed = localStateSchema.safeParse(raw);
-  if (parsed.success) return migrateLocalState(parsed.data);
-  const salvaged = salvageLocalState(raw);
-  if (salvaged) return migrateLocalState(salvaged.state);
+  const parsed = readableState(raw);
+  if (parsed) return migrateLocalState(parsed);
   throw new Error(apiText("api.profile.unreadable", { name: profile.name }));
 }
 export function isProfilesBackup(value: unknown): value is ProfilesBackup {
@@ -383,17 +397,10 @@ export function isProfilesBackup(value: unknown): value is ProfilesBackup {
   );
 }
 
-/**
- * Книга из копии для объединения. Сломанные строки отбрасываются, как и при
- * чтении своей книги (salvageLocalState): одна кривая строка не повод
- * потерять остальные записи.
- */
 function readMergeDocument(document: unknown, profileName?: string): LocalState {
   assertNotNewer(document);
-  const parsed = localStateSchema.safeParse(document);
-  if (parsed.success) return migrateLocalState(parsed.data);
-  const salvaged = salvageLocalState(document);
-  if (salvaged) return migrateLocalState(salvaged.state);
+  const parsed = readableState(document);
+  if (parsed) return migrateLocalState(parsed);
   throw new Error(
     profileName
       ? apiText("api.merge.unreadableProfile", { name: profileName })
@@ -424,12 +431,36 @@ export function assertNotNewer(document: unknown): void {
     throw new Error(apiText("api.backup.newerVersion", { version }));
 }
 
-/**
- * Книга из копии или файла — строго, а если строго не выходит, тем же
- * спасением, что и своя книга при запуске (salvageLocalState).
- */
+/** Backups are explicit replacements. Never silently discard a malformed row. */
 export function readableState(raw: unknown) {
-  const parsed = localStateSchema.safeParse(raw);
-  if (parsed.success) return parsed.data;
-  return salvageLocalState(raw)?.state ?? null;
+  let parsed = localStateSchema.safeParse(raw);
+  if (!parsed.success && parsed.error.issues.every(issue => issue.code === "too_big" &&
+      issue.path[0] === "transactions" && issue.path[2] === "tags" && issue.path.length === 4)) {
+    // Older writers did not limit tags. Trim metadata, never remove the transaction.
+    const book = raw as { transactions: Array<{ tags?: string[] }> };
+    parsed = localStateSchema.safeParse({
+      ...book,
+      transactions: book.transactions.map(row => row.tags
+        ? { ...row, tags: row.tags.map(tag => tag.slice(0, 40)) }
+        : row)
+    });
+  }
+  if (!parsed.success) return null;
+  const state = parsed.data;
+  const accounts = new Set(state.accounts.map(account => account.id));
+  const categories = new Set(state.categories.map(category => category.id));
+  for (const [field] of STAMPED) {
+    const rows = (state as Record<string, unknown>)[field];
+    if (!Array.isArray(rows)) continue;
+    const ids = new Set<string>();
+    for (const item of rows) {
+      if (typeof item?.id !== "string") continue;
+      if (ids.has(item.id)) return null;
+      ids.add(item.id);
+    }
+  }
+  for (const row of state.transactions) {
+    if (!accounts.has(row.account.id) || !categories.has(row.category.id)) return null;
+  }
+  return state;
 }

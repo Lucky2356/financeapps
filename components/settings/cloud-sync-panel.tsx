@@ -191,8 +191,14 @@ export function AutoBackupPanel() {
 
   function update(next: Partial<AutoBackupConfig>) {
     const merged = { ...config, ...next };
-    setConfig(merged);
-    saveAutoBackupConfig(merged);
+    try {
+      saveAutoBackupConfig(merged);
+      setConfig(merged);
+      return true;
+    } catch {
+      toast.error(t("backup.error"));
+      return false;
+    }
   }
 
   function closePasswordForm() {
@@ -221,7 +227,7 @@ export function AutoBackupPanel() {
       return;
     closePasswordForm();
     if (!config.encrypt) return;
-    update({ encrypt: false });
+    if (!update({ encrypt: false })) return;
     try {
       await saveAutoBackupPassword(null);
     } catch {
@@ -242,7 +248,7 @@ export function AutoBackupPanel() {
     } catch (error) {
       return setPasswordError(error instanceof Error ? error.message : t("backup.error"));
     }
-    update({ encrypt: true });
+    if (!update({ encrypt: true })) return;
     setPasswordKept(true);
     closePasswordForm();
     toast.success(t("backup.pw.saved"));

@@ -21,6 +21,7 @@ export type ReminderItem = {
 
 export type ReminderInput = {
   now: Date;
+  daysAhead?: number;
   /** Плановые платежи из прогноза. */
   payments: ReadonlyArray<{ id: string; date: string; title: string; amount: number }>;
   /** Лимиты месяца. */
@@ -64,7 +65,8 @@ const iso = (date: Date) =>
 
 export function planReminders(input: ReminderInput): ReminderItem[] {
   const now = input.now.getTime();
-  const horizon = at(input.now, DAYS_AHEAD + 1, 0).getTime();
+  const days = Math.min(input.daysAhead ?? DAYS_AHEAD, 30);
+  const horizon = at(input.now, days + 1, 0).getTime();
   const items: ReminderItem[] = [];
   const add = (key: string, when: Date, title: string, body: string, link: string) => {
     const time = when.getTime();
@@ -84,6 +86,13 @@ export function planReminders(input: ReminderInput): ReminderItem[] {
   // Платёж завтра — накануне в 10:00.
   for (const payment of input.payments) {
     const day = dayOf(payment.date);
+    const key = "pay:" + payment.id + ":" + iso(day);
+    const due = at(day, -1, 10);
+    if (due.getTime() <= now && iso(day) === iso(at(input.now, 1, 0))) {
+      once(key, new Date(now + 30000), input.t("rem.payTitle", { title: payment.title }),
+        input.t("rem.payBody", { amount: input.money(payment.amount) }), "financeapps://open?path=/recurring");
+      continue;
+    }
     add(
       `pay:${payment.id}:${iso(day)}`,
       at(day, -1, 10),
@@ -135,7 +144,7 @@ export function planReminders(input: ReminderInput): ReminderItem[] {
 
   // Вечер: записать траты. Сегодня — только если за день пусто.
   if (input.evening) {
-    for (let day = input.loggedToday ? 1 : 0; day <= DAYS_AHEAD; day += 1) {
+    for (let day = input.loggedToday ? 1 : 0; day <= days; day += 1) {
       const when = at(input.now, day, EVENING_HOUR);
       add(
         `evening:${iso(when)}`,
@@ -152,14 +161,17 @@ export function planReminders(input: ReminderInput): ReminderItem[] {
     const shift = (8 - input.now.getDay()) % 7 || 7;
     const monday = at(input.now, input.now.getDay() === 1 ? 0 : shift, 10);
     const when = monday.getTime() > now ? monday : at(monday, 7, 10);
-    add(
-      `week:${iso(when)}`,
-      when,
+    for (let offset = 0; offset <= days; offset += 7) {
+      const next = at(when, offset, 10);
+      add(
+      `week:${iso(next)}`,
+      next,
       input.t("rem.weekTitle"),
       input.t("rem.weekBody"),
       "financeapps://open?path=/"
     );
   }
 
+  }
   return items.sort((a, b) => a.at - b.at);
 }

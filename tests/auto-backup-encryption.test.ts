@@ -42,7 +42,7 @@ beforeEach(() => {
   stored.clear();
   written.length = 0;
   apiClientMock.get.mockReset();
-  apiClientMock.get.mockResolvedValue(book);
+  apiClientMock.get.mockResolvedValue({profiles:[{profile:{id:"profile-default"},backup:book}]});
 });
 
 describe("копии по расписанию под паролем", () => {

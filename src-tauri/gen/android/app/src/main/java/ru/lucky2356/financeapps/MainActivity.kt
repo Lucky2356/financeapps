@@ -41,6 +41,8 @@ class MainActivity : TauriActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
+    if (getSharedPreferences("screenPrivacy", android.content.Context.MODE_PRIVATE).getBoolean("enabled", false))
+      window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     super.onCreate(savedInstanceState)
     runCatching { BankNotifications.migrate(this) }
   }

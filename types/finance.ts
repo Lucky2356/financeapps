@@ -167,6 +167,8 @@ export type ForecastData = {
   plannedExpense90d: number;
   points: ForecastPoint[];
   upcomingEvents: ForecastEvent[];
+  /** Latest payment schedule for Android, not capped by the overview UI. */
+  reminderEvents?: ForecastEvent[];
   // Full set of planned events across the horizon (used by the calendar so it
   // matches the totals; upcomingEvents is the short "ближайшие" list).
   events: ForecastEvent[];
@@ -225,6 +227,8 @@ export type TransactionRow = {
    * возвращает долгу ровно эту долю. У старых операций поля нет.
    */
   debtApplied?: number;
+  /** Full payment before capping, at its booked exchange rate. */
+  debtPaymentAmount?: number;
   /** Есть фото чека: уезжает на другие устройства или лежит только здесь. */
   photo?: "synced" | "device";
   /** Кто из семьи платил — см. lib/family/family.ts. */
@@ -263,6 +267,7 @@ export type RecurringTransactionRow = {
 };
 
 export type AccountRow = {
+  archivedOn?: string;
   updatedAt?: string;
   id: string;
   name: string;

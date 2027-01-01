@@ -11,12 +11,12 @@ import type {
 } from "@/components/settings/settings-form/model";
 import { Group, SelectField, ToggleRow } from "@/components/settings/settings-form/primitives";
 import type { PhoneFeatures } from "@/components/settings/settings-form/use-phone-features";
-import { Button } from "@/components/ui/button";
+import { BankSources } from "@/components/bank/bank-sources";
 import { SelectItem } from "@/components/ui/select";
 import { BANK_ENABLED_KEY } from "@/lib/bank/suggestions";
 import type { SettingsPageData } from "@/lib/data";
 import { useI18n } from "@/lib/i18n/context";
-import { BANK_CONFIG_EVENT, openBankAccess } from "@/lib/platform/android-bank";
+import { BANK_CONFIG_EVENT } from "@/lib/platform/android-bank";
 import { writeMine } from "@/lib/storage/mine";
 
 type FinanceSectionProps = {
@@ -41,7 +41,7 @@ export function financeSection(t: Translate, props: FinanceSectionProps): Sectio
 
 function FinanceSection({ settings, persist, phone, riskProfiles }: FinanceSectionProps) {
   const { t } = useI18n();
-  const { onPhone, evening, setEvening, bankOn, setBankOn, bankGranted, loli, changeLoli } = phone;
+  const { onPhone, evening, setEvening, bankOn, setBankOn, bankInfo, loli, changeLoli } = phone;
 
   return (
     <>
@@ -78,30 +78,16 @@ function FinanceSection({ settings, persist, phone, riskProfiles }: FinanceSecti
           <>
             <ToggleRow
               title={t("bank.set.title")}
-              description={
-                bankOn && bankGranted === false ? t("bank.set.needAccess") : t("bank.set.desc")
-              }
+              description={t("bank.set.desc")}
               help={t("bank.set.help")}
               checked={bankOn}
               onChange={(v) => {
                 writeMine(BANK_ENABLED_KEY, v ? "1" : "0");
                 window.dispatchEvent(new Event(BANK_CONFIG_EVENT));
                 setBankOn(v);
-                if (v && bankGranted === false) void openBankAccess();
               }}
             />
-            {bankOn && bankGranted === false ? (
-              <div className="px-4 pb-4 sm:px-5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void openBankAccess()}
-                >
-                  {t("bank.set.open")}
-                </Button>
-              </div>
-            ) : null}
+            <BankSources status={bankInfo} enabled={bankOn} />
             {loli ? (
               <div data-testid="loli-settings">
                 <ToggleRow

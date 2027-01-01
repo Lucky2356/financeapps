@@ -78,11 +78,33 @@ export function AutomationRunner() {
         });
     };
     keep();
-    const every = window.setInterval(keep, 60 * 60 * 1000);
+    const every = window.setInterval(() => { keep(); void scheduledBackup(); }, 60 * 60 * 1000);
     return () => window.clearInterval(every);
   }, []);
 
   return null;
+}
+
+let checkingBackup = false;
+async function scheduledBackup() {
+  if (checkingBackup || !isDesktopShell()) return;
+  checkingBackup = true;
+  try {
+    const { loadAutoBackupConfig, getLastBackupRun, setLastBackupRun, runAutoBackup } =
+      await import("@/lib/backup/AutoBackupService");
+    const { shouldRunAutoBackup } = await import("@/lib/backup/auto-backup");
+    const config = loadAutoBackupConfig();
+    if (config.folder && shouldRunAutoBackup(config.frequency, getLastBackupRun())) {
+      await runAutoBackup(config);
+      setLastBackupRun(new Date().toISOString());
+    }
+  } catch (error) {
+    toast.error(translate(getClientLocale(), "backup.error"), {
+      description: error instanceof Error ? error.message : undefined
+    });
+  } finally {
+    checkingBackup = false;
+  }
 }
 
 async function runAutomation() {
@@ -226,20 +248,7 @@ async function runAutomation() {
     // Ignore (offline / unauthenticated).
   }
 
-  // Scheduled local backup: if a backup is due per the user's chosen cadence,
-  // write a timestamped snapshot to their folder and rotate.
-  try {
-    const { loadAutoBackupConfig, getLastBackupRun, setLastBackupRun, runAutoBackup } =
-      await import("@/lib/backup/AutoBackupService");
-    const { shouldRunAutoBackup } = await import("@/lib/backup/auto-backup");
-    const config = loadAutoBackupConfig();
-    if (config.folder && shouldRunAutoBackup(config.frequency, getLastBackupRun())) {
-      await runAutoBackup(config);
-      setLastBackupRun(new Date().toISOString());
-    }
-  } catch {
-    // Best-effort; a failed backup must not break app startup.
-  }
+  await scheduledBackup();
 
   if (settings.paymentReminders && typeof window !== "undefined" && "Notification" in window) {
     try {

@@ -36,6 +36,7 @@ async function decode(
 }
 
 export async function compressPhoto(file: Blob): Promise<CompressedPhoto> {
+  if (file.size > 24 * 1024 * 1024) throw new Error(apiText("api.photo.tooLarge"));
   const { source, width, height } = await decode(file);
   const size = fitSize(width, height);
   if (!size.width) throw new Error(apiText("api.photo.unreadable"));
@@ -50,11 +51,20 @@ export async function compressPhoto(file: Blob): Promise<CompressedPhoto> {
   context.drawImage(source, 0, 0, size.width, size.height);
   if ("close" in source && typeof source.close === "function") source.close();
 
-  let data = canvas.toDataURL("image/jpeg", PHOTO_QUALITY);
+  // Async encoding yields to the WebView between attempts. Read only the chosen JPEG.
+  const encode = (quality: number) => new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error(apiText("api.photo.unreadable"))), "image/jpeg", quality));
+  let blob = await encode(PHOTO_QUALITY);
   for (const quality of [0.55, 0.4]) {
-    if (data.length <= TARGET_CHARS) break;
-    data = canvas.toDataURL("image/jpeg", quality);
+    if (blob.size * 4 / 3 <= TARGET_CHARS) break;
+    blob = await encode(quality);
   }
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error(apiText("api.photo.unreadable")));
+    reader.readAsDataURL(blob);
+  });
   if (data.length > PHOTO_MAX_CHARS) throw new Error(apiText("api.photo.tooLarge"));
   return { data, width: size.width, height: size.height };
 }

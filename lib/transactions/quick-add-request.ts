@@ -7,12 +7,30 @@
 // или сама кнопка быстрого добавления. Поэтому запрос не только рассылается
 // событием, но и ждёт здесь: кнопка забирает его, когда появится.
 
+export type BankEdit = {
+  type: "EXPENSE" | "INCOME" | "TRANSFER";
+  amount: string;
+  description: string;
+  date: string;
+  accountId: string;
+  toAccountId: string;
+  categoryId: string;
+  tags: string;
+  entryCurrency: string;
+  rateOverride: { pair: string; value: string } | null;
+  splitParts: Array<{ amount: string; categoryId: string }>;
+};
+
 export type QuickAddRequest = {
   type?: "EXPENSE" | "INCOME" | "TRANSFER";
   fromAccountId?: string;
   scanReceipt?: boolean;
   /** In-memory only. A cancelled edit never acknowledges the notification. */
-  suggestion?: { review: boolean; recorded: (...transactionIds: string[]) => Promise<void> };
+  suggestion?: {
+    source?: () => string;
+    draft?: BankEdit;
+    keep?: (draft: BankEdit) => void;
+    review: boolean; recorded: (...transactionIds: string[]) => Promise<void> };
   /** Подставить готовое — например, трату из уведомления банка. */
   prefill?: {
     currency?: string;

@@ -19,7 +19,18 @@ import { saleIds, ratesOf, sumInBase } from "./money";
  */
 export function balanceHistoryPage(state: LocalState, months: string[], through?: string) {
   const rates = ratesOf(state);
-  const live = state.accounts.filter((account) => !account.isArchived);
+  const archived = new Map(state.accounts.filter(a => a.isArchived).map(a => [a.id, a.archivedOn]));
+  // Before archive dates were stored, a zeroed account's closing transfer
+  // is the latest reliable boundary. Do not invent a date for a write-off.
+  if (archived.size) {
+    const legacy = new Set(state.accounts.filter(a => a.isArchived && !a.archivedOn && !a.balance).map(a => a.id));
+    if (legacy.size) for (const row of state.transactions) {
+      if (legacy.has(row.account.id) && isTransfer(row) && row.date > (archived.get(row.account.id) ?? ""))
+        archived.set(row.account.id, row.date.slice(0, 10));
+    }
+  }
+  const live = state.accounts.filter(a => !a.isArchived ||
+    (archived.get(a.id) && months.some(m => afterSnapshot(archived.get(a.id)!, m, through))));
   const history = balanceHistory({
     through,
     accounts: live.map((account) => ({
@@ -29,17 +40,19 @@ export function balanceHistoryPage(state: LocalState, months: string[], through?
       currency: account.currency,
       balance: account.balance
     })),
-    flows: [
-      ...state.transactions.map((row) => ({
-        accountId: row.account.id,
-        date: row.date,
-        signed: row.type === "INCOME" ? row.amount : -row.amount
-      })),
-      ...(state.investments.purchaseDebits ?? []).flatMap((d) => [
-        { accountId: d.accountId, date: d.date, signed: -d.amount },
-        ...(d.reversedOn ? [{ accountId: d.accountId, date: d.reversedOn, signed: d.amount }] : [])
-      ])
-    ],
+    flows: (function* () {
+      for (const row of state.transactions) {
+        yield {
+          accountId: row.account.id,
+          date: row.date,
+          signed: row.type === "INCOME" ? row.amount : -row.amount
+        };
+      }
+      for (const d of state.investments.purchaseDebits ?? []) {
+        yield { accountId: d.accountId, date: d.date, signed: -d.amount };
+        if (d.reversedOn) yield { accountId: d.accountId, date: d.reversedOn, signed: d.amount };
+      }
+    })(),
     goalsNow: state.goals.reduce((sum, goal) => sum + goal.currentAmount, 0),
     // Пополнение цели снимает деньги со счёта — в истории счёта это видно,
     // а в целях деньги прибывают.
@@ -62,6 +75,12 @@ export function balanceHistoryPage(state: LocalState, months: string[], through?
     account.values = account.values.map((value, index) =>
       afterSnapshot(movement.date, months[index], through) ? roundMoney(value + amount) : value
     );
+  }
+  for (const account of history.accounts) {
+    const closed = archived.get(account.id);
+    if (!closed) continue;
+    account.values = account.values.map((value, i) => afterSnapshot(closed, months[i], through) ? value : 0);
+    account.balance = 0;
   }
   const inBase = (amount: number, currency: string) =>
     convert(amount, currency, state.currency, rates);

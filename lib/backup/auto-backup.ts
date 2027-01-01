@@ -44,6 +44,7 @@ export function shouldRunAutoBackup(
   const last = new Date(lastRunIso).getTime();
   if (Number.isNaN(last)) return true;
   const elapsed = now.getTime() - last;
+  if (elapsed < 0) return true;
   return frequency === "daily" ? elapsed >= DAY_MS : elapsed >= 7 * DAY_MS;
 }
 

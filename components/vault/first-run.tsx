@@ -1,5 +1,7 @@
 "use client";
 
+import { clipboardNotice, copySensitive } from "@/lib/platform/copy-sensitive";
+
 // Первый запуск: откуда взять данные, нужен ли пароль, и если нужен — задать
 // его, увидеть код восстановления и доказать, что его записали.
 //
@@ -733,17 +735,16 @@ export function FirstRun({
 
           {/* Слова бумажные, но копию в буфер тоже дадим: кто-то держит их в
               менеджере паролей, и заставлять его перепечатывать — вредничать. */}
-          <Button
+          <><p className="basis-full text-xs text-muted-foreground">{clipboardNotice()}</p><Button
             type="button"
             variant="secondary"
             className="w-full"
             onClick={async () => {
-              await navigator.clipboard?.writeText(code);
-              setCopied(true);
+              setCopied(await copySensitive(code));
             }}
           >
             {copied ? t("vault.code.copied") : t("vault.code.copy")}
-          </Button>
+          </Button></>
 
           <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
             {t("vault.code.warning")}

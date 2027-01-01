@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.19.16",
+    "date": "2027-01-01",
+    "summary": "Pre-release for testing calculations, data transfers and Android notifications.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Calculations.",
+            "text": "Updated FIFO accounting, loan payments and formula rounding. Statement import skips ambiguous amounts."
+          },
+          {
+            "lead": "Sync.",
+            "text": "Improved concurrent editing and added integrity checks before replacing a book during restore."
+          },
+          {
+            "lead": "Notifications.",
+            "text": "Updated bank transaction parsing and Android reminder scheduling."
+          },
+          {
+            "lead": "Spreadsheets.",
+            "text": "The budget respects hidden amounts. Large sheets display rows in batches."
+          },
+          {
+            "lead": "Privacy.",
+            "text": "New AI keys stay on the device. Enter your key again on each device after upgrading. If you previously synced a book containing a key, rotate it with your provider."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.15",
     "date": "2026-12-31",
     "summary": "Review a bank notification without losing it when you close the form.",
@@ -385,48 +418,6 @@
           {
             "lead": "Build.",
             "text": "Updated dependencies and required npm and RustSec checks before releases."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.18.1",
-    "date": "2026-12-26",
-    "summary": "How much can you spend until payday? Enter your card balance and pick a payday. The first forecast no longer needs an income history.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "First launch.",
-            "text": "An empty home screen starts with account setup. Set up budgets, goals, security and sync later. Selected accounts are saved together."
-          },
-          {
-            "lead": "Quick entry.",
-            "text": "Pick a category with one tap below the category field. Recent categories come first. Check the amount, account and category before saving."
-          },
-          {
-            "lead": "Home.",
-            "text": "Tap net worth for a breakdown. Expand the daily budget or payday forecast to check the calculation. The monthly budget and the amount available until payday may differ."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Imports and charts.",
-            "text": "Updated CSV and chart dependencies to address two security advisories."
-          },
-          {
-            "lead": "Updating from 2.9.0.",
-            "text": "This release includes fixes for sync, transfers, loans, goals and investments from the preview builds. Merging pauses if a conflict cannot be safely resolved."
-          },
-          {
-            "lead": "Before updating.",
-            "text": "Back up each device. Update all devices before syncing. Check existing discrepancies against your bank statement."
           }
         ]
       }

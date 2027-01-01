@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Financial Assistant</string>
+    <string name="main_activity_title">Financial Assistant</string>
+    <string name="shortcut_expense">Expense</string>
+    <string name="shortcut_expense_long">Add expense</string>
+    <string name="shortcut_income">Income</string>
+    <string name="shortcut_income_long">Add income</string>
+    <string name="shortcut_receipt">Receipt</string>
+    <string name="shortcut_receipt_long">Scan receipt</string>
+    <string name="widget_title">Available today</string>
+    <string name="widget_description">Daily spending allowance and quick entry</string>
+    <string name="widget_open_app">Open the app to calculate</string>
+    <string name="reminder_channel">Reminders</string>
+</resources>

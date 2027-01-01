@@ -101,18 +101,23 @@ export function reconcileSales(base: Book, mine: Book, theirs: Book, merged: Boo
     remote = fresh(theirs),
     events = fresh(merged);
   const updated = new Map<string, RealizedInvestmentEvent>();
+  // The ledger stores newest first. Keep its same-day order consistent
+  // with the FIFO replay so undo on either device restores the same lots.
+  const replayed = new Map<string, RealizedInvestmentEvent[]>();
   for (const ticker of new Set(events.map((e) => e.ticker))) {
-    const start = position(base, ticker);
+    const ancestor = position(base, ticker);
     const a = position(mine, ticker),
       b = position(theirs, ticker);
     const left = local.filter((e) => e.ticker === ticker),
       right = remote.filter((e) => e.ticker === ticker);
-    if (
-      !start ||
-      (!left.length && a?.quantity === start.quantity) ||
-      (!right.length && b?.quantity === start.quantity)
-    )
-      continue;
+    if ((!left.length && (a?.quantity ?? 0) === (ancestor?.quantity ?? 0)) ||
+        (!right.length && (b?.quantity ?? 0) === (ancestor?.quantity ?? 0))) continue;
+    // Both sides traded a new ticker. Its opening quantity was zero,
+    // including the case where a complete exit removed the final row.
+    const reference = ancestor ?? position(merged, ticker) ?? a ?? b ??
+      [...left, ...right].find(e => e.soldFrom?.position)?.soldFrom?.position;
+    if (!reference) stopMerge(ticker);
+    const start = ancestor ?? priced(reference, []);
     const purchases = newLots(start, a, left);
     for (const [id, lot] of newLots(start, b, right)) {
       const existing = purchases.get(id);
@@ -129,7 +134,8 @@ export function reconcileSales(base: Book, mine: Book, theirs: Book, merged: Boo
     const order = events
       .filter((e) => e.ticker === ticker)
       .sort((x, y) => x.date.localeCompare(y.date) || x.id.localeCompare(y.id));
-    const opening = start.lots?.length
+    replayed.set(ticker, [...order]);
+    const opening = !ancestor ? [] : start.lots?.length
       ? start.lots
       : [
           {
@@ -209,8 +215,10 @@ export function reconcileSales(base: Book, mine: Book, theirs: Book, merged: Boo
     resolved.add(ticker);
   }
   if (updated.size)
-    merged.realizedInvestmentEvents = merged.realizedInvestmentEvents?.map(
-      (e) => updated.get(e.id) ?? e
-    );
+    merged.realizedInvestmentEvents = merged.realizedInvestmentEvents?.map((e) => {
+      if (!updated.has(e.id)) return e;
+      const next = replayed.get(e.ticker)!.pop()!;
+      return updated.get(next.id)!;
+    });
   return resolved;
 }

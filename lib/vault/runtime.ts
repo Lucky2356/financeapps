@@ -335,10 +335,8 @@ async function flushSyncWithin(limitMs = PAIRING_WAIT_MS): Promise<void> {
  */
 export async function sharedBooksArrived(limitMs = 60_000): Promise<boolean> {
   await flushSyncWithin(limitMs);
-  // «Ошибка» — не «ещё едет»: она от ожидания не пройдёт (одна ячейка не
-  // открылась), а остальное уже приехало. Держать человека из-за неё нельзя.
-  const status = syncStorage.status;
-  return status === "synced" || status === "error";
+  // A failed slot may be the target book itself. Keep the local copy until every slot is ready.
+  return syncStorage.status === "synced";
 }
 
 export function stopSync(): void {

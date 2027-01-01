@@ -242,6 +242,8 @@ function firstKey(map: Map<SlotName, number>, skip: Set<SlotName>): SlotName | n
 }
 
 export class SyncingStorageAdapter implements StorageAdapter {
+  private epoch = 0;
+  private readonly oversized = new Set<SlotName>();
   private transport: SyncTransport | null = null;
   private merge: Merge | null = null;
   private unwatch: (() => void) | null = null;
@@ -383,6 +385,16 @@ export class SyncingStorageAdapter implements StorageAdapter {
       this.writing += 1;
       let mixed = false;
       try {
+        // Persist intent BEFORE the book. A crash may replay a harmless old
+        // snapshot, never strand a new one behind a stale "synced" marker.
+        if (this.loaded && !this.dirty.has(key)) {
+          this.dirty.add(key);
+          try { await this.persist(); }
+          catch (error) {
+            this.dirty.delete(key);
+            throw error;
+          }
+        }
         const pending = this.applied.get(key);
         if (pending && this.merge) {
           const merged = await this.merge(key, value, pending.body, pending.base);
@@ -435,6 +447,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
     // Основа без книги — мусор, который при следующем слиянии выдал бы себя за
     // общего предка книги, которой здесь уже нет.
     if (syncableKey(key)) await this.inner.removeItem(baseKey(key));
+    this.oversized.delete(key);
     this.outbox.delete(key);
     const wasDirty = this.dirty.delete(key);
     this.inbox.delete(key);
@@ -449,6 +462,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
     await this.inner.clear();
     this.applied.clear();
     this.lastRead.clear();
+    this.oversized.clear();
     this.outbox.clear();
     this.inbox.clear();
     this.dirty.clear();
@@ -478,12 +492,15 @@ export class SyncingStorageAdapter implements StorageAdapter {
    * за это платит батарея: висящие соединения никуда не деваются.
    */
   async start(transport: SyncTransport, merge: Merge): Promise<void> {
+    const epoch = ++this.epoch;
+    this.oversized.clear();
     // Прежний поток закрывается ПЕРВЫМ делом, до всего остального.
     this.unwatch?.();
     this.unwatch = null;
     this.transport = transport;
     this.merge = merge;
     await this.load();
+    if (this.epoch !== epoch) return;
 
     // Событие говорит «сходи посмотри», а не «вот данные»: соединение рвётся,
     // события теряются, и сходиться всё обязано и без них.
@@ -521,12 +538,14 @@ export class SyncingStorageAdapter implements StorageAdapter {
     // Запуск не имеет права ждать сеть: сервер, который отвечает не сразу или
     // не отвечает вовсе, подвесил бы открытие приложения, а оно местное и
     // обязано открываться всегда.
+    if (this.epoch !== epoch) return;
     this.askForSlots = true;
     void this.pump();
   }
 
   /** Отключает провод. Написанное остаётся на устройстве, как и было. */
   stop(): void {
+    this.epoch++;
     this.askForSlots = false;
     this.unwatch?.();
     this.unwatch = null;
@@ -738,8 +757,10 @@ export class SyncingStorageAdapter implements StorageAdapter {
   private pump(): Promise<void> {
     if (this.running) return this.running;
     if (!this.transport || !this.merge) return Promise.resolve();
-    this.running = this.drain().finally(() => {
+    const epoch = this.epoch;
+    this.running = this.drain(epoch).finally(() => {
       this.running = null;
+      if (epoch !== this.epoch && this.transport && this.askForSlots) void this.pump();
       // Событие или запись, пришедшие в самом конце прогонки — после того как
       // очередь сочли пустой, но до того как прогонка закончилась, — иначе
       // ждали бы следующего повода, которого может и не быть.
@@ -750,10 +771,12 @@ export class SyncingStorageAdapter implements StorageAdapter {
     return this.running;
   }
 
-  private async drain(): Promise<void> {
+  private async drain(epoch: number): Promise<void> {
     try {
       if (this.askForSlots && this.transport) {
-        for (const summary of await this.transport.list()) {
+        const summaries = await this.transport.list();
+        if (epoch !== this.epoch) return;
+        for (const summary of summaries) {
           // Только то, что ушло вперёд: забирать заново уже виденное незачем, а
           // ячеек с фото чеков у человека могут быть сотни.
           if (!syncableKey(summary.slot)) continue;
@@ -779,11 +802,12 @@ export class SyncingStorageAdapter implements StorageAdapter {
       const stuck = new Set<SlotName>();
       const later = new Set<SlotName>();
       for (;;) {
+        if (epoch !== this.epoch) return;
         const incoming = first(this.inbox);
         if (incoming !== null) {
           this.inbox.delete(incoming);
           try {
-            if (!(await this.receive(incoming))) later.add(incoming);
+            if (!(await this.receive(incoming, epoch))) later.add(incoming);
           } catch (error) {
             if (isOffline(error)) {
               this.inbox.add(incoming);
@@ -794,15 +818,22 @@ export class SyncingStorageAdapter implements StorageAdapter {
           }
           continue;
         }
-        const outgoing = firstKey(this.outbox, stuck);
+        const outgoing = firstKey(this.outbox, this.oversized.size ? new Set([...stuck,...this.oversized]) : stuck);
         if (outgoing === null) break;
         // Отметка снимается ДО отправки и сверяется ПОСЛЕ. Совпала — из
         // очереди уходит ровно то, что уехало. Не совпала — значит человек
         // написал, пока мы отправляли, и его запись остаётся в очереди.
         const queued = this.outbox.get(outgoing);
         try {
-          await this.send(outgoing);
+          await this.send(outgoing, epoch);
+          if (epoch !== this.epoch) return;
         } catch (error) {
+          if (epoch !== this.epoch) return;
+          if (error instanceof Error && "status" in error && error.status === 413 && this.outbox.get(outgoing) === queued) {
+            this.oversized.add(outgoing);
+            this.blockedReason = error.message;
+            continue;
+          }
           if (isOffline(error)) throw error;
           // Не отправилась (слияние с серверным отказало) — остаётся в
           // очереди до следующего захода, а очередь идёт дальше. Прежде она
@@ -824,11 +855,16 @@ export class SyncingStorageAdapter implements StorageAdapter {
         this.armAfterError();
         return;
       }
+      if (this.oversized.size) {
+        this.set("error");
+        return;
+      }
       this.attempt = 0;
       this.errors = 0;
       this.set("synced");
       if (later.size > 0) this.arm();
     } catch (error) {
+      if (epoch !== this.epoch) return;
       if (isOffline(error)) {
         this.set("offline");
         this.arm();
@@ -845,6 +881,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
 
   /** Поставить ячейку в очередь на отправку, пометив её текущей записью. */
   private queue(slot: SlotName): void {
+    this.oversized.delete(slot);
     this.outbox.set(slot, this.writes);
     // На диск — только когда ячейка становится «грязной», а не на каждую
     // правку: пока человек печатает, отметка уже стоит.
@@ -893,13 +930,14 @@ export class SyncingStorageAdapter implements StorageAdapter {
   }
 
   /** Принять ячейку. `false` — не успели (человек пишет), повторить позже. */
-  private async receive(slot: SlotName): Promise<boolean> {
+  private async receive(slot: SlotName, epoch: number): Promise<boolean> {
     const transport = this.transport;
     const merge = this.merge;
     if (!transport || !merge) return true;
 
     const known = this.known(slot);
     const snapshot = known ? await transport.pull(slot, known) : await transport.pull(slot);
+    if (epoch !== this.epoch) return true;
     if (snapshot.body === null) {
       // На сервере пусто, а у нас что-то есть — значит, мы первые.
       if (sealed(await this.inner.getItem(slot))) this.queue(slot);
@@ -921,6 +959,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
       // Пока мы сливали, человек что-то записал. Положи мы слитое как есть —
       // его запись исчезла бы с экрана, хотя он её только что сделал. Сливаем
       // заново, теперь уже вместе с ней.
+      if (epoch !== this.epoch) return true;
       if (this.touched(mark)) continue;
 
       this.remember(slot, result.body, sealed(mine) ? mine : null);
@@ -944,7 +983,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
     return false;
   }
 
-  private async send(slot: SlotName): Promise<void> {
+  private async send(slot: SlotName, epoch: number): Promise<void> {
     const transport = this.transport;
     const merge = this.merge;
     if (!transport || !merge) return;
@@ -958,6 +997,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
       const body = await this.inner.getItem<unknown>(slot);
       if (!sealed(body)) return;
 
+      if (epoch !== this.epoch) return;
       this.set("sending");
       const known = this.known(slot);
       const result = await transport.push(slot, {
@@ -968,6 +1008,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
         body
       });
 
+      if (epoch !== this.epoch) return;
       if (result.ok) {
         // Сервер принял наше — теперь общая точка это оно.
         await this.inner.setItem(baseKey(slot), body);
@@ -994,6 +1035,7 @@ export class SyncingStorageAdapter implements StorageAdapter {
         result.current.body,
         await this.ancestor(slot, result.current)
       );
+      if (epoch !== this.epoch) return;
       if (this.touched(mark)) {
         // Та же гонка, что и при приёме: записанное человеком, пока мы сливали,
         // затирать нельзя. Слитое выбрасываем и заходим на круг заново.

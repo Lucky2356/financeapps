@@ -53,7 +53,18 @@ export class TauriFileSystemAdapter implements FileSystemAdapter {
     // read_text_file — одна и та же функция чтения (read_file_inner), так что
     // content:// от выбора файла на Android открывается точно так же. Путь
     // передаётся строкой: объект URL со схемой content: плагин отвергает.
+    // Some document providers cannot report a size before the first read.
+    const max = /\.csv$/i.test(fileNameFromPath(selected, "")) ? 32 : 256;
+    const check = (size: number) => {
+      if (size > max * 1024 * 1024) throw new Error(
+        navigator.language.startsWith("ru") ? "Размер файла превышает " + max + " МиБ" : "File exceeds " + max + " MiB"
+      );
+    };
+    let length: number | undefined;
+    try { length = (await fs.stat(selected)).size; } catch { /* Android content provider */ }
+    if (length !== undefined) check(length);
     const bytes = await fs.readFile(selected);
+    check(bytes.byteLength);
 
     return { name: fileNameFromPath(selected), content: decodeTextBytes(bytes) };
   }

@@ -16,6 +16,21 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+export type BankStatus = {
+  granted: boolean;
+  connected: boolean;
+  problem: boolean;
+  full: boolean;
+  candidates: string;
+};
+
+export const BANK_SOURCES_KEY = "bank-sources";
+
+export async function bankStatus(): Promise<BankStatus | null> {
+  const result = await call<BankStatus>("bank_status");
+  return typeof result?.granted === "boolean" ? result : null;
+}
+
 /** Дан ли доступ к уведомлениям; null — не Android или старая сборка. */
 export async function bankAccess(): Promise<boolean | null> {
   const answer = await call<{ granted?: boolean }>("bank_status");
@@ -23,8 +38,8 @@ export async function bankAccess(): Promise<boolean | null> {
 }
 
 /** Открыть экран «Доступ к уведомлениям» в настройках телефона. */
-export async function openBankAccess(): Promise<void> {
-  await call("bank_open_settings");
+export async function openBankAccess(): Promise<boolean> {
+  return await call("bank_open_settings") !== null;
 }
 
 export const BANK_CONFIG_EVENT = "bank-config-changed";
@@ -32,9 +47,10 @@ export const BANK_CONFIG_EVENT = "bank-config-changed";
 type InboxItem = BankNotification & { receipt: string };
 
 /** Reading the encrypted inbox never deletes anything until JS acknowledges it. */
-export async function syncBankNotifications(owner: string, enabled: boolean, clear = false): Promise<InboxItem[]> {
-  const answer = await call<{ items?: string }>("bank_sync", { owner, enabled, clear });
-  if (!answer?.items) return [];
+export async function syncBankNotifications(owner: string, enabled: boolean, clear = false, sources = ""): Promise<InboxItem[]> {
+  if (!isAndroidShell()) return [];
+  const answer = await call<{ items?: string }>("bank_sync", { owner, enabled, clear, ...(enabled && sources ? { sources } : {}) });
+  if (!answer?.items) throw new Error("Bank inbox unavailable");
   try {
     const list: unknown = JSON.parse(answer.items);
     return Array.isArray(list) ? list.filter((item): item is InboxItem =>
@@ -43,10 +59,11 @@ export async function syncBankNotifications(owner: string, enabled: boolean, cle
       typeof item.title === "string" && typeof item.text === "string" && Number.isFinite(item.at)
     ) : [];
   } catch {
-    return [];
+    throw new Error("Unreadable bank inbox");
   }
 }
 
 export async function acknowledgeBankNotifications(owner: string, items: readonly InboxItem[]) {
-  await call("bank_ack", { owner, receipts: items.map(item => item.receipt).join(",") });
+  const answer = await call("bank_ack", { owner, receipts: items.map(item => item.receipt).join(",") });
+  if (answer === null) throw new Error("Bank receipt unavailable");
 }

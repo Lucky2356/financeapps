@@ -22,12 +22,13 @@ export async function askNotifications(): Promise<boolean> {
   return Boolean(answer?.granted);
 }
 
-export async function scheduleReminders(items: readonly ReminderItem[]): Promise<void> {
-  await call("notify_schedule", {
+export async function scheduleReminders(items: readonly ReminderItem[]): Promise<boolean> {
+  const result = await call<{scheduled: boolean}>("notify_schedule", {
     items: JSON.stringify(
       items.map(({ id, at, title, body, link }) => ({ id, at, title, body, link }))
     )
   });
+  return result?.scheduled === true;
 }
 
 export async function cancelReminders(): Promise<void> {

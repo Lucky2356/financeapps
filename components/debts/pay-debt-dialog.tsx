@@ -66,7 +66,9 @@ function PayForm({
   onClose: () => void;
   onDone: () => Promise<void>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   const confirmFutureDate = useConfirmFutureDate();
   const paid = debt.lastPaidMonth === monthKey(new Date());
   const scheduled = paid ? 0 : paymentAmount(debt, true);
@@ -99,14 +101,14 @@ function PayForm({
           usable.some((account) => account.id === was) ? was : (usable[0]?.id ?? "")
         );
       })
-      .catch(() => undefined)
+      .catch(() => { if (alive) setFailed(true); })
       .finally(() => {
         if (alive) setLoading(false);
       });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
   async function submit() {
     if (busy || !account || !valid) return;
@@ -209,7 +211,9 @@ function PayForm({
             ))}
           </SelectContent>
         </Select>
-        {!loading && !accounts.length && (
+        {failed && <div role="alert" className="space-y-2 text-sm"><p>{locale === "en" ? "Could not load accounts." : "Не удалось загрузить счета."}</p>
+          <Button type="button" variant="outline" onClick={() => {setLoading(true); setFailed(false); retry(n => n + 1);}}>{locale === "en" ? "Retry" : "Повторить"}</Button></div>}
+        {!failed && !loading && !accounts.length && (
           <p role="status" className="text-sm text-muted-foreground">
             {t("debt.pay.noAccount")}
           </p>

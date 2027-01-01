@@ -36,6 +36,7 @@ export function ReceiptPhotoDialog({
   onChanged?: () => void;
 }) {
   const { t } = useI18n();
+  const revision = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const [answer, setAnswer] = useState<PhotoAnswer | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,7 @@ export function ReceiptPhotoDialog({
 
   useEffect(() => {
     if (!transactionId) return;
+    const version = revision.current;
     let alive = true;
     Promise.resolve().then(() => {
       if (!alive) return;
@@ -59,11 +61,13 @@ export function ReceiptPhotoDialog({
       });
     return () => {
       alive = false;
+      revision.current = version + 1;
     };
   }, [transactionId]);
 
   async function pick(file: File | undefined) {
     if (!file || !transactionId) return;
+    const ticket = revision.current;
     setBusy(true);
     try {
       const photo = await compressPhoto(file);
@@ -72,6 +76,7 @@ export function ReceiptPhotoDialog({
         ...photo,
         place: deviceOnly ? "device" : "synced"
       });
+      if (ticket !== revision.current) return;
       setAnswer({ photo: photo.data, place: deviceOnly ? "device" : "synced", missing: false });
       toast.success(t("photo.saved"));
       onChanged?.();
@@ -85,9 +90,11 @@ export function ReceiptPhotoDialog({
 
   async function remove() {
     if (!transactionId) return;
+    const ticket = revision.current;
     setBusy(true);
     try {
       await apiClient.delete(`/photos?id=${encodeURIComponent(transactionId)}`);
+      if (ticket !== revision.current) return;
       setAnswer({ photo: null, place: null, missing: false });
       toast.success(t("photo.removed"));
       onChanged?.();

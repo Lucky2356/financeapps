@@ -93,6 +93,7 @@ export function SheetImportDialog({
 
   async function onFile(file: File) {
     try {
+      if (file.size > 16 * 1024 * 1024) throw new Error(locale === "en" ? "Select a file up to 16 MiB" : "Выберите файл до 16 МиБ");
       if (/\.xlsx$/i.test(file.name)) {
         const { default: readXlsxFile } = await import("read-excel-file/browser");
         const read = await readXlsxFile(file);

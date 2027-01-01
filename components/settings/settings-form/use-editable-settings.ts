@@ -60,7 +60,7 @@ export function useEditableSettings(pageData: SettingsPageData, reload: () => Pr
         aiEnabled: next.aiEnabled,
         aiProvider: next.aiProvider,
         aiEffort: next.aiEffort,
-        aiApiKey: next.aiApiKey,
+        ...(patch.aiApiKey !== undefined ? { aiApiKey: patch.aiApiKey } : {}),
         aiModel: next.aiModel
       });
       await reload();

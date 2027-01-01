@@ -2,6 +2,8 @@
 
 // Замок в настройках: чем открывается эта книга и что с этим можно сделать.
 
+import { readMine, writeMine } from "@/lib/storage/mine";
+import { isAndroidShell } from "@/lib/platform/device";
 import { Fingerprint, Lock, LockOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -18,7 +20,10 @@ import { biometricAvailable } from "@/lib/vault/biometric";
 import { accountService, changeVaultPassword } from "@/lib/vault/runtime";
 
 export function VaultPanel() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const en = locale === "en";
+  const [android, setAndroid] = useState(false);
+  useEffect(() => { void Promise.resolve().then(() => setAndroid(isAndroidShell())); }, []);
   const [remembered, setRemembered] = useState<boolean | null>(null);
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   const [recovery, setRecovery] = useState<string | null>(null);
@@ -248,6 +253,40 @@ export function VaultPanel() {
           </div>
         ) : null}
 
+        {android && <div className="space-y-3 border-t pt-4 text-sm">
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" defaultChecked={localStorage.getItem("protected-screen") === "1"} onChange={async event => {
+              const box = event.currentTarget;
+              const enabled = box.checked;
+              box.disabled = true;
+              try {
+                const { invoke } = await import("@tauri-apps/api/core");
+                await invoke("plugin:installer|screen_privacy", { enabled });
+                localStorage.setItem("protected-screen", enabled ? "1" : "0");
+              } catch { box.checked = !enabled; toast.error(t("set.saveError")); }
+              finally { box.disabled = false; }
+            }}/>
+            {en ? "Block screenshots and app previews" : "Запретить снимки экрана и предпросмотр приложения"}
+          </label>
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" defaultChecked={readMine("reminder-details") === "1"} onChange={event => {
+              writeMine("reminder-details", event.target.checked ? "1" : "0");
+              void import("@/components/phone-reminders").then(m => m.refreshPhoneReminders()).catch(() => toast.error(t("set.saveError")));
+            }}/>
+            {en ? "Include names and amounts in Android reminders" : "Показывать названия и суммы в напоминаниях Android"}
+          </label>
+        </div>}
+        {hasPassword && <label className="grid gap-2 border-t pt-4 text-sm">
+          {en ? "Lock the book automatically" : "Автоматически блокировать книгу"}
+          <select className="min-h-11 rounded-xl border bg-background px-3" defaultValue={readMine("idle-lock") ?? "0"} onChange={event => {
+            writeMine("idle-lock", event.target.value);
+            window.dispatchEvent(new Event("idle-lock-change"));
+          }}>
+            <option value="0">{en ? "Manually" : "Только вручную"}</option>
+            <option value="-1">{en ? "When minimized" : "При сворачивании"}</option>
+            {[1,5,15,30].map(n => <option key={n} value={n}>{en ? "After " + n + " min of inactivity" : "Через " + n + " мин бездействия"}</option>)}
+          </select>
+        </label>}
         {/* «Запереть» — то же, что выйти: ключ уходит из памяти, устройство
             забывает его, и данные снова спрашивают пароль.
             У записи БЕЗ пароля отпирать потом нечем, поэтому кнопки нет вовсе.

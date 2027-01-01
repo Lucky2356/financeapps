@@ -115,20 +115,14 @@ export function AiQuickAdd() {
 
     try {
       setParsing(true);
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error("read failed"));
-        reader.readAsDataURL(file);
-      });
-      const imageBase64 = dataUrl.split(",")[1] ?? "";
-      const mimeType = file.type;
-
       const apiKey = settings?.aiApiKey ?? "";
       if (!apiKey) {
         toast.error(t("ai.err.noKey"));
         return;
       }
+      const { compressPhoto } = await import("@/lib/photos/compress");
+      const imageBase64 = (await compressPhoto(file)).data.split(",")[1];
+      const mimeType = "image/jpeg";
       const { requestReceiptDraft } = await import("@/services/ai/AiAssistantService");
       setDraft(
         await requestReceiptDraft({

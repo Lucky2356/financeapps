@@ -64,7 +64,7 @@ function AiSection({ settings, setSettings, persist }: AiSectionProps) {
                   onValueChange={(value) => {
                     // Switching provider resets the model to that provider's
                     // default (empty = its default model).
-                    void persist({ aiProvider: value as AiProvider, aiModel: "" });
+                    void persist({ aiProvider: value as AiProvider, aiModel: "", aiApiKey: "" });
                   }}
                 >
                   {AI_PROVIDERS.map((provider) => (

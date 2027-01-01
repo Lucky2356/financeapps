@@ -13,6 +13,7 @@
 //! Проверка имён и сами действия проверяются тестами внизу (`cargo test`).
 
 use std::fs;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 /// Начало и конец имени ежедневной копии (lib/backup/auto-backup.ts).
@@ -71,6 +72,28 @@ fn too_big(content: &str) -> Result<(), String> {
   Ok(())
 }
 
+// Publish only after a complete, flushed write in the same directory.
+// A separate create_new path prevents a simultaneous writer reusing our temp file.
+fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
+  use std::sync::atomic::{AtomicU64, Ordering};
+  static NEXT: AtomicU64 = AtomicU64::new(0);
+  let temp = path.with_extension(format!(
+    "tmp-{}-{}-{}",
+    std::process::id(),
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos(),
+    NEXT.fetch_add(1, Ordering::Relaxed)
+  ));
+  let mut file = fs::OpenOptions::new().create_new(true).write(true).open(&temp)
+    .map_err(|e| e.to_string())?;
+  let written = file.write_all(content.as_bytes()).and_then(|_| file.sync_all());
+  drop(file);
+  if let Err(error) = written.and_then(|_| fs::rename(&temp, path)) {
+    let _ = fs::remove_file(temp);
+    return Err(error.to_string());
+  }
+  Ok(())
+}
+
 /// Записать ежедневную копию.
 #[tauri::command]
 pub fn backup_write(folder: String, name: String, content: String) -> Result<(), String> {
@@ -79,7 +102,7 @@ pub fn backup_write(folder: String, name: String, content: String) -> Result<(),
   }
   too_big(&content)?;
   let path = file_in(&folder_of(&folder)?, &name)?;
-  fs::write(path, content).map_err(|error| error.to_string())
+  atomic_write(&path, &content)
 }
 
 /// Имена ежедневных копий в папке — только они, чужие файлы не перечисляются.
@@ -112,14 +135,24 @@ pub fn backup_remove(folder: String, name: String) -> Result<(), String> {
 pub fn sync_file_write(folder: String, content: String) -> Result<(), String> {
   too_big(&content)?;
   let path = file_in(&folder_of(&folder)?, SYNC_FILENAME)?;
-  fs::write(path, content).map_err(|error| error.to_string())
+  atomic_write(&path, &content)
 }
 
 /// Прочитать файл синхронизации через папку.
 #[tauri::command]
 pub fn sync_file_read(folder: String) -> Result<String, String> {
   let path = file_in(&folder_of(&folder)?, SYNC_FILENAME)?;
-  fs::read_to_string(path).map_err(|error| error.to_string())
+  let file = fs::File::open(path).map_err(|e| {
+    if e.kind() == std::io::ErrorKind::NotFound {
+      "SYNC_FILE_MISSING".to_string()
+    } else {
+      e.to_string()
+    }
+  })?;
+  let mut text = String::new();
+  file.take(MAX_FILE_BYTES as u64 + 1).read_to_string(&mut text).map_err(|e| e.to_string())?;
+  too_big(&text)?;
+  Ok(text)
 }
 
 #[cfg(test)]
@@ -161,6 +194,7 @@ mod tests {
     assert!(backup_list(folder.clone()).unwrap().is_empty());
     assert!(dir.join("чужой.txt").exists());
 
+    sync_file_write(folder.clone(), "первая версия".into()).unwrap();
     sync_file_write(folder.clone(), "зашифровано".into()).unwrap();
     assert_eq!(sync_file_read(folder).unwrap(), "зашифровано");
     fs::remove_dir_all(&dir).unwrap();

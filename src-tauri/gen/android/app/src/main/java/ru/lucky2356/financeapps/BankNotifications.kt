@@ -32,38 +32,114 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class BankListener : NotificationListenerService() {
+  override fun onListenerConnected() {
+    super.onListenerConnected()
+    BankNotifications.connected = true
+  }
+
+  override fun onListenerDisconnected() {
+    BankNotifications.connected = false
+    super.onListenerDisconnected()
+    if (BankNotifications.owner(this) != null) {
+      runCatching { NotificationListenerService.requestRebind(ComponentName(this, BankListener::class.java)) }
+    }
+  }
+
+  override fun onDestroy() {
+    BankNotifications.connected = false
+    super.onDestroy()
+  }
+
+  @Suppress("DEPRECATION")
   override fun onNotificationPosted(sbn: StatusBarNotification) {
+    val context = applicationContext
+    val owner = BankNotifications.owner(context) ?: return
+    if (sbn.packageName == packageName) return
+    val pkg = sbn.packageName
+    val trusted = BankNotifications.trusted(context, owner, pkg)
     try {
-      if (sbn.packageName == packageName) return
-      val owner = BankNotifications.owner(this) ?: return
-      val notification = sbn.notification ?: return
-      // Сводка группы повторяет текст своих уведомлений — это не новая трата.
-      if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
-      val extras = notification.extras ?: return
-      val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-      val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.takeIf { it.isNotBlank() }
-        ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-      if (!BankFilter.accept(title, text)) return
-      val app = try {
-        val info = packageManager.getApplicationInfo(sbn.packageName, 0)
-        packageManager.getApplicationLabel(info).toString()
-      } catch (_: Exception) {
-        sbn.packageName
+      val n = sbn.notification ?: return
+      val extras = n.extras ?: return
+      val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+      val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+      val basic = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+      val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.takeLast(20)?.map { it.toString() }.orEmpty()
+      val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.takeLast(20)?.mapNotNull {
+        val message = it as? android.os.Bundle ?: return@mapNotNull null
+        val body = message.getCharSequence("text")?.toString() ?: return@mapNotNull null
+        body to message.getLong("time")
+      }.orEmpty()
+      val summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
+      val at = n.`when`.takeIf { it in 1L..sbn.postTime } ?: sbn.postTime
+      val candidates = mutableListOf<Pair<String, Long>>()
+      if (messages.isNotEmpty()) {
+        candidates.addAll(messages.filter { BankFilter.accept(title, it.first) })
+      } else if (lines.isNotEmpty()) {
+        candidates.addAll(lines.filter { BankFilter.accept(title, it) }.map { it to at })
       }
-      // Время, которое показывает сам банк: при обновлении уведомления Android
-      // меняет postTime, а оно остаётся прежним — и повтор узнаётся.
-      val at = if (notification.`when` > 0) notification.`when` else sbn.postTime
-      BankNotifications.store(this, owner, sbn.packageName, app, title, text, at)
+      if (candidates.isEmpty()) {
+        if (BankFilter.secret(big) || BankFilter.secret(basic)) return
+        val body = listOf(big, basic).firstOrNull { it.isNotBlank() && BankFilter.accept(title, it) }
+          ?: if (big.isBlank() && basic.isBlank() && BankFilter.accept(title, "")) "" else return
+        candidates.add(body to at)
+      }
+      if (!trusted) {
+        // Learn only package identifiers. Never queue text from an unselected source.
+        BankNotifications.discover(context, owner, pkg)
+        return
+      }
+      val nativeKey = java.util.UUID.nameUUIDFromBytes(sbn.key.toByteArray()).toString()
+      val grouped = summary || lines.isNotEmpty() || messages.isNotEmpty()
+      BankNotifications.worker.execute {
+        try {
+          val app = runCatching {
+            val info = context.packageManager.getApplicationInfo(pkg, 0)
+            context.packageManager.getApplicationLabel(info).toString().take(100)
+          }.getOrDefault(pkg)
+          for ((body, time) in candidates) {
+            BankNotifications.store(context, owner, pkg, app, title, body,
+              time.takeIf { it in 1L..sbn.postTime } ?: at, nativeKey, grouped)
+          }
+        } catch (_: Exception) {
+          BankNotifications.problem = true
+        }
+      }
     } catch (_: Exception) {
-      // Чужое уведомление странного вида не должно ронять службу.
+      BankNotifications.problem = true
     }
   }
 }
 
 object BankNotifications {
+  val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+  @Volatile var connected = false
+  @Volatile var problem = false
+
+  fun trusted(context: Context, owner: String, pkg: String): Boolean =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      .getStringSet("allowed:$owner", emptySet())?.contains(pkg) == true
+
+  fun candidates(context: Context): Set<String> {
+    val current = owner(context) ?: return emptySet()
+    return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      .getStringSet("sources:$current", emptySet()).orEmpty()
+  }
+
+  fun discover(context: Context, owner: String, pkg: String) {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString(OWNER, null) != owner) return
+    val known = candidates(context)
+    if (pkg !in known && known.size < 40) prefs.edit().putStringSet("sources:$owner", known + pkg).apply()
+  }
+
+  fun full(context: Context): Boolean {
+    val current = owner(context) ?: return false
+    return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("full:$current", false)
+  }
   private const val PREFS = "financeapps.bank"
   private const val KEY = "items"
-  private const val LIMIT = 200
+  private const val LIMIT = 250
+  private const val KEEP = 14L * 86400000L
 
   // Absence means disabled. An empty identifier is the original local profile.
   private const val OWNER = "activeProfile"
@@ -110,41 +186,66 @@ object BankNotifications {
   }
 
   @Synchronized
-  fun store(context: Context, owner: String, pkg: String, app: String, title: String, text: String, at: Long) {
+  fun store(context: Context, owner: String, pkg: String, app: String, title: String, text: String, at: Long, nativeKey: String, grouped: Boolean) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    if (prefs.getString(OWNER, null) != owner) return
+    if (prefs.getString(OWNER, null) != owner || !trusted(context, owner, pkg)) return
+    val cutoff = System.currentTimeMillis() - KEEP
+    if (at < cutoff) return
     val list = JSONArray(read(prefs))
+    var count = 0
     // Одно и то же уведомление Android присылает повторно при обновлении — с тем
     // же временем. Две одинаковые покупки подряд («Кофе 250 ₽» дважды) — разное
     // время, и вторая не теряется.
-    for (index in 0 until list.length()) {
+    for (index in list.length() - 1 downTo 0) {
       val item = list.optJSONObject(index) ?: continue
-      if (item.optString("owner") == owner && item.optString("title") == title && item.optString("text") == text &&
-        item.optString("package") == pkg && item.optLong("at") == at) return
+      if (item.optLong("at") < cutoff) {
+        list.remove(index)
+        continue
+      }
+      if (item.optString("owner") != owner) continue
+      if (item.optString("nativeKey") == nativeKey && item.optLong("at") == at) {
+        if (item.optString("title") == title && item.optString("text") == text) return
+        if (!grouped) {
+          list.remove(index)
+          continue
+        }
+      }
+      count++
+    }
+    if (count >= LIMIT) {
+      prefs.edit().putBoolean("full:$owner", true).apply()
+      return
     }
     val item = JSONObject()
       .put("owner", owner)
       .put("receipt", java.util.UUID.randomUUID().toString())
       .put("package", pkg)
       .put("app", app)
+      .put("nativeKey", nativeKey)
+      .put("grouped", grouped)
       .put("title", title.take(300))
       .put("text", text.take(1000))
       .put("at", at)
     list.put(item)
-    val trimmed = JSONArray()
-    val from = maxOf(0, list.length() - LIMIT)
-    for (index in from until list.length()) trimmed.put(list.get(index))
-    write(prefs, trimmed.toString())
+    write(prefs, list.toString())
   }
 
   /** Read without consuming. The caller acknowledges only after durable storage. */
   @Synchronized
-  fun sync(context: Context, owner: String, enabled: Boolean, clear: Boolean): String {
+  fun sync(context: Context, owner: String, enabled: Boolean, clear: Boolean, sources: String): String {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val next = if (enabled) owner else null
-    if (prefs.getString(OWNER, null) != next) prefs.edit().putString(OWNER, next).apply()
+    val allowed = sources.split(',').filter { it.isNotBlank() }.toSet()
+    val changedSources = enabled && prefs.getStringSet("allowed:$owner", emptySet()) != allowed
+    if (clear || changedSources || prefs.getString(OWNER, null) != next) {
+      val edit = prefs.edit().putString(OWNER, next)
+      if (clear) edit.remove("allowed:$owner").remove("sources:$owner").remove("full:$owner")
+      else if (changedSources) edit.putStringSet("allowed:$owner", allowed)
+      if (!edit.commit()) throw java.io.IOException("Bank settings write failed")
+    }
     if (!prefs.contains(KEY) && !prefs.contains(SEALED)) return "[]"
     val items = JSONArray(read(prefs))
+    problem = false
     val retained = JSONArray()
     val batch = JSONArray()
     var changed = false
@@ -152,11 +253,12 @@ object BankNotifications {
       val item = items.optJSONObject(index) ?: continue
       // Recheck the older inbox too. Unscoped legacy items belong only to the initial profile.
       if (!BankFilter.accept(item.optString("title"), item.optString("text")) ||
+          item.optLong("at") < System.currentTimeMillis() - KEEP ||
           (clear && item.optString("owner") == owner)) {
         changed = true
         continue
       }
-      if (enabled && item.optString("owner") == owner) {
+      if (enabled && item.optString("owner") == owner && item.optString("package") in allowed) {
         if (!item.has("owner")) {
           item.put("owner", owner)
           changed = true

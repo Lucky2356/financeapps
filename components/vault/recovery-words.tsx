@@ -1,5 +1,7 @@
 "use client";
 
+import { clipboardNotice, copySensitive } from "@/lib/platform/copy-sensitive";
+
 // Двенадцать слов кода восстановления — и кнопка «Я записал».
 //
 // Тем же видом, что в первом запуске, но отдельным блоком: код показывают и
@@ -40,16 +42,15 @@ export function RecoveryWords({ code, onDone }: { code: string; onDone: () => vo
       </ol>
 
       <div className="flex flex-wrap gap-2">
-        <Button
+        <><p className="basis-full text-xs text-muted-foreground">{clipboardNotice()}</p><Button
           type="button"
           variant="secondary"
           onClick={async () => {
-            await navigator.clipboard?.writeText(code);
-            setCopied(true);
+            setCopied(await copySensitive(code));
           }}
         >
           {copied ? t("vault.code.copied") : t("vault.code.copy")}
-        </Button>
+        </Button></>
         <Button type="button" onClick={onDone}>
           {t("vault.code.next")}
         </Button>

@@ -7,7 +7,7 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="14dp">
+    android:padding="7dp">
 
     <LinearLayout
         android:layout_width="0dp"
@@ -20,7 +20,7 @@
             android:layout_height="wrap_content"
             android:text="@string/widget_title"
             android:textColor="#B3FFFFFF"
-            android:textSize="12sp" />
+            android:maxLines="1" android:ellipsize="end" android:textSize="11sp" />
 
         <TextView
             android:id="@+id/widget_amount"
@@ -29,7 +29,7 @@
             android:maxLines="1"
             android:text="—"
             android:textColor="#FFFFFFFF"
-            android:textSize="24sp"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="22sp" android:autoSizeStepGranularity="1sp" android:textSize="20sp"
             android:textStyle="bold" />
 
         <TextView
@@ -43,8 +43,8 @@
 
     <TextView
         android:id="@+id/widget_add"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:background="@drawable/widget_add_background"
         android:contentDescription="@string/shortcut_expense_long"
         android:gravity="center"

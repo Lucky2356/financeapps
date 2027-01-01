@@ -50,6 +50,7 @@ export function TransactionsCalendar() {
   const now = new Date();
   const todayKey = dayKey(now.getFullYear(), now.getMonth(), now.getDate());
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
+  const [shown, setShown] = useState(60);
   const [picked, setPicked] = useState<string>(todayKey);
 
   const lastDay = new Date(cursor.year, cursor.month + 1, 0).getDate();
@@ -157,7 +158,7 @@ export function TransactionsCalendar() {
                 type="button"
                 aria-pressed={picked === key}
                 aria-label={key}
-                onClick={() => setPicked(key)}
+                onClick={() => {setPicked(key); setShown(60);}}
                 className={cn(
                   "relative flex min-h-12 flex-col items-center justify-start rounded-md border border-transparent px-0.5 py-1 text-xs transition-colors",
                   picked === key ? "border-primary" : "hover:bg-muted/60",
@@ -203,7 +204,7 @@ export function TransactionsCalendar() {
             <p className="text-sm text-muted-foreground">{t("cal.empty")}</p>
           ) : null}
           <ul className="space-y-1.5">
-            {dayRows.map((row) => (
+            {dayRows.slice(0, shown).map((row) => (
               <li key={row.id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate">
                   <span
@@ -242,6 +243,7 @@ export function TransactionsCalendar() {
               </li>
             ))}
           </ul>
+          {dayRows.length > shown && <button className="min-h-11 underline" type="button" onClick={() => setShown(n => n + 60)}>{locale === "en" ? "Show more" : "Показать ещё"} ({dayRows.length - shown})</button>}
         </div>
       </CardContent>
     </Card>

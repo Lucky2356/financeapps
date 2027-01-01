@@ -231,7 +231,7 @@ export function upsertTransaction(
     previous.original?.currency === original?.currency &&
     previous.original?.amount === original?.amount &&
     previous.type === type
-      ? { debtApplied: previous.debtApplied }
+      ? { debtApplied: previous.debtApplied, debtPaymentAmount: previous.debtPaymentAmount }
       : {}),
     ...(tags.length ? { tags } : {}),
     // Правка одной части разделённой покупки оставляет её частью покупки:
@@ -436,7 +436,7 @@ export function archiveAccount(state: LocalState, body: unknown) {
     });
   }
   state.accounts = state.accounts.map((item) =>
-    item.id === account.id ? { ...item, isArchived: true } : item
+    item.id === account.id ? { ...item, isArchived: true, archivedOn: isoDay(new Date()) } : item
   );
   return { archived: true };
 }
@@ -743,7 +743,7 @@ export function reverseTransaction(state: LocalState, existing: TransactionRow) 
  */
 export function applyDebtPayment(
   state: LocalState,
-  row: Pick<TransactionRow, "id" | "amount" | "type" | "account" | "liabilityId" | "debtApplied" | "date" | "original">,
+  row: Pick<TransactionRow, "id" | "amount" | "type" | "account" | "liabilityId" | "debtApplied" | "debtPaymentAmount" | "date" | "original">,
   sign: 1 | -1
 ) {
   if (!row.liabilityId || row.type !== "EXPENSE") return;
@@ -764,27 +764,48 @@ export function applyDebtPayment(
   };
 
   if (sign === 1) {
-    if (row.debtApplied !== undefined) {
-      setBalance(liability.balance + row.debtApplied);
-      return;
+    let back = roundMoney(liability.balance +
+      (row.debtApplied ?? debtCurrencyAmount(state, row, liability.currency)));
+    if (row.debtApplied === undefined && liability.originalAmount > 0)
+      back = Math.min(back, liability.originalAmount);
+    // Deleting an earlier payment reopens principal. Allocate any excess
+    // from surviving payments at their original rates, never today's rate.
+    const sameCurrency = new Set(state.accounts.filter(a => a.currency === liability.currency).map(a => a.id));
+    const candidates = state.transactions.filter(other =>
+      other.id !== row.id && other.liabilityId === liability.id &&
+      other.type === "EXPENSE" && other.debtApplied !== undefined
+    ).sort((a,b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    for (const other of candidates) {
+      if (back <= 0) break;
+      const applied = other.debtApplied!;
+      const paid = other.debtPaymentAmount ??
+        (other.original?.currency === liability.currency ? other.original.amount :
+          sameCurrency.has(other.account.id) ? other.amount : applied);
+      const extra = Math.min(back, roundMoney(paid - applied));
+      if (extra <= 0) continue;
+      recordDebtApplied(state, other.id, applied + extra, paid);
+      back = roundMoney(back - extra);
     }
-    // Операция записана до того, как платежи стали помнить свою долю, —
-    // сколько она сняла, не узнать. Возвращается вся сумма, как раньше, но не
-    // выше исходной суммы долга: переплата 150 по долгу в 100 не превратит
-    // его в 150. Исходная сумма неизвестна (0) — без потолка, как было.
-    const back = liability.balance + debtCurrencyAmount(state, row, liability.currency);
-    setBalance(liability.originalAmount > 0 ? Math.min(back, liability.originalAmount) : back);
+    setBalance(back);
     return;
   }
 
+  // A conflict resolution may replace the booked amount but retain fields
+  // from the previous revision. In the debt currency the amount on the
+  // statement is authoritative. Only cross-currency postings need the
+  // stored historical conversion.
+  const paid = row.original?.currency === liability.currency ? row.original.amount :
+    state.accounts.some(a => a.id === row.account.id && a.currency === liability.currency)
+      ? row.amount
+      : row.debtPaymentAmount ?? row.debtApplied ?? debtCurrencyAmount(state, row, liability.currency);
   const applied = roundMoney(
     Math.min(
-      row.debtApplied ?? debtCurrencyAmount(state, row, liability.currency),
+      paid,
       Math.max(liability.balance, 0)
     )
   );
   setBalance(liability.balance - applied);
-  recordDebtApplied(state, row.id, applied);
+  recordDebtApplied(state, row.id, applied, paid);
 }
 
 /** Сумма платежа в валюте долга: операция записана в валюте своего счёта. */
@@ -800,9 +821,10 @@ function debtCurrencyAmount(
 }
 
 /** Запомнить у операции, на сколько она уменьшила долг (см. applyDebtPayment). */
-export function recordDebtApplied(state: LocalState, transactionId: string, applied: number) {
+export function recordDebtApplied(state: LocalState, transactionId: string, applied: number, paid = applied) {
   state.transactions = state.transactions.map((item) =>
-    item.id === transactionId ? { ...item, debtApplied: roundMoney(applied) } : item
+    item.id === transactionId ? { ...item, debtApplied: roundMoney(applied),
+      ...(roundMoney(paid) > 0 ? { debtPaymentAmount: roundMoney(paid) } : {}) } : item
   );
 }
 

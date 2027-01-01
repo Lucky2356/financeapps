@@ -58,6 +58,7 @@ import {
 } from "@/lib/api/local/trash-store";
 import {
   beforeClearCopy,
+  recoverInterruptedRestore,
   clearEverything,
   dailyLocalCopy,
   keepPreUpgradeCopy,
@@ -197,6 +198,13 @@ export class LocalApiClient implements ApiClient {
     // Тип ответа пути выведен из этого же обработчика (lib/api/routes.ts), и
     // связать их здесь, где путь — уже просто строка, можно только приведением.
     // Оно одно на все чтения.
+    if (pathname === "/settings") {
+      const key = await this.storage.getItem<{ provider: string; value: string }>(
+        "assistant:" + await getActiveProfileId(this.ctx) + ":device"
+      );
+      const aiApiKey = key?.provider === state.aiProvider ? key?.value ?? "" : "";
+      return (await handler({ state: { ...state, aiApiKey }, searchParams })) as ReadResponses[P];
+    }
     return (await handler({ state, searchParams })) as ReadResponses[P];
   }
 
@@ -307,6 +315,11 @@ export class LocalApiClient implements ApiClient {
       return undefined;
     },
     "/sync/resolve": ({ state, body }: WriteRequest) => this.resolveConflict(state, body),
+    "/backup/saved": async ({ state }: WriteRequest) => {
+      state.lastBackupAt = new Date().toISOString();
+      await this.save(state);
+      return { saved: true };
+    },
     "/backup": ({ body }: WriteRequest) => restoreBackup(this.ctx, body),
     "/backup/before-clear": async () => {
       await undoClear(this.ctx);
@@ -369,6 +382,15 @@ export class LocalApiClient implements ApiClient {
     if (change) {
       const snapshots = state.netWorthSnapshots;
       const result = await change(request);
+      if (pathname === "/settings") {
+        const supplied = (request.body as { aiApiKey?: unknown } | undefined)?.aiApiKey;
+        if (typeof supplied === "string") {
+          const slot = "assistant:" + await getActiveProfileId(this.ctx) + ":device";
+          if (supplied.trim()) await this.storage.setItem(slot, { provider: state.aiProvider, value: supplied.trim() });
+          else await this.storage.removeItem(slot);
+        }
+        state.aiApiKey = "";
+      }
       // Проверки при запуске часто ничего не меняют. Не шифруем книгу и
       // не отправляем её на другие устройства ради пустой проверки.
       const counts = result as Record<string, unknown> | undefined;
@@ -399,7 +421,13 @@ export class LocalApiClient implements ApiClient {
    * cache; reads pass `false` and get the cached object itself, which is what
    * keeps a big ledger quick.
    */
+  private recovery: Promise<void> | null = null;
   private async state(mutable = true, retryKey?: string): Promise<LocalState> {
+    this.recovery ??= recoverInterruptedRestore(this.ctx).catch(error => {
+      this.recovery = null;
+      throw error;
+    });
+    await this.recovery;
     const profileId = await getActiveProfileId(this.ctx);
     const key = profileStateKey(profileId);
     if (retryKey && retryKey !== key) throw new Error(apiText("api.edit.stale"));
@@ -586,6 +614,7 @@ export class LocalApiClient implements ApiClient {
       options.stamp === false
         ? state
         : trackDeletions(stampRows(state, previous, now), previous, now);
+    if (next.aiApiKey) next.aiApiKey = "";
     assertStorable(next, options.stamp === false ? null : now);
     // Только обычные правки прогретой книги. Восстановление всегда пишет на диск.
     if (options.stamp !== false && options.trash !== false &&

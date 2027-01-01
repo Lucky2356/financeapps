@@ -66,14 +66,9 @@ export async function splitPartCounts(
   const counts = new Map<string, number>();
   if (wanted.size === 0) return counts;
   try {
-    // `period=all` — за всё время, `limit=all` — одной страницей.
-    const ledger = await apiClient.get("/transactions?period=all&limit=all");
-    for (const row of ledger.transactions) {
-      if (row.splitGroupId && wanted.has(row.splitGroupId)) {
-        counts.set(row.splitGroupId, (counts.get(row.splitGroupId) ?? 0) + 1);
-      }
-    }
-    return counts;
+    const query = new URLSearchParams();
+    for (const group of wanted) query.append("group", group);
+    return new Map(await apiClient.get(`/transactions/split-counts?${query}`));
   } catch {
     return null;
   }

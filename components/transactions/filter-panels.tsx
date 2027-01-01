@@ -203,7 +203,7 @@ export function MoreFilters({
   onGo: (next: URLSearchParams | string) => void;
   onSetParam: (key: string, value: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -326,6 +326,9 @@ export function MoreFilters({
               />
             </div>
             <div className="space-y-1.5">
+              {Number(draft ? params.get("minAmount") : minAmount) > Number((draft ? params.get("maxAmount") : maxAmount) || Infinity) && (
+                <p className="text-sm text-destructive" role="alert">{locale === "en" ? "Minimum amount exceeds maximum. Check both amounts." : "Сумма «от» больше суммы «до». Проверьте диапазон."}</p>
+              )}
               <Label htmlFor="flt-tag" className="text-xs">
                 {t("tx.tag")}
               </Label>

@@ -22,7 +22,12 @@ export function parseImportedAmount(raw: unknown) {
   // Бухгалтерская запись «(1 200,00)» — это минус: так расход пишут выгрузки
   // из 1С и Excel. Скобки вычищались вместе с прочим мусором, и списание
   // превращалось в доход на ту же сумму.
-  const parenthesised = /\(\s*[\d\s.,]*\d[\d\s.,]*\)/.test(text);
+  if (text.length > 200 || /[%‰]/.test(text)) return null;
+  const mantissa = text.replace(/(\d)[eE][+-]?\d+(?=\s*(?:[a-zа-яё₽$€.]*)\s*$)/i, "$1");
+  if (/\d[\s.,]*[^\d\s.,][\s\S]*\d/.test(mantissa)) return null;
+  const parenthesised = /\([^()]*\d[^()]*\)/.test(text) || /\bDR\s*$/i.test(text);
+  if (/[()]/.test(text) && !parenthesised) return null;
+  if (/\d\s+\d{1,2}(?!\d)|\d\s+\d{4}/.test(text)) return null;
   const compact = text
     .replace(/\s/g, "")
     // Типографский минус и дефисы (‐ ‑ ‒ – — ―, −) — тоже минус.

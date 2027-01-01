@@ -201,7 +201,7 @@ export function useSheetEdits({
       undoLast(event.shiftKey || event.code === "KeyY");
       return;
     }
-    if (ctrl && event.key.toLowerCase() === "c") {
+    if (ctrl && (event.code === "KeyC" || event.key.toLowerCase() === "c")) {
       event.preventDefault();
       // Блоком, как его понимает Excel: столбцы через табуляцию, месяцы —
       // строками. Итоги копируются числом.
@@ -229,10 +229,12 @@ export function useSheetEdits({
         }
         lines.push(line.join("\t"));
       }
-      void navigator.clipboard?.writeText(lines.join("\n")).catch(() => undefined);
+      const failed = () => toast.error(navigator.language.startsWith("ru") ? "Нет доступа к буферу обмена" : "Cannot access clipboard");
+      if (!navigator.clipboard) failed();
+      else void navigator.clipboard.writeText(lines.join("\n")).catch(failed);
       return;
     }
-    if (ctrl && event.key.toLowerCase() === "a") {
+    if (ctrl && (event.code === "KeyA" || event.key.toLowerCase() === "a")) {
       event.preventDefault();
       setAnchor({ row: 0, col: 0 });
       setSelected({ row: computed.rows.length - 1, col: display.length - 1 });
@@ -245,6 +247,7 @@ export function useSheetEdits({
       ArrowRight: [0, 1],
       Tab: [0, event.shiftKey ? -1 : 1]
     };
+    if (event.key === "Tab" && (event.shiftKey ? selected.col === 0 : selected.col === display.length - 1)) return;
     if (moves[event.key]) {
       event.preventDefault();
       selectCell(move(selected, ...moves[event.key]), event.shiftKey && event.key !== "Tab");
@@ -264,7 +267,7 @@ export function useSheetEdits({
       if (changes.length) void save(changes);
       return;
     }
-    if (ctrl && event.key.toLowerCase() === "d") {
+    if (ctrl && (event.code === "KeyD" || event.key.toLowerCase() === "d")) {
       event.preventDefault();
       fillDown(selected);
       return;

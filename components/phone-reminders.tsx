@@ -8,6 +8,7 @@
 // же — «Можно тратить сегодня» для виджета. Вне Android ничего не делает:
 // на компьютере срочное показывает AutomationRunner.
 
+import { toast } from "sonner";
 import { useEffect } from "react";
 
 import { apiClient } from "@/lib/api/client";
@@ -34,7 +35,8 @@ export function eveningReminderOn(): boolean {
   return readMine(EVENING_REMINDER_KEY) !== "0";
 }
 
-let asked = false;
+let revision = 0;
+let warned = false;
 
 const today = () => {
   const now = new Date();
@@ -49,14 +51,19 @@ export async function refreshPhoneReminders(): Promise<void> {
   const t = (key: string, values?: Record<string, string | number>) =>
     translate(locale, key, values);
   const day = today();
-  const [settings, forecast, budgets, accounts, todays, allowance] = await Promise.all([
-    apiClient.get("/settings").catch(() => null),
-    apiClient.get("/forecast").catch(() => null),
-    apiClient.get("/budgets").catch(() => null),
-    apiClient.get("/accounts").catch(() => null),
-    apiClient.get(`/transactions?from=${day}&to=${day}&limit=10`).catch(() => null),
+  const ticket = ++revision;
+  const settings = await apiClient.get("/settings").catch(() => null);
+  const payments = Boolean(settings?.paymentReminders);
+  const evening = eveningReminderOn();
+  const [forecast, budgets, accounts, todays, allowance] = await Promise.all([
+    payments ? apiClient.get("/forecast").catch(() => null) : null,
+    payments ? apiClient.get("/budgets").catch(() => null) : null,
+    payments ? apiClient.get("/accounts").catch(() => null) : null,
+    evening && settings ? apiClient.get(`/transactions?from=${day}&to=${day}&limit=10`).catch(() => null) : null,
     apiClient.get("/allowance").catch(() => null)
   ]);
+  if (ticket !== revision) return;
+  if (!allowance) await updateWidget("••••", "");
   const currency = forecast?.currency ?? budgets?.currency ?? "RUB";
   const money = (value: number) => formatCurrency(value, currency);
 
@@ -73,8 +80,7 @@ export async function refreshPhoneReminders(): Promise<void> {
     );
   }
 
-  const payments = Boolean(settings?.paymentReminders);
-  const evening = eveningReminderOn();
+  if (!settings || ticket !== revision || (payments && (!forecast || !budgets || !accounts)) || (evening && !todays)) return;
   if (!payments && !evening) {
     await cancelReminders();
     return;
@@ -88,8 +94,9 @@ export async function refreshPhoneReminders(): Promise<void> {
   }
   const items = planReminders({
     now: new Date(),
+    daysAhead: 30,
     payments: payments
-      ? (forecast?.upcomingEvents ?? [])
+      ? (forecast?.reminderEvents ?? forecast?.upcomingEvents ?? [])
           .filter((event) => event.type === "EXPENSE")
           .map((event) => ({
             id: event.id,
@@ -124,17 +131,25 @@ export async function refreshPhoneReminders(): Promise<void> {
     await cancelReminders();
     return;
   }
-  if (!asked) {
-    asked = true;
-    await askNotifications();
+  const neutral = areAmountsHidden() || readMine("reminder-details") !== "1";
+  const safe = neutral ? items.map(item => ({
+    ...item, title: locale === "en" ? "Financial Assistant" : "Финансовый помощник",
+    body: locale === "en" ? "Open the app to review reminders" : "Откройте приложение, чтобы проверить напоминания"
+  })) : items;
+  const granted = await askNotifications();
+  if (revision !== ticket) return;
+  if (!granted || !(await scheduleReminders(safe))) {
+    if (!warned) toast.warning(locale === "en" ? "Reminders unavailable. Check notification settings." : "Напоминания недоступны. Проверьте разрешение и канал уведомлений.");
+    warned = true;
+    return;
   }
-  await scheduleReminders(items);
+  warned = false;
 
   // «Один раз» — запомнить, когда назначено; прошлые месяцы забыть.
   const month = day.slice(0, 7);
   const next: Record<string, number> = {};
-  for (const [key, at] of Object.entries(once)) if (key.includes(month)) next[key] = at;
-  for (const item of items) if (item.key.startsWith("limit:")) next[item.key] = item.at;
+  for (const [key, at] of Object.entries(once)) if (key.includes(month) || (key.startsWith("pay:") && key.slice(-10) >= day)) next[key] = at;
+  for (const item of items) if (item.key.startsWith("limit:") || item.key.startsWith("pay:")) next[item.key] = item.at;
   writeMine(ONCE_KEY, JSON.stringify(next));
 }
 
@@ -154,7 +169,7 @@ export function PhoneReminders() {
       hidden = areAmountsHidden();
       // The launcher keeps the previous text even after the app is closed.
       // Mask it immediately, even if a fresh balance cannot be read.
-      if (hidden) void updateWidget("••••", "");
+      if (hidden) { revision++; void cancelReminders(); void updateWidget("••••", ""); }
       soon(0);
     };
     window.addEventListener(PREFERENCES_CHANGED, privacyChanged);
@@ -163,6 +178,7 @@ export function PhoneReminders() {
     };
     document.addEventListener("visibilitychange", back);
     return () => {
+      revision++;
       stop();
       window.removeEventListener(PREFERENCES_CHANGED, privacyChanged);
       document.removeEventListener("visibilitychange", back);

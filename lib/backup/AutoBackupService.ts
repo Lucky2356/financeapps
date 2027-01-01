@@ -35,11 +35,9 @@ export function loadAutoBackupConfig(): AutoBackupConfig {
 }
 
 export function saveAutoBackupConfig(config: AutoBackupConfig): void {
-  try {
-    writeMine(CONFIG_KEY, JSON.stringify(config));
-  } catch {
-    /* ignore quota */
-  }
+  const value = JSON.stringify(config);
+  writeMine(CONFIG_KEY, value);
+  if (readMine(CONFIG_KEY) !== value) throw new Error(apiText("backup.error"));
 }
 
 export function getLastBackupRun(): string | null {
@@ -117,23 +115,37 @@ export async function runAutoBackup(config: AutoBackupConfig): Promise<string | 
   // открытой молча: человек выбрал, чтобы в папке открытых копий не было.
   const password = config.encrypt ? await loadAutoBackupPassword() : null;
   if (config.encrypt && !password) throw new Error(apiText("api.backup.autoNoPassword"));
-  const backup = await apiClient.get("/backup");
-  const plain = JSON.stringify({ exportedAt: new Date().toISOString(), backup }, null, 2);
-  const payload = password ? await encryptBackupText(plain, password) : plain;
-  const name = backupFileName();
-  await writeBackupFile(config.folder, name, payload);
-
-  // Rotate: list the folder and delete backups beyond the keep count.
-  try {
-    const names = await listBackupFiles(config.folder);
-    for (const stale of selectBackupsToDelete(names, config.keep)) {
-      await removeBackupFile(config.folder, stale).catch(() => {
-        /* best-effort rotation */
-      });
-    }
-  } catch {
-    /* listing/rotation is best-effort; the fresh backup already succeeded */
+  const books = await apiClient.get("/backup/profiles");
+  // A separate rotation namespace per installation, user and book. Never
+  // rotate legacy files, which lack that identity and may be another PC's.
+  const ownerKey = "auto-backup-owner";
+  let owner = readMine(ownerKey);
+  if (!owner || !/^[a-f0-9]{12}$/.test(owner)) {
+    owner = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+    writeMine(ownerKey, owner);
   }
-
-  return name;
+  const folder = config.folder;
+  const exportedAt = new Date();
+  const recent = new Map<string, string>();
+  const entries = books.profiles;
+  if (!Array.isArray(entries) || !entries.length) throw new Error(apiText("api.backup.notBackup"));
+  for (const { profile, backup } of entries) {
+    const plain = JSON.stringify({ exportedAt: exportedAt.toISOString(), profile, backup });
+    const payload = password ? await encryptBackupText(plain, password) : plain;
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(profile.id));
+    const book = Array.from(new Uint8Array(digest).slice(0, 6), n => n.toString(16).padStart(2, "0")).join("");
+    const prefix = "financeapps-backup-" + owner + "-" + book + "-";
+    const name = backupFileName(exportedAt).replace("financeapps-backup-", prefix)
+      .replace(".json", "-" + crypto.randomUUID().slice(0, 8) + ".json");
+    await writeBackupFile(folder, name, payload);
+    recent.set(prefix, name);
+  }
+  const names = await listBackupFiles(folder);
+  for (const [prefix, current] of recent) {
+    const older = names.filter(name => name.startsWith(prefix) && name !== current);
+    for (const stale of selectBackupsToDelete(older, Math.max(0, config.keep - 1))) {
+      await removeBackupFile(folder, stale);
+    }
+  }
+  return recent.values().next().value ?? null;
 }

@@ -66,6 +66,9 @@ class ScheduleArgs {
 }
 
 @InvokeArg
+class ScreenPrivacyArgs { var enabled: Boolean = false }
+
+@InvokeArg
 class WidgetArgs {
   var amount: String = "—"
   var note: String = ""
@@ -73,6 +76,7 @@ class WidgetArgs {
 
 @InvokeArg
 class BankArgs {
+  var sources: String = ""
   lateinit var owner: String
   var enabled: Boolean = false
   var clear: Boolean = false
@@ -207,16 +211,22 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
   // Расписание и цифру для виджета готовит страница; здесь — только отдать их
   // Android (Reminders.kt, SpendWidget.kt).
 
+  private var askedNotifications = false
+
   @Command
   fun notifyPermission(invoke: Invoke) {
     val answer = JSObject()
-    val enabled = NotificationManagerCompat.from(activity).areNotificationsEnabled()
-    if (!enabled && Build.VERSION.SDK_INT >= 33 &&
+    val channelEnabled = Build.VERSION.SDK_INT < 26 ||
+      (activity.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
+        .getNotificationChannel("reminders")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+    val enabled = channelEnabled && NotificationManagerCompat.from(activity).areNotificationsEnabled()
+    if (!enabled && !askedNotifications && Build.VERSION.SDK_INT >= 33 &&
       ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
     ) {
       // Системный вопрос «Разрешить уведомления?». Ответ придёт позже —
       // страница спросит ещё раз при следующем запуске.
+      askedNotifications = true
       ActivityCompat.requestPermissions(
         activity,
         arrayOf(Manifest.permission.POST_NOTIFICATIONS),
@@ -232,7 +242,9 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
     val args = invoke.parseArgs(ScheduleArgs::class.java)
     try {
       Reminders.schedule(activity, args.items)
-      invoke.resolve()
+      val answer = JSObject()
+      answer.put("scheduled", true)
+      invoke.resolve(answer)
     } catch (error: Exception) {
       invoke.reject(error.message ?: "Не получилось поставить напоминания.")
     }
@@ -242,6 +254,18 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
   fun notifyCancelAll(invoke: Invoke) {
     Reminders.cancelAll(activity)
     invoke.resolve()
+  }
+
+  @Command
+  fun screenPrivacy(invoke: Invoke) {
+    val enabled = invoke.parseArgs(ScreenPrivacyArgs::class.java).enabled
+    activity.runOnUiThread {
+      val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
+      if (enabled) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+      activity.getSharedPreferences("screenPrivacy", android.content.Context.MODE_PRIVATE)
+        .edit().putBoolean("enabled", enabled).apply()
+      invoke.resolve()
+    }
   }
 
   @Command
@@ -260,35 +284,49 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
   fun bankStatus(invoke: Invoke) {
     val answer = JSObject()
     answer.put("granted", BankNotifications.granted(activity))
+    answer.put("connected", BankNotifications.connected)
+    answer.put("problem", BankNotifications.problem)
+    answer.put("full", BankNotifications.full(activity))
+    answer.put("candidates", BankNotifications.candidates(activity).joinToString(","))
     invoke.resolve(answer)
   }
 
   @Command
   fun bankOpenSettings(invoke: Invoke) {
-    BankNotifications.openSettings(activity)
-    invoke.resolve()
+    try {
+      BankNotifications.openSettings(activity)
+      invoke.resolve(JSObject())
+    } catch (_: Exception) {
+      invoke.reject("Notification settings unavailable")
+    }
   }
 
   @Command
   fun bankSync(invoke: Invoke) {
     val args = invoke.parseArgs(BankArgs::class.java)
+    BankNotifications.worker.execute {
     try {
       val answer = JSObject()
-      answer.put("items", BankNotifications.sync(activity, args.owner, args.enabled, args.clear))
+      answer.put("items", BankNotifications.sync(activity, args.owner, args.enabled, args.clear, args.sources))
       invoke.resolve(answer)
     } catch (_: Exception) {
+      BankNotifications.problem = true
       invoke.reject("Bank inbox unavailable")
+    }
     }
   }
 
   @Command
   fun bankAck(invoke: Invoke) {
     val args = invoke.parseArgs(BankArgs::class.java)
+    BankNotifications.worker.execute {
     try {
       BankNotifications.acknowledge(activity, args.owner, args.receipts.split(',').filter { it.isNotEmpty() }.toSet())
-      invoke.resolve()
+      invoke.resolve(JSObject())
     } catch (_: Exception) {
+      BankNotifications.problem = true
       invoke.reject("Bank inbox unavailable")
+    }
     }
   }
 

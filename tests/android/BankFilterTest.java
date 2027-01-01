@@ -3,7 +3,7 @@ package ru.lucky2356.financeapps;
 /** Standalone JVM test of the actual Android listener filter, using synthetic data only. */
 public final class BankFilterTest {
     public static void main(String[] args) {
-        for (String word : new String[] {"Покупка", "Оплата", "Спис.", "Снятие", "Выдача наличных",
+        for (String word : new String[] {"Платёж", "Внесение наличных", "Покупка", "Оплата", "Спис.", "Снятие", "Выдача наличных",
                 "Перевод", "Вам перевели", "Зачисление", "Пополнение", "Поступление", "Возврат",
                 "Поступило", "Получен перевод", "Входящий перевод",
                 "ВОЗВРАЩЁН", "Кешбэк", "Кэшбэк", "Debit", "Purchase", "Payment", "Refund", "Cashback"}) {
@@ -12,7 +12,7 @@ public final class BankFilterTest {
                 if (!BankFilter.accept(word, amount)) throw new AssertionError(word + " " + amount);
             }
         }
-        for (String secret : new String[] {"Код", "пароль", "пароля", "PASSWORD", "Code", "OTP123",
+        for (String secret : new String[] {"ПИН 9876", "Введите 1234 для завершения", "Никому не говорите 1234", "Код", "пароль", "пароля", "PASSWORD", "Code", "OTP123",
                 "PIN", "CVV2", "CVC", "Операцию подтвердите", "Никому не сообщайте", "ко\u200bд"}) {
             if (BankFilter.accept("Оплата", "500 ₽ " + secret)) throw new AssertionError(secret);
         }

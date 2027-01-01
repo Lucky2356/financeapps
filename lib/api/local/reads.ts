@@ -411,6 +411,13 @@ function deductions({ state, searchParams }: ReadRequest) {
 
 /** Чтения, которым нужен только документ. */
 export const STATE_READS = {
+  "/transactions/split-counts": ({ state, searchParams }: ReadRequest) => {
+    const groups = new Set(searchParams.getAll("group"));
+    const counts = new Map<string, number>();
+    for (const { splitGroupId: id } of state.transactions)
+      if (id && groups.has(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return [...counts];
+  },
   "/transactions/deletion": ({ state, searchParams }: ReadRequest) =>
     deletionIds(state, searchParams.getAll("id")),
   "/accounts": ({ state }: ReadRequest) => accountsPage(state),

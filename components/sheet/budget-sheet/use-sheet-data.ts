@@ -208,6 +208,7 @@ export function useSheetData({
 
   return {
     sheet,
+    currency: refs.currency,
     reload,
     reloadRefs,
     computed,

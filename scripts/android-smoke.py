@@ -17,6 +17,36 @@ def shell(*args):
     return adb("shell", *args).decode().strip()
 
 
+def bank_listener_smoke():
+    # A clean emulator has not opted into collection. OS access alone must
+    # neither create a suggestion nor prevent the listener being unbound.
+    listener = PACKAGE + "/.BankListener"
+
+    def wait_binding(expected):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            services = shell("dumpsys", "activity", "services", PACKAGE)
+            bound = any("ServiceRecord{" in line and "BankListener" in line
+                        and "* ServiceRecord" in line for line in services.splitlines())
+            if bound == expected:
+                return
+            time.sleep(1)
+        raise AssertionError("Unexpected bank service binding")
+
+    try:
+        shell("cmd", "notification", "allow_listener", listener)
+        wait_binding(True)
+        shell("cmd", "notification", "post", "-t", "Bank", "bank-test", "'Покупка 4567 RUB'")
+        time.sleep(2)
+        wait_for("Quick start", "Быстрый старт")
+        tree = adb("exec-out", "cat", "/sdcard/window.xml").decode()
+        assert "4567" not in tree, "Unexpected amount on the empty home screen"
+    finally:
+        shell("cmd", "notification", "disallow_listener", listener)
+    wait_binding(False)
+    print("Bank listener bound and revoked, no synthetic amount on empty home")
+
+
 def screenshot(name):
     if shell("getprop", "ro.build.version.sdk") == "37":
         # The API 37 goldfish mapper aborts on screencap DMA readback.
@@ -118,6 +148,8 @@ if mode != "restart":
             break
     wait_for("Quick start", "Быстрый старт")
     screenshot(mode + "-home")
+    if mode == "clean":
+        bank_listener_smoke()
     if mode == "seed":
         button = wait_for("Load example", "Загрузить пример")
         a, b, c, d = map(int, re.findall(r"\d+", button.get("bounds")))

@@ -323,7 +323,10 @@ export function savePosition(state: LocalState, body: unknown, market: Investmen
     position,
     ...state.investments.portfolio.filter((item) => item.ticker !== ticker)
   ];
-  if ((buying || action === "addLot") && newPurchases.length)
+  // A corrected date on an outstanding purchase can also predate
+  // an existing sale. Recompute the consumed lots, leaving proceeds alone.
+  if (newPurchases.length && (buying || action === "addLot" || unmatched.length ||
+    purchases.length !== (held?.lots?.length ?? 0)))
     replayAfterPurchase(state, ticker, sortLots(newPurchases)[0].date);
   state.investments = buildInvestmentsPage(state, market);
   return state.investments.portfolio.find((item) => item.ticker === ticker);

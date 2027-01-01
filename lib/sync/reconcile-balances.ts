@@ -141,7 +141,7 @@ export function reconcileBalances(
       const there = remote.get(id);
       if (!here || !there) return row;
       if (name === "accounts" && (here.isArchived || there.isArchived) && !row.isArchived)
-        row = { ...row, isArchived: true };
+        row = { ...row, isArchived: true, archivedOn: here.archivedOn ?? there.archivedOn };
       // An unchanged balance does not mean unchanged activity. Both devices
       // may have posted the same scheduled payment while one also recorded
       // an equal income. Reconcile the merged movements even for a net zero.

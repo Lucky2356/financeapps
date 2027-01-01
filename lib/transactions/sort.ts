@@ -30,7 +30,8 @@ function compare<T extends Sortable>(sort: TxSort, a: Ranked<T>, b: Ranked<T>) {
  * native stable sort once, avoiding quadratic insertion on large windows. */
 export function transactionWindow<T extends Sortable>(sort: TxSort, end: number) {
   const ranked: Ranked<T>[] = [];
-  const bounded = end <= 200;
+  const bounded = end <= 8192;
+  let sorted = false;
   const times = new Map<string, number>();
   return {
     add(row: T, amount: number) {
@@ -42,6 +43,17 @@ export function transactionWindow<T extends Sortable>(sort: TxSort, end: number)
       const next = { row, time, amount };
       if (!bounded) {
         ranked.push(next);
+        return;
+      }
+      // Stable batches keep only the best prefix, including ties in input order.
+      if (end > 200) {
+        if (sorted && compare(sort, next, ranked[end - 1]) >= 0) return;
+        ranked.push(next);
+        if (ranked.length >= end * 2) {
+          ranked.sort((a, b) => compare(sort, a, b));
+          ranked.length = end;
+          sorted = true;
+        }
         return;
       }
       if (ranked.length === end && compare(sort, next, ranked[end - 1]) >= 0) return;
@@ -56,7 +68,7 @@ export function transactionWindow<T extends Sortable>(sort: TxSort, end: number)
       if (ranked.length > end) ranked.pop();
     },
     page(start: number, limit: number) {
-      if (!bounded) ranked.sort((a, b) => compare(sort, a, b));
+      if (end > 200) ranked.sort((a, b) => compare(sort, a, b));
       return ranked.slice(start, start + limit).map((entry) => entry.row);
     }
   };

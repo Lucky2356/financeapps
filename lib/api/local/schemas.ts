@@ -25,6 +25,7 @@ export const accountSchema = z.object({
   balance: z.coerce.number().finite(),
   currency: z.enum(CURRENCY_CODES).default("RUB"),
   isArchived: z.boolean().optional(),
+  archivedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   // Savings terms (v8): annual rate in percent and how often it is capitalised.
   // Optional — an account without a rate simply earns nothing.
   interestRate: z.coerce.number().finite().min(0).max(1000).optional(),
@@ -115,6 +116,7 @@ export const transactionRowSchema = z.object({
   // На сколько платёж уменьшил долг, в валюте долга. Меньше суммы платежа,
   // когда заплатили больше остатка: удаление возвращает долгу именно это.
   debtApplied: z.number().finite().min(0).optional(),
+  debtPaymentAmount: z.number().finite().positive().optional(),
   // Платёж записал автоплатёж (а не человек): его удаление не возвращает
   // автоплатёж в этом месяце — иначе удалённое создавалось бы снова.
   autoPaid: z.boolean().optional(),

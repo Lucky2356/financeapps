@@ -96,6 +96,7 @@ export function interestSchedule(
 
   const accruals: InterestAccrual[] = [];
   let balance = account.balance;
+  let lastPeriodEnd = start.getTime();
   for (let index = 1; ; index += 1) {
     // Day-of-month is preserved; a short month clamps to its last day, which is
     // what `Date.UTC(y, m + n, d)` does not do — so clamp explicitly.
@@ -113,7 +114,13 @@ export function interestSchedule(
     if (account.depositEndsOn && date.toISOString().slice(0, 10) > account.depositEndsOn) break;
 
     const amount = periodInterest(balance, rate, months);
-    if (amount <= 0) break;
+    lastPeriodEnd = date.getTime();
+    // A zero-rounded credit still closes the period. Otherwise maturity
+    // incorrectly combines several full months into a single daily credit.
+    if (amount <= 0) {
+      if (index >= 600 || !account.depositEndsOn) break;
+      continue;
+    }
     accruals.push({
       accountId: account.id,
       accountName: account.name,
@@ -133,8 +140,7 @@ export function interestSchedule(
   // Keep the existing actual/365 convention and never project beyond the horizon.
   if (account.depositEndsOn) {
     const end = Date.parse(account.depositEndsOn.slice(0, 10) + "T00:00:00Z");
-    const previous = accruals.at(-1);
-    const tail = (end - (previous ? Date.parse(previous.date) : start.getTime())) / DAY_MS;
+    const tail = (end - lastPeriodEnd) / DAY_MS;
     if (end <= horizon.getTime() && tail > 0) {
       const amount = roundMoney((balance * rate * tail) / 100 / 365);
       if (amount > 0) accruals.push({

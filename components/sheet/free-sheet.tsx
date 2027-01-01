@@ -249,7 +249,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
     );
   }
 
-  function commit(position: Position, draft: string, then: "down" | "right" | "stay") {
+  function commit(position: Position, draft: string, then: "down" | "right" | "left" | "stay") {
     const before = inputs.get(keyOf(position)) ?? "";
     setEditing(null);
     if (draft !== before) void save([{ ...position, input: draft }]);
@@ -260,7 +260,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
     if (then === "stay") return;
     closedByKey.current = true;
     select(
-      then === "down" ? { r: position.r + 1, c: position.c } : { r: position.r, c: position.c + 1 }
+      then === "down" ? { r: position.r + 1, c: position.c } : { r: position.r, c: Math.max(0, position.c + (then === "left" ? -1 : 1)) }
     );
     gridRef.current?.focus();
   }
@@ -305,13 +305,21 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
     if (event.key === "ArrowUp") return move(-1, 0);
     if (event.key === "ArrowRight") return move(0, 1);
     if (event.key === "ArrowLeft") return move(0, -1);
+    if (event.key === "Tab" && (event.shiftKey ? selected.c === 0 : selected.c === size.cols - 1)) return;
     if (event.key === "Tab") return move(0, event.shiftKey ? -1 : 1);
     if (ctrl && ["KeyZ", "KeyY"].includes(event.code)) {
       event.preventDefault();
       replay(event.shiftKey || event.code === "KeyY");
       return;
     }
-    if (ctrl && event.key.toLowerCase() === "a") {
+    if (event.code === "Space" && (ctrl || event.shiftKey)) {
+      event.preventDefault();
+      setSelection(ctrl
+        ? { anchor: { r: 0, c: selected.c }, focus: { r: size.rows - 1, c: selected.c } }
+        : { anchor: { r: selected.r, c: 0 }, focus: { r: selected.r, c: size.cols - 1 } });
+      return;
+    }
+    if (ctrl && (event.code === "KeyA" || event.key.toLowerCase() === "a")) {
       event.preventDefault();
       setSelection({ anchor: { r: 0, c: 0 }, focus: { r: size.rows - 1, c: size.cols - 1 } });
       return;
@@ -370,7 +378,9 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
   const stats =
     box && (box.bottom > box.top || box.right > box.left) ? selectionStats(box, values) : null;
 
-  const rows = Array.from({ length: size.rows }, (_, index) => index);
+  const pageSize = size.rows * size.cols > 12000 ? Math.max(20, Math.floor(6000 / size.cols)) : size.rows;
+  const startRow = Math.floor((selected?.r ?? 0) / Math.max(1, pageSize)) * pageSize;
+  const rows = Array.from({ length: Math.min(pageSize, size.rows - startRow) }, (_, index) => startRow + index);
   const cols = Array.from({ length: size.cols }, (_, index) => index);
   const address = selected ? `${columnLetter(selected.c)}${selected.r + 1}` : "";
   const barValue = barDraft ?? (selected ? (inputs.get(keyOf(selected)) ?? "") : "");
@@ -627,9 +637,17 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
             />
           </div>
 
+          {pageSize < size.rows && <div className="flex items-center justify-center gap-3 text-sm">
+            <Button type="button" variant="outline" aria-label="↑" disabled={!startRow} onClick={() => select({ r: startRow - pageSize, c: selected?.c ?? 0 })}>↑</Button>
+            <span aria-live="polite">{startRow + 1}–{startRow + rows.length} / {size.rows}</span>
+            <Button type="button" variant="outline" aria-label="↓" disabled={startRow + pageSize >= size.rows} onClick={() => select({ r: startRow + pageSize, c: selected?.c ?? 0 })}>↓</Button>
+          </div>}
           <div
             ref={gridRef}
             tabIndex={0}
+            onFocus={event => {
+              if (!selected && !hidden && event.target === event.currentTarget && event.currentTarget.matches(":focus-visible")) select({ r: 0, c: 0 });
+            }}
             onKeyDown={onKeyDown}
             onCopy={onCopy}
             onCut={onCut}
@@ -762,7 +780,7 @@ export function FreeSheet({ sheetId, onChanged }: { sheetId: string; onChanged: 
                                   commit({ r, c }, editing.draft, "down");
                                 } else if (event.key === "Tab") {
                                   event.preventDefault();
-                                  commit({ r, c }, editing.draft, "right");
+                                  commit({ r, c }, editing.draft, event.shiftKey ? "left" : "right");
                                 } else if (event.key === "Escape") {
                                   event.preventDefault();
                                   closedByKey.current = true;

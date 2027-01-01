@@ -12,6 +12,9 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { toast } from "sonner";
 
 import { PairWait } from "@/components/sync/pair-wait";
+import { BackupSaveDialog } from "@/components/import/backup-save-dialog";
+import { encryptBackupText } from "@/lib/backup/encryption";
+import { isTauriShell } from "@/lib/platform/env";
 import { ReplaceLocal, saveProfilesToFiles } from "@/components/sync/replace-local";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,6 +58,7 @@ export function PairJoin({
   // вкладки, и перезагрузка стёрла бы их навсегда.
   const [mergeFailed, setMergeFailed] = useState<string | null>(null);
   const [offer, setOffer] = useState<MergeApproval | null>(null);
+  const [protect, setProtect] = useState(false);
   const [savedToFile, setSavedToFile] = useState(false);
 
   const finish = useCallback(async () => {
@@ -122,17 +126,17 @@ export function PairJoin({
     }
   }
 
-  async function saveCarried() {
+  async function saveCarried(password: string | null = null) {
     const carried = peekCarryOver();
     if (!carried) return;
     setBusy(true);
     try {
       const saved =
         typeof carried === "object" && (carried as Partial<ProfilesBackup>).format === "profiles"
-          ? await saveProfilesToFiles(fileSystem, carried as ProfilesBackup)
+          ? await saveProfilesToFiles(fileSystem, carried as ProfilesBackup, password)
           : await fileSystem.saveTextFile(
               "financial-assistant-backup.json",
-              JSON.stringify(carried, null, 2),
+              password ? await encryptBackupText(JSON.stringify(carried), password) : JSON.stringify(carried, null, 2),
               "application/json;charset=utf-8"
             );
       if (saved) {
@@ -207,6 +211,7 @@ export function PairJoin({
         className="space-y-3 rounded-lg border p-4"
         data-testid="merge-failed"
       >
+        <BackupSaveDialog open={protect} onOpenChange={setProtect} onSave={async password => { await saveCarried(password); setProtect(false); }} />
         {offer ? (
           <div className="space-y-2 text-sm" role="status">
             <p>{t("sync2.merge.offer")}</p>
@@ -234,7 +239,7 @@ export function PairJoin({
             type="button"
             variant="outline"
             disabled={busy}
-            onClick={() => void saveCarried()}
+            onClick={() => isTauriShell() ? setProtect(true) : void saveCarried()}
           >
             {t("sync2.merge.save")}
           </Button>

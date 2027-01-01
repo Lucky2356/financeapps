@@ -76,26 +76,34 @@ export function buildNetWorthTrend(params: {
 
   // Net-worth-affecting flows: income (+) and expense (−). Transfers are stored
   // as paired EXPENSE+INCOME and cancel out; goal-deposit expenses are excluded.
-  const flows = params.transactions
-    .filter((tx) => tx.type === "INCOME" || tx.type === "EXPENSE")
-    .filter((tx) => !isDataLabel(tx.category?.label, SAVINGS_CATEGORY_KEY))
+  const endMonth = now.getFullYear() * 12 + now.getMonth();
+  const flows = Array<number>(Math.max(0, monthsBack)).fill(0);
+  let lastDate: string | undefined;
+  let back = 0;
+  for (const tx of params.transactions) {
     // A debt payment takes money off an account and takes the same amount off
     // what is owed, so net worth does not move. Counted as plain spending, it
     // made every earlier point higher than it really was — the chart of someone
     // paying off a loan sloped downwards while they were getting richer.
-    .filter((tx) => !tx.liabilityId)
+    if (tx.liabilityId || (tx.type !== "INCOME" && tx.type !== "EXPENSE")) continue;
     // День операции — местный (dayAsLocalDate): хранится UTC-полночью, и в
     // Нью-Йорке `new Date("2026-10-01T00:00:00.000Z")` — вечер 30 сентября.
     // Зарплата 1-го уходила в сентябрь, и точка сентября уже её включала.
-    .map((tx) => ({
-      time: dayAsLocalDate(tx.date).getTime(),
-      delta: tx.type === "INCOME" ? tx.amount : -tx.amount
-    }));
+    if (typeof tx.date !== "string" || tx.date !== lastDate) {
+      const date = dayAsLocalDate(tx.date);
+      lastDate = typeof tx.date === "string" ? tx.date : undefined;
+      back = Math.max(0, endMonth - (date.getFullYear() * 12 + date.getMonth()) + 1);
+    }
+    // Future movements affect every point, current-month movements only
+    // earlier points. Older history contributes to none of the snapshots.
+    if (!(back < monthsBack) || isDataLabel(tx.category?.label, SAVINGS_CATEGORY_KEY)) continue;
+    flows[back] += tx.type === "INCOME" ? tx.amount : -tx.amount;
+  }
+  for (let i = 1; i < flows.length; i++) flows[i] += flows[i - 1];
 
   const points: NetWorthPoint[] = [];
   for (let i = monthsBack - 1; i >= 0; i--) {
     const monthEndDate = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
-    const monthEnd = monthEndDate.getTime();
     // Prefer a real captured snapshot at/before this month-end; otherwise fall
     // back to the flow-reconstructed value (months before snapshots existed).
     // Only a snapshot taken IN this month says what this month ended with. Any
@@ -105,10 +113,7 @@ export function buildNetWorthTrend(params: {
     const monthStart = isoDay(new Date(monthEndDate.getFullYear(), monthEndDate.getMonth(), 1));
     const candidate = snapshotAsOf(snapshots, isoDay(monthEndDate));
     const snapshot = candidate && candidate.date >= monthStart ? candidate : null;
-    const flowAfter = flows.reduce(
-      (sum, flow) => (flow.time > monthEnd ? sum + flow.delta : sum),
-      0
-    );
+    const flowAfter = flows[i];
     points.push({
       month: monthEndDate.toLocaleDateString(intlLocale(params.locale ?? DEFAULT_LOCALE), {
         month: "short"

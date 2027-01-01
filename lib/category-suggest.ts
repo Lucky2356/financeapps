@@ -57,7 +57,7 @@ type Posting = {
  * побеждает категория, чья совпавшая операция стоит в истории раньше.
  */
 export function createCategorySuggester(history: readonly SuggestHistoryItem[]): CategorySuggester {
-  const index = new Map<string, Posting[]>();
+  const index = new Map<string, Map<string, Posting>>();
   let front = 0;
 
   const add = (item: SuggestHistoryItem, order: number) => {
@@ -69,9 +69,14 @@ export function createCategorySuggester(history: readonly SuggestHistoryItem[]):
     const categoryId = item.category.id;
     for (const [token, count] of counts) {
       const posting: Posting = { order, type: item.type, categoryId, count };
-      const list = index.get(token);
-      if (list) list.push(posting);
-      else index.set(token, [posting]);
+      let list = index.get(token);
+      if (!list) index.set(token, list = new Map());
+      const key = (item.type ?? "") + ":" + categoryId;
+      const previous = list.get(key);
+      if (previous) {
+        previous.order = Math.min(previous.order, order);
+        previous.count += count;
+      } else list.set(key, posting);
     }
   };
 
@@ -94,7 +99,7 @@ export function createCategorySuggester(history: readonly SuggestHistoryItem[]):
 
       const scores = new Map<string, { score: number; first: number }>();
       for (const token of tokens) {
-        for (const posting of index.get(token) ?? []) {
+        for (const posting of index.get(token)?.values() ?? []) {
           if (options?.type && posting.type && posting.type !== options.type) continue;
           const entry = scores.get(posting.categoryId);
           if (entry) {

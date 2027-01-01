@@ -32,11 +32,13 @@ export type CashflowForecastInput = {
   goals: GoalRow[];
   /** Scheduled debt payments, including those entered manually. */
   liabilities?: LiabilityRow[];
+  /** Convert only after calculating each instalment in the debt currency. */
+  convertInstalment?: (amount: number, currency: string) => number;
   horizonDays?: number;
   today?: Date;
 };
 
-const liquidAccountTypes = new Set(["CASH", "DEBIT_CARD", "SAVINGS"]);
+export const liquidAccountTypes = new Set(["CASH", "DEBIT_CARD", "SAVINGS"]);
 
 export class CashflowForecastService {
   private readonly recurring = new RecurringTransactionService();
@@ -54,13 +56,18 @@ export class CashflowForecastService {
     // Savings interest is planned income exactly like a recurring salary: it
     // arrives on a known date for a known amount, so leaving it out of the
     // forecast understates every horizon balance.
-    const events = [
-      ...this.buildEvents(input.recurringTransactions, today, horizon),
+    const excluded = new Set(input.accounts.filter(a => !liquidAccountTypes.has(a.type)).map(a => a.id));
+    const allEvents = [
+      ...this.recurringEvents(input.recurringTransactions, today, horizon),
       ...this.buildInterestEvents(input.accounts, today, horizonDays, locale, input.interestAccruals),
-      ...this.buildDebtEvents(input.liabilities ?? [], input.accounts, today, horizon, locale)
+      ...this.buildDebtEvents(input.liabilities ?? [], input.accounts, today, horizon, locale, input.convertInstalment)
     ].sort((left, right) => new Date(left.date).getTime() - new Date(right.date).getTime());
+    const events = allEvents.filter(e => !e.accountId || !excluded.has(e.accountId));
+    const overdueIncome = input.recurringTransactions.filter(row => row.isActive &&
+      row.type === "INCOME" && !excluded.has(row.account.id) &&
+      isBefore(startOfDay(dayAsLocalDate(row.nextDate)), today));
     const currencies = input.accountCurrencies ?? new Map(input.accounts.map(row => [row.id, row.currency]));
-    for (const event of events) {
+    for (const event of allEvents) {
       if (event.accountId) event.accountCurrency = currencies.get(event.accountId);
     }
     const points = this.buildPoints(startingBalance, events, today, horizonDays, dfLocale);
@@ -85,6 +92,8 @@ export class CashflowForecastService {
       plannedExpense90d,
       points,
       upcomingEvents: events.slice(0, 12),
+      reminderEvents: allEvents.filter(event => event.type === "EXPENSE" &&
+        differenceInCalendarDays(dayAsLocalDate(event.date), today) <= 30),
       events,
       warnings: this.buildWarnings(
         {
@@ -97,6 +106,7 @@ export class CashflowForecastService {
           plannedIncome90d,
           plannedExpense90d,
           goals: input.goals,
+          overdueIncome,
           events,
           today
         },
@@ -106,7 +116,7 @@ export class CashflowForecastService {
     };
   }
 
-  private buildEvents(
+  recurringEvents(
     recurringTransactions: RecurringTransactionRow[],
     today: Date,
     horizon: Date
@@ -124,7 +134,7 @@ export class CashflowForecastService {
       // «До зарплаты» — сумма на сегодня вырастала на всю аренду. Теперь она
       // стоит сегодняшним днём, одна на шаблон: сколько раз её пропустили, тут
       // не угадать — может, оплатили и записали руками.
-      if (isBefore(cursor, today)) {
+      if (item.type === "EXPENSE" && isBefore(cursor, today)) {
         events.push({
           id: `${item.id}-overdue`,
           date: storedTransactionDate(today),
@@ -190,7 +200,8 @@ export class CashflowForecastService {
     accounts: AccountRow[],
     today: Date,
     horizon: Date,
-    locale: Locale
+    locale: Locale,
+    convertInstalment?: CashflowForecastInput["convertInstalment"]
   ): ForecastEvent[] {
     const title = translate(locale, "forecast.debtEvent");
     const names = new Map(accounts.map((account) => [account.id, account.name]));
@@ -228,7 +239,7 @@ export class CashflowForecastService {
           id: `debt-${liability.id}-${format(date, "yyyy-MM-dd")}`,
           date: storedTransactionDate(date),
           title: `${title}: ${liability.name}`,
-          amount,
+          amount: roundMoney(convertInstalment?.(amount, liability.currency) ?? amount),
           type: "EXPENSE" as TransactionType,
           category: title,
           accountId: liability.paymentAccountId,
@@ -299,6 +310,7 @@ export class CashflowForecastService {
       plannedIncome90d: number;
       plannedExpense90d: number;
       goals: GoalRow[];
+      overdueIncome: RecurringTransactionRow[];
       events: ForecastEvent[];
       today: Date;
     },
@@ -355,6 +367,19 @@ export class CashflowForecastService {
         id: "negative-90d-flow",
         title: t("svc.fc.neg90.title"),
         description: t("svc.fc.neg90.desc"),
+        severity: "WARNING"
+      });
+    }
+
+    if (input.overdueIncome.length) {
+      const amount = input.overdueIncome.reduce((sum, item) => roundMoney(sum + item.amount), 0);
+      warnings.push({
+        id: "overdue-income",
+        title: locale === "en" ? "Unconfirmed income" : "Неподтверждённые доходы",
+        description: (locale === "en"
+          ? "Past due and excluded from the forecast until recorded"
+          : "Срок прошёл. До подтверждения в прогноз не включено") +
+          " · " + paymentCurrency(amount, input.currency),
         severity: "WARNING"
       });
     }

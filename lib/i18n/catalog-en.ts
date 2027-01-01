@@ -61,15 +61,15 @@ export const en: Messages = {
   "bank.hideSource": "Hide notification",
   "bank.edit": "Edit before recording",
   "bank.dismiss": "Don't record",
-  "bank.more": "{count} more — record these and the next ones appear.",
+  "bank.more": "Show {count} more",
   "bank.recorded": "Recorded: {amount} · {category}",
   "bank.set.title": "Expenses from bank notifications",
   "bank.set.desc":
-    "Your bank says “Purchase 450 ₽” — the expense waits on the home screen, one tap to record. Notifications never leave the phone.",
+    "Choose your banking apps. Notifications stay on this phone. Transactions require confirmation.",
   "bank.set.needAccess":
     "Notification access is needed: open phone settings and turn it on for Finance.",
   "bank.set.help":
-    "The app only reads notifications with a ruble amount and words like “purchase”, “payment”, “credited”. Confirmation codes and messages are skipped. Nothing is recorded on its own — only when you tap “Record”.",
+    "Android grants access to all notifications. To discover banks, the app checks text locally and remembers package names. Only selected sources can save notification text. Suggestions expire in 14 days.",
   "bank.set.open": "Open phone settings",
   "page.family.title": "Family",
   "page.family.desc":
@@ -1233,7 +1233,7 @@ export const en: Messages = {
     "The draft uses {from}. Enter the amount in {to} or choose another account. I confirm {amount} {to} without automatic conversion.",
   "ai.selectAccount": "Select an account",
   "ai.footer":
-    "The description (or receipt photo) is sent to your selected AI provider's external service for recognition. Check the fields before saving.",
+    "Your AI provider receives the description or processed receipt photo, account names, identifiers, currencies and categories. Check the fields before saving.",
   "ai.err.enterText": "Enter a transaction description",
   "ai.err.loadRefs": "Failed to load categories and accounts",
   "ai.err.noKey": "Enter your provider API key in settings",
@@ -1359,7 +1359,7 @@ export const en: Messages = {
   "imp.moreRows": "and {n} more {n:row|rows}...",
   "imp.importBtn": "Import {n} {n:row|rows}",
   "imp.exportTitle": "Export transactions",
-  "imp.exportHint": "All transactions in the current filter",
+  "imp.exportHint": "Amounts and descriptions are visible in exported files.",
   "imp.backupTitle": "Backup",
   "imp.backupDue": "Time to refresh your backup",
   "imp.backupFresh": "Backup is up to date",
@@ -2447,7 +2447,7 @@ export const en: Messages = {
   "aiq.err.loadData": "Couldn't load the data for an answer.",
   "aiq.err.failed": "Couldn't get an answer from the assistant.",
   "set.ai.warning":
-    "The text you enter is sent to the selected provider's external service. Do not include confidential data. You can disable this feature at any time.",
+    "Your AI provider receives your text and, depending on the request, financial totals, category names and goals. Do not include confidential data. You can disable this feature at any time.",
   // Settings: risk
   "set.risk.profile": "Risk profile",
   "set.risk.profile.hint": "Used to analyze concentration and risk in the investment portfolio.",

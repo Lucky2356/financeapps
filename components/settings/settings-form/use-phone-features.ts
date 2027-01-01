@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { eveningReminderOn } from "@/components/phone-reminders";
 import { BANK_ENABLED_KEY } from "@/lib/bank/suggestions";
-import { bankAccess } from "@/lib/platform/android-bank";
+import { bankStatus, type BankStatus, BANK_CONFIG_EVENT } from "@/lib/platform/android-bank";
 import {
   configureLoli,
   LOLI_EVENT,
@@ -25,18 +25,26 @@ export function usePhoneFeatures() {
   const [evening, setEvening] = useState(eveningReminderOn);
   // Траты из уведомлений банка: включено ли здесь и дал ли Android доступ.
   const [bankOn, setBankOn] = useState(() => readMine(BANK_ENABLED_KEY) === "1");
-  const [bankGranted, setBankGranted] = useState<boolean | null>(null);
+  const [bankInfo, setBankInfo] = useState<BankStatus | null>(null);
   useEffect(() => {
     if (!onPhone) return;
-    const check = () => void bankAccess().then(setBankGranted);
+    let active = true;
+    const check = () => void bankStatus().then(info => { if (active) setBankInfo(info); });
     check();
     // Вернулись из настроек телефона — узнать, дали ли доступ.
     const again = () => {
       if (document.visibilityState === "visible") check();
     };
     document.addEventListener("visibilitychange", again);
-    return () => document.removeEventListener("visibilitychange", again);
-  }, [onPhone]);
+    window.addEventListener(BANK_CONFIG_EVENT, check);
+    const timer = bankOn ? window.setInterval(again, 15000) : undefined;
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener(BANK_CONFIG_EVENT, check);
+    };
+  }, [onPhone, bankOn]);
   // Лоли — голосовой помощник: стоит ли на телефоне, её ли подпись, что разрешено.
   const [loli, setLoli] = useState<LoliStatus | null>(null);
   useEffect(() => {
@@ -60,7 +68,7 @@ export function usePhoneFeatures() {
     );
   }
 
-  return { onPhone, evening, setEvening, bankOn, setBankOn, bankGranted, loli, changeLoli };
+  return { onPhone, evening, setEvening, bankOn, setBankOn, bankGranted: bankInfo?.granted ?? null, bankInfo, loli, changeLoli };
 }
 
 export type PhoneFeatures = ReturnType<typeof usePhoneFeatures>;

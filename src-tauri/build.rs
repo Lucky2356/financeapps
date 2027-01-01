@@ -20,6 +20,7 @@ fn main() {
         "notify_schedule",
         "notify_cancel_all",
         "widget_update",
+        "screen_privacy",
         "bank_status",
         "bank_open_settings",
         "bank_sync",

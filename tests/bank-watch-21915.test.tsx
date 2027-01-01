@@ -5,14 +5,14 @@ import { BankWatch } from "@/components/bank/bank-watch";
 import { BANK_CONFIG_EVENT } from "@/lib/platform/android-bank";
 
 const { state, invoke, write, flush } = vi.hoisted(() => ({
-  state: { owner: "", enabled: true }, invoke: vi.fn(), write: vi.fn(), flush: vi.fn()
+  state: { owner: "", enabled: true, sources: "" }, invoke: vi.fn(), write: vi.fn(), flush: vi.fn()
 }));
 vi.mock("@/lib/platform/device", () => ({ isAndroidShell: () => true }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@/lib/storage/private-extras", () => ({ flushExtras: flush }));
 vi.mock("@/lib/storage/mine", () => ({
   currentWho: () => state.owner,
-  readMine: (key: string) => key === "bank-notifications" && state.enabled ? "1" : null,
+  readMine: (key: string) => key === "bank-sources" ? state.sources : key === "bank-notifications" && state.enabled ? "1" : null,
   writeMine: write
 }));
 const batch = () => ({ items: JSON.stringify(["a", "b"].map(owner => ({
@@ -23,6 +23,7 @@ const sync = "plugin:installer|bank_sync";
 const ack = "plugin:installer|bank_ack";
 beforeEach(() => {
   state.owner = "a";
+  state.sources = "";
   state.enabled = true;
   invoke.mockReset().mockResolvedValue(batch());
   flush.mockReset().mockResolvedValue(undefined);
@@ -63,4 +64,16 @@ it("never writes a late response to another profile and passes opt-out to Androi
   await waitFor(() => expect(invoke).toHaveBeenCalledWith(sync, { owner: "b", enabled: false, clear: false }));
   expect(write).not.toHaveBeenCalled();
   expect(invoke).toHaveBeenCalledTimes(2);
+});
+
+it("propagates the selected packages and leaves overflow in the native inbox", async () => {
+  state.sources = "test.bank";
+  invoke.mockResolvedValueOnce({ items: JSON.stringify(Array.from({ length: 251 }, (_, i) => ({
+    ...JSON.parse(batch().items)[0], receipt: "r" + i, nativeKey: String(i)
+  }))) });
+  render(<BankWatch />);
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+  expect(invoke).toHaveBeenCalledWith(sync, { owner: "a", enabled: true, clear: false, sources: "test.bank" });
+  expect(JSON.parse(write.mock.calls[0][1])).toHaveLength(250);
+  expect(invoke.mock.calls[1][1].receipts).not.toContain("r250");
 });

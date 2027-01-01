@@ -18,6 +18,9 @@ export type WhatIfBase = {
   savings: number;
   avgIncome: number;
   avgExpense: number;
+  /** Current month and the next eleven, including actual scheduled expenses. */
+  expenseSchedule?: number[];
+  ongoingExpense?: number;
   /** Платежи по долгам в месяц, уже идущие. */
   debtPayments: number;
   debtSchedule?: PaymentStep[];
@@ -132,33 +135,29 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   const pathBefore: number[] = [round(start)];
   const pathAfter: number[] = [round(start - upfront)];
   const schedule = base.debtSchedule ?? [{ offset: 0, amount: base.debtPayments }];
+  const expenses = (offset: number) =>
+    base.expenseSchedule?.[offset] ?? base.ongoingExpense ?? base.avgExpense;
   let step = 0;
   for (let month = 1; month <= HORIZON; month += 1) {
     if (schedule[step + 1]?.offset === month - 1) step++;
-    const free = round(base.avgIncome - base.avgExpense - schedule[step].amount);
+    const free = round(base.avgIncome - expenses(month - 1) - schedule[step].amount);
     pathBefore.push(round(pathBefore[month - 1] + free));
     const paid = cumulative[Math.min(month, cumulative.length - 1)];
     pathAfter.push(round(pathBefore[month] - upfront - paid));
   }
 
-  // На цели идёт то, что остаётся; не хватает — взносы урезаются поровну. И до
-  // покупки тоже: если свободных денег и сейчас меньше взносов, «до» считается с
-  // тем же урезанием — иначе покупка, которая ничего в месяц не меняет, выглядела
-  // бы так, будто отодвигает цели.
-  const planned = base.goals.reduce((sum, goal) => sum + Math.max(0, goal.monthly), 0);
-  const scaleOf = (free: number) =>
-    planned > 0 && free < planned ? Math.max(0, free) / planned : planned > 0 ? 1 : 0;
   // Combine changes in the old debts with the actual (rounded) payments
   // of the proposed loan. Beyond the last change we can extrapolate directly.
   const offsets = new Set(schedule.map(row => row.offset));
+  if (base.expenseSchedule)
+    for (let i = 1; i <= base.expenseSchedule.length; i++) offsets.add(i);
   for (let i = 1; i < cumulative.length; i++) offsets.add(i);
   step = 0;
   const spans = [...offsets].sort((a, b) => a - b).map((offset, index, list) => {
     if (schedule[step + 1]?.offset === offset) step++;
-    const free = round(base.avgIncome - base.avgExpense - schedule[step].amount);
+    const free = round(base.avgIncome - expenses(offset) - schedule[step].amount);
     const due = offset + 1 < cumulative.length ? round(cumulative[offset + 1] - cumulative[offset]) : 0;
-    return { offset, length: (list[index + 1] ?? Infinity) - offset,
-      before: scaleOf(free), after: scaleOf(round(free - due)), free, due };
+    return { offset, length: (list[index + 1] ?? Infinity) - offset, free, due };
   });
   // Without income, draw down savings over the same schedule as the chart.
   // Zero-cost months count too, even when this month's loan was paid early.
@@ -178,22 +177,43 @@ export function simulate(base: WhatIfBase, scenario: WhatIfScenario): WhatIfResu
   const { months: cushionBefore, balance: coveredBalanceBefore } = coverage(base.savings, false);
   const { months: cushionAfter, balance: coveredBalanceAfter } = coverage(savingsAfter, true);
 
-  function reach(goal: WhatIfBase["goals"][number], mode: "before" | "after") {
-    let saved = goal.saved;
+  // Reallocate from the month after a goal is completed. Jump directly to
+  // the next completed goal or payment change, even for long loan terms.
+  function reach(includeLoan: boolean) {
+    const result = base.goals.map(goal => goal.saved >= goal.target ? 0 : null) as (number | null)[];
+    const active = base.goals.map((goal, i) => ({ ...goal, i }))
+      .filter(goal => result[goal.i] === null && goal.monthly > 0)
+      .sort((a, b) => (a.target - a.saved) / a.monthly - (b.target - b.saved) / b.monthly);
+    let planned = active.reduce((sum, goal) => sum + goal.monthly, 0);
+    let first = 0;
+    let funded = 0;
     for (const span of spans) {
-      const contribution = goal.monthly * span[mode];
-      const count = monthsToGoal(goal.target, saved, contribution);
-      if (count !== null && count <= span.length) return span.offset + count;
-      if (!Number.isFinite(span.length)) break;
-      saved += contribution * span.length;
+      const free = round(span.free - (includeLoan ? span.due : 0));
+      if (free <= 0) continue;
+      let elapsed = 0;
+      while (first < active.length) {
+        const goal = active[first];
+        const scale = planned > free ? free / planned : 1;
+        const count = monthsToGoal(goal.target, goal.saved + goal.monthly * funded, goal.monthly * scale);
+        if (count === null || elapsed + count > span.length) {
+          if (Number.isFinite(span.length)) funded += scale * (span.length - elapsed);
+          break;
+        }
+        elapsed += count;
+        funded += scale * count;
+        result[goal.i] = span.offset + elapsed;
+        planned -= goal.monthly;
+        first++;
+      }
     }
-    return null;
+    return result;
   }
-  const goals = base.goals.map((goal) => ({
+  const before = reach(false), after = reach(true);
+  const goals = base.goals.map((goal, i) => ({
     id: goal.id,
     title: goal.title,
-    before: reach(goal, "before"),
-    after: reach(goal, "after")
+    before: before[i],
+    after: after[i]
   }));
 
   const reasons: WhatIfResult["reasons"] = [];

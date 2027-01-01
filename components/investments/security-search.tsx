@@ -23,6 +23,7 @@ import { ASSET_KINDS, type AssetKind } from "@/types/enums";
 // lib/investments/security-match.ts.
 
 /** Недавно выбранные бумаги — на устройстве, дальше него не уходят. */
+import { readMine, writeMine } from "@/lib/storage/mine";
 const RECENT_KEY = "security-search-recent";
 const RECENT_LIMIT = 5;
 
@@ -30,7 +31,7 @@ type Suggestion = { ticker: string; name: string; assetKind?: AssetKind };
 
 function readRecent(): Suggestion[] {
   try {
-    const raw = localStorage.getItem(RECENT_KEY);
+    const raw = readMine(RECENT_KEY);
     return raw ? (JSON.parse(raw) as Suggestion[]).slice(0, RECENT_LIMIT) : [];
   } catch {
     return [];
@@ -40,7 +41,7 @@ function readRecent(): Suggestion[] {
 function rememberRecent(security: Suggestion): void {
   try {
     const kept = readRecent().filter((item) => item.ticker !== security.ticker);
-    localStorage.setItem(
+    writeMine(
       RECENT_KEY,
       JSON.stringify(
         [{ ticker: security.ticker, name: security.name, assetKind: security.assetKind }, ...kept].slice(0, RECENT_LIMIT)

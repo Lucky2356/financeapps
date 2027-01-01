@@ -107,9 +107,33 @@ test("телефон: точная сумма, отмена, повторная 
   expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
   await dialog.getByRole("button", { name: "Вернуть в список" }).click();
   await expect(dialog).toBeHidden();
+  await row.getByTestId("bank-record").click();
+  await expect(dialog.locator("#fab-amount")).toHaveValue("200");
+  await dialog.getByText("Показать уведомление").click();
+  await expect(dialog).toContainText("Покупка 149.9 ₽");
+  await dialog.getByRole("button", { name: "Вернуть в список" }).click();
+  await expect(dialog).toBeHidden();
   await page.reload();
   await expect(row).toContainText("149,90");
   await row.getByTestId("bank-record").click();
   await expect(dialog.locator("#fab-amount")).toHaveValue(/149[.,]9/);
   await expect(check).not.toBeChecked();
+});
+
+test("ещё пять предложений и отмена отклонения", async ({ page }) => {
+  await seedExampleData(page);
+  await suggest(page, Array.from({ length: 10 }, (_, n) => ({
+    id: "batch" + n, amount: 150 + n, merchant: "Магазин-проверки-" + n
+  })));
+  await openSettled(page, "/");
+  const card = page.getByTestId("bank-suggestions");
+  const rows = card.getByTestId("bank-suggestion");
+  await expect(rows).toHaveCount(5);
+  await card.getByRole("button", { name: "Показать ещё 5" }).click();
+  await expect(rows).toHaveCount(10);
+  await rows.first().getByTestId("bank-dismiss").click();
+  await expect(rows).toHaveCount(9);
+  await page.locator("[data-sonner-toast]").getByRole("button", { name: "Отменить" }).click();
+  await expect(rows).toHaveCount(10);
+  await expect(rows.first()).toContainText("Магазин-проверки-0");
 });

@@ -198,6 +198,21 @@ export function useQuickAddOpen({
     }
     // Ярлык «Сканировать чек»: сначала камера, окно — уже с суммой. Не
     // наоборот: поверх открытого окна камера вешает телефон (см. scanReceipt).
+    const edit = request.suggestion?.draft;
+    if (edit) {
+      setType(edit.type);
+      setAccountId(usable(edit.accountId) ?? "");
+      form.setToAccountId(usable(edit.toAccountId) ?? "");
+      setCategoryId((fresh ?? refs).categories.some(c => c.kind === edit.type && c.id === edit.categoryId) ? edit.categoryId : "");
+      setManualCategory(true);
+      setAmount(edit.amount);
+      setDescription(edit.description);
+      setDate(edit.date);
+      setTags(edit.tags);
+      form.setEntryCurrency(edit.entryCurrency);
+      form.setRateOverride(edit.rateOverride);
+      setSplitParts(edit.splitParts);
+    }
     if (request.scanReceipt && cameraPossible()) {
       void scanReceipt(openedType);
       return;
