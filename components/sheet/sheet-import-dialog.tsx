@@ -127,9 +127,8 @@ export function SheetImportDialog({
       } else {
         // Не текстом файла: он читается только как UTF-8, и CSV из Excel в cp1251
         // превращался в «����» — ни шапки, ни месяцев. Как у импорта выписок.
-        const bytes = await file.arrayBuffer();
+        const content = decodeTextBytes(await file.arrayBuffer());
         if (revision !== sourceRevision.current) return;
-        const content = decodeTextBytes(bytes);
         setSheets([]);
         setText(content);
         fromGrid(gridFromText(content));
