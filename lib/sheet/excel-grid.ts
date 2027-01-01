@@ -55,7 +55,41 @@ export function excelFormula(raw: string, dr: number, dc: number, address: strin
   return "=" + source;
 }
 
-export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
+export function excelDirectory(buffer: ArrayBuffer) {
+  if (buffer.byteLength > MAX_BYTES) limit();
+  let budget = MAX_BYTES;
+  const metadata = unzipSync(new Uint8Array(buffer), { filter(entry) {
+    if (!["xl/workbook.xml", "xl/_rels/workbook.xml.rels"].includes(entry.name)) return false;
+    budget -= entry.originalSize;
+    if (budget < 0) limit();
+    return true;
+  }});
+  function parse(name: string) {
+    if (!metadata[name]) unsupported();
+    const text = strFromU8(metadata[name]);
+    if (/<!DOCTYPE|<!ENTITY/i.test(text)) unsupported();
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+    if (all(doc, "parsererror").length) unsupported();
+    return doc;
+  }
+  const rels = new Map(all(parse("xl/_rels/workbook.xml.rels"), "Relationship")
+    .map(node => [attr(node, "Id"), attr(node, "Target")]));
+  const sheets = all(parse("xl/workbook.xml"), "sheet")
+    .filter(node => !["hidden", "veryHidden"].includes(attr(node, "state")))
+    .map(node => {
+      const id = attr(node, "r:id") || node.getAttributeNS(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || "";
+      const target = rels.get(id) ?? "";
+      return { name: attr(node, "name"), path: target.startsWith("/") ? target.slice(1) : "xl/" + target };
+    });
+  if (!sheets.length) unsupported();
+  return sheets;
+}
+
+export function readExcelGrid(buffer: ArrayBuffer, selected?: number): ExcelGrid[] {
+  const directory = excelDirectory(buffer);
+  if (selected !== undefined && !directory[selected]) unsupported();
+  const wanted = new Set((selected === undefined ? directory : [directory[selected]]).map(s => s.path));
   if (buffer.byteLength > MAX_BYTES) limit();
   let remaining = MAX_BYTES;
   const files = unzipSync(new Uint8Array(buffer), {
@@ -66,6 +100,7 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
         )
       )
         return false;
+      if (entry.name.startsWith("xl/worksheets/") && !wanted.has(entry.name)) return false;
       remaining -= entry.originalSize;
       if (remaining < 0) limit();
       return true;
@@ -112,6 +147,7 @@ export function readExcelGrid(buffer: ArrayBuffer): ExcelGrid[] {
   const sheets = all(book, "sheet").filter(
     (el) => !["hidden", "veryHidden"].includes(attr(el, "state"))
   );
+  if (selected !== undefined) sheets.splice(0, sheets.length, sheets[selected]);
   if (sheets.length > 32) limit();
   let space = 50000;
   const output: ExcelGrid[] = [];

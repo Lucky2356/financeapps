@@ -211,17 +211,18 @@ export function transactionsPage(
   const page = Math.min(requested, Math.max(1, Math.ceil(total / limit)));
   filters.page = page;
   const start = (page - 1) * limit;
-  const rows = order.page(start, limit).map((row) => {
+  const rows = order.page(start, limit);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
     const base = amountOf(row);
     const currency = context.currencyOf.get(row.account.id);
     const display = currency && currency !== state.currency
       ? { ...row, accountCurrency: currency, baseAmount: base }
       : row;
-    if (sales.has(row.id)) return { ...display, investmentSale: true };
-    return row.liabilityId
+    rows[i] = sales.has(row.id) ? { ...display, investmentSale: true } : row.liabilityId
       ? { ...display, liabilityName: debtNames.get(row.liabilityId) }
       : display;
-  });
+  }
 
   return {
     source: "database",

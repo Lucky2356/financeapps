@@ -461,8 +461,11 @@ describe("предложения из уведомлений", () => {
 
 describe("сумма операции отдельно от комиссии, часового пояса и будущего платежа", () => {
   it.each(["23:59:01+03", "10:00:00+3", "08:30:01.256−05", "10:00:00-11"])("короткое смещение %s", time => {
-    expect(parseBankNotification(note("Банк", "Покупка " + time + " 125 ₽")))
-      .toMatchObject({ amount: 125, review: true });
+    const result = parseBankNotification(note("Банк", "Покупка " + time + " 125 ₽"));
+    // -11 может относиться и к смещению, и к сумме. Показываем оба варианта.
+    expect(result).toMatchObject(time.endsWith("-11")
+      ? { amount: 11125, alternateAmount: 125, review: true }
+      : { amount: 125, review: true });
   });
   it.each(["Срок оплаты 500 ₽ до завтра", "Оплата 5 000 ₽ не требуется", "Списание 100 ₽ через 2 дня",
     "Списание автоплатежа 300 ₽ завтра"])("не выполнено: %s", text => {

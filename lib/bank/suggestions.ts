@@ -36,10 +36,10 @@ export function parseStored(raw: string | null): BankSuggestion[] {
     ).map(item => {
       // Older versions missed cancellations, short dates and non-cash refunds.
       // Keep user edits, but prevent a one-tap save for ambiguous source text.
-      if ((item.parserVersion ?? 0) < 17 && typeof item.source === "string" &&
+      if ((item.parserVersion ?? 0) < 18 && typeof item.source === "string" &&
           !item.id.startsWith(LOLI_PREFIX) && (
           ((item.parserVersion ?? 0) < 15 && /(?:₽|руб|RUB).*\d+\s*(?:₽|руб|RUB)/i.test(item.source)) ||
-          /перевод|UTC|GMT|МСК|\d{1,2}:\d\d[:.,+-]|возврат|подтверд|подтвержд|аннулиров|через |запланир|\d{2}[./]\d{2} |reversed|voided|scheduled|confirmation required/i.test(item.source))) {
+          /перевод|UTC|GMT|МСК|\d{1,2}:\d\d[:.,+−-]|возврат|подтверд|подтвержд|аннулиров|через |запланир|\d{2}[./]\d{2} |завтра|ошибк|сбой|спиш|предстоящ|бонус|баллы|tomorrow|error|failure|refund|reversed|voided|scheduled|confirmation required/i.test(item.source))) {
         return { ...item, review: true };
       }
       return item;

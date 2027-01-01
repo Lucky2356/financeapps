@@ -44,3 +44,38 @@ test("Excel copy recalculates in both views without replacing the budget", async
   await page.getByTestId("sheet-tab").last().click();
   await expect(page.getByTestId("month-D2")).toContainText("80");
 });
+
+test("select a worksheet without evaluating an unrelated unsupported formula", async ({page}) => {
+  await seedExampleData(page);
+  await openSettled(page, "/sheet");
+  const files = unzipSync(buildXlsx([
+    { name: "Skip", rows: [[1]] },
+    { name: "Selected", rows: [["A","B"],[3,42]] }
+  ]));
+  const path = "xl/worksheets/sheet1.xml";
+  files[path] = strToU8(strFromU8(files[path]).replace("<v>1</v>", "<f>UNKNOWN(1)</f><v>1</v>"));
+  await page.getByTestId("excel-open").click();
+  const dialog = page.getByTestId("excel-preview");
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "choice.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(zipSync(files))
+  });
+  await dialog.getByRole("combobox").selectOption({ label: "Selected" });
+  await dialog.getByRole("button", { name: "Добавить листы" }).click();
+  await expect(page.getByTestId("sheet-tab")).toHaveCount(2);
+  await expect(page.locator('[data-cell="B2"]')).toHaveText("42");
+});
+
+test("import a single non-budget sheet from the budget dialog", async ({page}) => {
+  await seedExampleData(page);
+  await openSettled(page, "/sheet");
+  await page.getByRole("button", {name: "Перенести суммы в бюджет"}).click();
+  const dialog = page.getByTestId("sheet-import");
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "single.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(buildXlsx([{name: "Single", rows: [["Name","Amount"],["ABC",123]]}]))
+  });
+  await dialog.getByTestId("workbook-import-run").click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("sheet-tab").filter({hasText: "Single"})).toHaveCount(1);
+});

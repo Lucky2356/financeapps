@@ -18,12 +18,15 @@ export function parseImportedAmount(raw: unknown) {
   // «1,234.56», «-1 234.56 ₽». Замена первой запятой годилась только для первого;
   // остальные становились NaN, и строка молча выпадала. Поэтому: выбросить всё,
   // кроме цифр и разделителей, а потом решить, какой разделитель десятичный.
-  const text = String(raw ?? "");
+  const source = String(raw ?? "");
   // Бухгалтерская запись «(1 200,00)» — это минус: так расход пишут выгрузки
   // из 1С и Excel. Скобки вычищались вместе с прочим мусором, и списание
   // превращалось в доход на ту же сумму.
-  if (text.length > 200 || /[%‰]/.test(text)) return null;
-  const mantissa = text.replace(/(\d)[eE][+-]?\d+(?=\s*(?:[a-zа-яё₽$€.]*)\s*$)/i, "$1");
+  if (source.length > 200 || /[%‰]/.test(source)) return null;
+  // The dot in a leading currency abbreviation is punctuation, not the
+  // decimal point in a fractional amount such as "(.50)".
+  const text = source.replace(/^([\s(+‐-―−-]*)(?:руб|р)\.\s*/iu, "$1");
+  const mantissa = text.replace(/(\d)[eE][+-]?\d+(?=\D*$)/, "$1");
   if (/\d[\s.,]*[^\d\s.,][\s\S]*\d/.test(mantissa)) return null;
   const parenthesised = /\([^()]*\d[^()]*\)/.test(text);
   // A debit suffix may be attached to a digit. Do not match the end of a word.
@@ -41,12 +44,15 @@ export function parseImportedAmount(raw: unknown) {
     .replace(/[‐-―−]/g, "-");
   // «1.2E+3» — так Excel пишет большие и очень малые числа. Буква и плюс
   // вычищались как мусор, и выходило 1,23.
-  const exponent = /^([-+]?\d+(?:[.,]\d+)?[eE][-+]?\d+)[^\d]*$/.exec(compact);
+  const exponent = /^([^\d.,]*)(\d+(?:[.,]\d+)?[eE][-+]?\d+)([^\d]*)$/.exec(compact);
   if (exponent) {
-    const value = Number(exponent[1].replace(",", "."));
+    const value = Number(exponent[2].replace(",", "."));
     if (!Number.isFinite(value)) return null;
-    return parenthesised || debit ? -Math.abs(value) : value;
+    return parenthesised || debit || exponent[1].includes("-") || exponent[3].includes("-")
+      ? -value : value;
   }
+  // Never strip a remaining exponent marker and concatenate its digits.
+  if (/\d[eE][+-]?\d/.test(compact)) return null;
   const cleaned = compact.replace(/[^\d.,-]/g, "");
   if (!/\d/.test(cleaned)) return null;
 

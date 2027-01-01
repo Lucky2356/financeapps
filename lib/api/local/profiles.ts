@@ -19,6 +19,12 @@ import { SAMPLE_PROFILE_ID, type ProfileList, type UserProfile } from "@/types/p
 export const LEGACY_STATE_KEY = "localFinanceState";
 export const PROFILE_LIST_KEY = "profileList";
 
+export class MissingBookError extends Error {
+  constructor() {
+    super(apiText("api.data.unreadable"));
+  }
+}
+
 export function profileStateKey(profileId: string): string {
   return `localFinanceState_${profileId}`;
 }
@@ -61,6 +67,11 @@ export async function profileList(ctx: StoreContext): Promise<ProfileList> {
     ctx.invalidateStateCache();
   }
 
+  // Only a genuinely new installation may create the first empty book.
+  // Existing profiles must never silently become empty after losing a key.
+  if (!legacy && !(await ctx.storage.keys()).includes(profileStateKey(defaultProfile.id))) {
+    await ctx.storage.setItem(profileStateKey(defaultProfile.id), createInitialState());
+  }
   await ctx.storage.setItem(PROFILE_LIST_KEY, list);
   return list;
 }
@@ -78,8 +89,8 @@ export async function createProfile(
     createdAt: new Date().toISOString()
   };
   list.profiles.push(profile);
-  await ctx.storage.setItem(PROFILE_LIST_KEY, list);
   await ctx.storage.setItem(profileStateKey(profile.id), createInitialState());
+  await ctx.storage.setItem(PROFILE_LIST_KEY, list);
   return profile;
 }
 

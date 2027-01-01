@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { subscribeUnread, unreadAlerts } from "@/lib/bank/unread";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/context";
@@ -8,6 +10,7 @@ import { BANK_EVENT, BANK_SUGGESTIONS_KEY, parseStored } from "@/lib/bank/sugges
 import { LOLI_PREFIX } from "@/lib/loli/inbox";
 import {
   BANK_CONFIG_EVENT,
+  acknowledgeBankNotifications,
   BANK_SOURCES_KEY,
   openBankAccess,
   syncBankNotifications,
@@ -19,6 +22,8 @@ import { flushExtras } from "@/lib/storage/private-extras";
 export function BankSources({ status, enabled }: { status: BankStatus | null; enabled: boolean }) {
   const { t, locale } = useI18n();
   const en = locale === "en";
+  const hidden = useAmountsHidden();
+  const unread = useSyncExternalStore(subscribeUnread, () => unreadAlerts(currentWho()), () => unreadAlerts(""));
   const [selected, setSelected] = useState(() => (readMine(BANK_SOURCES_KEY) ?? "").split(",").filter(Boolean));
   const [busy, setBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -71,6 +76,34 @@ export function BankSources({ status, enabled }: { status: BankStatus | null; en
           (en ? "Notification service connected." : "Служба уведомлений подключена.")}
       </p>
       {status?.full && <p role="alert">{en ? "Inbox reached capacity. Check the statement for missed payments." : "Очередь заполнялась до предела. Сверьте пропущенные операции с выпиской."}</p>}
+      {unread.length > 0 && (
+        <details className="rounded-lg border p-3">
+          <summary className="cursor-pointer font-medium">
+            {en ? "Unrecognized alerts" : "Нераспознанные уведомления"} · {unread.length}
+          </summary>
+          <p className="my-2 text-muted-foreground">
+            {en ? "Check your bank statement. No transactions were added. Encrypted alerts are kept for up to 14 days."
+              : "Сверьте время с выпиской банка. Эти операции не записаны. Зашифрованные уведомления хранятся до 14 дней."}
+          </p>
+          {!hidden && <ul className="max-h-64 overflow-auto">
+            {unread.map(item => <li key={item.receipt} className="flex flex-wrap items-center justify-between gap-2">
+              <span>{new Date(item.at).toLocaleString(en ? "en-GB" : "ru-RU")}</span>
+              <Button type="button" className="min-h-11" variant="outline" disabled={busy}
+                onClick={async () => {
+                  const owner = currentWho();
+                  if (!unreadAlerts(owner).includes(item)) return;
+                  setBusy(true);
+                  try {
+                    await acknowledgeBankNotifications(owner, [item]);
+                    if (owner === currentWho()) window.dispatchEvent(new Event(BANK_CONFIG_EVENT));
+                  } catch { failed(); } finally { setBusy(false); }
+                }}>
+                {en ? "Checked · dismiss" : "Сверено · убрать"}
+              </Button>
+            </li>)}
+          </ul>}
+        </details>
+      )}
       {status?.granted && <fieldset className="space-y-1">
         <legend className="font-medium">{en ? "Trusted apps" : "Доверенные приложения"}</legend>
         <p className="text-muted-foreground">{en ? "After the next bank alert, select its package here. Only future alerts from checked apps will be saved. Check the package with your bank." : "После уведомления банка выберите здесь его приложение. Сверьте имя пакета с данными банка. Сохранятся только следующие уведомления от отмеченных приложений."}</p>

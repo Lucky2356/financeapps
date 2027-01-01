@@ -14,13 +14,16 @@ import { mergeRecords, sameName } from "@/lib/api/local/merge-records";
 import {
   DEFAULT_PROFILE,
   getActiveProfileId,
+  MissingBookError,
   PROFILE_LIST_KEY,
   profileList,
   profileStateKey
 } from "@/lib/api/local/profiles";
 import { localStateSchema } from "@/lib/api/local/schemas";
 import { quotedRate, type Conversion, type MergeApproval } from "@/lib/backup/merge-currency";
-import { backupDocument, rebaseAmounts } from "@/lib/api/local/settings";
+import { ARCHIVE_ARRAYS, backupDocument, rebaseAmounts } from "@/lib/api/local/settings";
+import { transferKeyOf } from "@/lib/transactions/transfers";
+import { exchange } from "@/lib/transactions/fx";
 import { type LocalState, migrateLocalState } from "@/lib/api/local/state";
 import type { StoreContext } from "@/lib/api/local/store-context";
 import { apiText } from "@/lib/i18n/api-text";
@@ -33,9 +36,16 @@ import type { ProfileList, UserProfile } from "@/types/profiles";
 type Receipt = { id: string; photo: StoredPhoto };
 export type BackupDocument = Awaited<ReturnType<typeof backupDocument>> & { receipts?: Receipt[] };
 
+function exportedSince(document: unknown, patch: number) {
+  if ((document as { archiveVersion?: unknown }).archiveVersion === 1) return true;
+  const version = (document as { appVersion?: unknown }).appVersion;
+  if (typeof version !== "string") return false;
+  const [major, minor, revision] = version.split(".").map(Number);
+  return major > 2 || (major === 2 && (minor > 19 || (minor === 19 && revision >= patch)));
+}
+
 function readReceipts(document: unknown, book: LocalState): Receipt[] {
-  const receipts = (document as { receipts?: unknown }).receipts;
-  if (receipts === undefined) return [];
+  const { receipts = [] } = document as { receipts?: unknown };
   if (!Array.isArray(receipts)) throw new Error(apiText("api.backup.notBackup"));
   const ids = new Set(book.transactions.filter(row => row.photo === "synced").map(row => row.id));
   for (const entry of receipts) {
@@ -45,6 +55,8 @@ function readReceipts(document: unknown, book: LocalState): Receipt[] {
       throw new Error(apiText("api.backup.notBackup"));
     }
   }
+  if (ids.size && (receipts.length || exportedSince(document, 16)))
+    throw new Error(apiText("api.backup.missingPhoto"));
   return receipts;
 }
 
@@ -101,7 +113,8 @@ export async function exportBackup(ctx: StoreContext, state: LocalState) {
   for (const row of state.transactions) {
     if (row.photo !== "synced") continue;
     const photo = await ctx.storage.getItem<StoredPhoto>(photoKey(row.id, "synced"));
-    if (isPhotoData(photo)) receipts.push({ id: row.id, photo });
+    if (!isPhotoData(photo)) throw new Error(apiText("api.backup.missingPhoto"));
+    receipts.push({ id: row.id, photo });
   }
   return { ...payload, ...(receipts.length ? { receipts } : {}) };
 }
@@ -125,8 +138,11 @@ export async function restoreBackup(ctx: StoreContext, body: unknown) {
   // empty one. Writing that over the key set on THIS machine would quietly
   // switch the AI features off on every restore, and the owner would go
   // looking for the fault in the wrong place. The machine keeps its own.
-  const current = await ctx.state();
-  restored.aiApiKey = restored.aiProvider === current.aiProvider ? current.aiApiKey ?? "" : "";
+  const current = await ctx.state().catch(error => {
+    if (error instanceof MissingBookError) return null;
+    throw error;
+  });
+  restored.aiApiKey = current && restored.aiProvider === current.aiProvider ? current.aiApiKey ?? "" : "";
 
   // С новой отметкой, как и «Вернуть» местную копию (restoreLocalCopy):
   // восстановление — это правка, сделанная СЕЙЧАС. С отметками из файла
@@ -391,10 +407,9 @@ export async function exportAllProfiles(ctx: StoreContext): Promise<ProfilesBack
   ];
   const profiles: ProfilesBackup["profiles"] = [];
   for (const profile of ordered) {
-    const state =
-      profile.id === list.activeProfileId
-        ? await ctx.state(false)
-        : await readProfileState(ctx, profile);
+    // A cached book can outlive its storage entry. Check every profile on disk
+    // before allowing an automatic backup to rotate the previous generation.
+    const state = await readProfileState(ctx, profile);
     if (!state) throw new Error(apiText("api.profile.unreadable", { name: profile.name }));
     profiles.push({ profile: { ...profile }, backup: await exportBackup(ctx, state) });
   }
@@ -484,9 +499,15 @@ export function readableState(raw: unknown) {
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Record<string, unknown>;
   if (!["transactions", "accounts", "categories"].every(key => Array.isArray(source[key]))) return null;
-  if (source.schemaVersion === LATEST_LOCAL_STATE_VERSION &&
-      (!["liabilities", "goals", "budgets", "recurringTransactions", "plans"].every(key => Array.isArray(source[key])) ||
-       !source.investments)) return null;
+  if (source.schemaVersion === LATEST_LOCAL_STATE_VERSION) {
+    const investments = source.investments as Record<string, unknown> | undefined;
+    if (!["liabilities", "goals", "budgets", "recurringTransactions", "plans", "rules", "netWorthSnapshots",
+      "realizedInvestmentEvents", "marketAlerts", "expectedDividends", "targetAllocations", "planNotes"]
+      .every(key => Array.isArray(source[key])) || !source.currencyRates || !source.currency ||
+      !Array.isArray(investments?.portfolio) || !Array.isArray(investments.watchlist)) return null;
+    if (exportedSince(source, 18) &&
+      (!ARCHIVE_ARRAYS.every(key => Array.isArray(source[key])) || !Array.isArray(investments.purchaseDebits))) return null;
+  }
   let parsed = localStateSchema.safeParse(raw);
   if (!parsed.success && parsed.error.issues.every(issue => issue.code === "too_big" &&
       issue.path[0] === "transactions" && issue.path[2] === "tags" && issue.path.length === 4)) {
@@ -501,7 +522,7 @@ export function readableState(raw: unknown) {
   }
   if (!parsed.success) return null;
   const state = parsed.data;
-  const accounts = new Set(state.accounts.map(account => account.id));
+  const accounts = new Map(state.accounts.map(account => [account.id, account.currency]));
   const categories = new Set(state.categories.map(category => category.id));
   for (const [field] of STAMPED) {
     const rows = (state as Record<string, unknown>)[field];
@@ -523,11 +544,12 @@ export function readableState(raw: unknown) {
   for (const row of state.transactions) {
     if (!accounts.has(row.account.id) || !categories.has(row.category.id)) return null;
     if (row.liabilityId && !liabilities.has(row.liabilityId)) return null;
-    if (row.transferId) {
+    const transferId = transferKeyOf(row);
+    if (transferId) {
       if (row.splitGroupId || row.liabilityId) return null;
-      const pair = transfers.get(row.transferId) ?? [];
+      const pair = transfers.get(transferId) ?? [];
       pair.push(row);
-      transfers.set(row.transferId, pair);
+      transfers.set(transferId, pair);
     }
     if (row.splitGroupId) splits.set(row.splitGroupId, (splits.get(row.splitGroupId) ?? 0) + 1);
   }
@@ -535,6 +557,24 @@ export function readableState(raw: unknown) {
   for (const pair of transfers.values()) {
     if (pair.length !== 2 || pair[0].type === pair[1].type || pair[0].account.id === pair[1].account.id)
       return null;
+    const [debit, credit] = pair[0].type === "EXPENSE" ? pair : [pair[1], pair[0]];
+    const from = accounts.get(debit.account.id)!;
+    const to = accounts.get(credit.account.id)!;
+    if (from === to) {
+      if (debit.amount !== credit.amount) return null;
+      continue;
+    }
+    // Old currency transfers lack a recorded rate. Today's quote must never
+    // invalidate a historical booking. Either leg may have been edited last.
+    const rate = debit.transferRate;
+    if (rate !== credit.transferRate) return null;
+    if (rate === undefined) continue;
+    const reverse = from === "RUB" || to === "RUB" ? rate : 1 / rate;
+    if (exchange(debit.amount, from, to, rate) === credit.amount ||
+        exchange(credit.amount, to, from, reverse) === debit.amount) continue;
+    // A user-specified target rounds the amount to send UP to the next cent.
+    const needed = to === "RUB" ? credit.amount / rate : credit.amount * reverse;
+    if (Math.ceil(needed * 100 - 1e-6) / 100 !== debit.amount) return null;
   }
   return state;
 }

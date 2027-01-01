@@ -27,7 +27,6 @@ import android.util.Base64
 import android.webkit.WebView
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -211,30 +210,20 @@ class InstallerPlugin(private val activity: Activity) : Plugin(activity) {
   // Расписание и цифру для виджета готовит страница; здесь — только отдать их
   // Android (Reminders.kt, SpendWidget.kt).
 
-  private var askedNotifications = false
-
   @Command
   fun notifyPermission(invoke: Invoke) {
-    val answer = JSObject()
-    val channelEnabled = Build.VERSION.SDK_INT < 26 ||
-      (activity.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
-        .getNotificationChannel("reminders")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
-    val enabled = channelEnabled && NotificationManagerCompat.from(activity).areNotificationsEnabled()
-    if (!enabled && !askedNotifications && Build.VERSION.SDK_INT >= 33 &&
-      ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) !=
-        PackageManager.PERMISSION_GRANTED
-    ) {
-      // Системный вопрос «Разрешить уведомления?». Ответ придёт позже —
-      // страница спросит ещё раз при следующем запуске.
-      askedNotifications = true
-      ActivityCompat.requestPermissions(
-        activity,
-        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-        7301
-      )
+    activity.runOnUiThread {
+      fun finish(allowed: Boolean) {
+        val channelEnabled = Build.VERSION.SDK_INT < 26 ||
+          (activity.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
+            .getNotificationChannel("reminders")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+        val answer = JSObject()
+        answer.put("granted", allowed && channelEnabled && NotificationManagerCompat.from(activity).areNotificationsEnabled())
+        invoke.resolve(answer)
+      }
+      val host = activity as? MainActivity
+      if (host == null) finish(false) else host.allowNotifications(::finish)
     }
-    answer.put("granted", enabled)
-    invoke.resolve(answer)
   }
 
   @Command

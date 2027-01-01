@@ -196,6 +196,7 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
   const states: Record<string, unknown> = {};
   for (const id of ids) {
     const existing = await ctx.storage.getItem<unknown>(profileStateKey(id));
+    if (!existing && list.profiles.some(p => p.id === id)) throw new Error(apiText("api.copy.partlyUnreadable"));
     states[id] = existing ?? createInitialState();
   }
   const previous = await beforeClearCopy(ctx);
@@ -333,7 +334,8 @@ export async function takeLocalCopy(
   for (const id of ids) {
     const existing = await ctx.storage.getItem<unknown>(profileStateKey(id));
     if (!existing && !list.profiles.some(p => p.id === id)) continue;
-    states[id] = existing ?? createInitialState();
+    if (!existing) throw new Error(apiText("api.copy.partlyUnreadable"));
+    states[id] = existing;
     const rows = (states[id] as { transactions?: unknown }).transactions;
     if (Array.isArray(rows)) operations += rows.length;
   }

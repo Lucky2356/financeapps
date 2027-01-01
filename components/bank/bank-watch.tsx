@@ -24,6 +24,7 @@ import { acknowledgeBankNotifications, BANK_CONFIG_EVENT, BANK_SOURCES_KEY, sync
 import { isAndroidShell } from "@/lib/platform/device";
 import { currentWho, readMine, writeMine } from "@/lib/storage/mine";
 import { flushExtras } from "@/lib/storage/private-extras";
+import { publishUnread, unreadAlerts } from "@/lib/bank/unread";
 
 export function BankWatch() {
   useEffect(() => {
@@ -36,12 +37,17 @@ export function BankWatch() {
       const enabled = readMine(BANK_ENABLED_KEY) === "1";
       const active = () => revision === ticket && owner === currentWho() && readMine(BANK_ENABLED_KEY) === "1";
       const sources = readMine(BANK_SOURCES_KEY) ?? "";
+      if (!enabled) publishUnread(owner, []);
       const items = await syncBankNotifications(owner, enabled, false, sources);
       if (!enabled || !active()) return;
       const now = Date.now();
       const raw = readMine(BANK_SUGGESTIONS_KEY);
       const stored = parseStored(raw);
-      const parsed = items.map(item => ({ item, row: parseBankNotification(item) }));
+      const parsed = items.map(item => {
+        let unknown = false;
+        const row = parseBankNotification(item, () => { unknown = true; });
+        return { item, row, unknown };
+      });
       const fresh = parsed.map(pair => pair.row).filter((row): row is BankSuggestion => row !== null);
       const handled = parseHandled(readMine(BANK_HANDLED_KEY));
       const merged = mergeSuggestions(stored, fresh, now, handled);
@@ -53,11 +59,21 @@ export function BankWatch() {
         if (raw !== next) window.dispatchEvent(new Event(BANK_EVENT));
       }
       const accepted = new Set([...handled, ...merged.map(row => row.id)]);
-      const ack = parsed.filter(({ row }) => !row || accepted.has(row.id) || row.at < now - 14 * 86400000).map(pair => pair.item);
-      if (ack.length < items.length && !full) {
+      const cutoff = now - 14 * 86400000;
+      const unread = parsed.filter(pair => pair.unknown && pair.item.at >= cutoff).map(pair => pair.item);
+      if (unread.length && !unreadAlerts(owner).length) {
+        toast.warning(getClientLocale() === "en"
+          ? "Some alerts were not recognized. Check your statement and review bank notifications in Settings."
+          : "Часть уведомлений не распознана. Сверьте выписку и проверьте уведомления банка в настройках.");
+      }
+      publishUnread(owner, unread);
+      const ack = parsed.filter(({ item, row, unknown }) =>
+        item.at < cutoff || (!unknown && (!row || accepted.has(row.id)))).map(pair => pair.item);
+      const overflow = ack.length + unread.length < items.length;
+      if (overflow && !full) {
         toast.warning(getClientLocale() === "en" ? "Review the pending bank suggestions to load the next batch." : "Разберите предложения банка, чтобы загрузить следующие.");
       }
-      full = ack.length < items.length;
+      full = overflow;
       if (ack.length) await acknowledgeBankNotifications(owner, ack);
       warned = false;
     }
@@ -77,6 +93,7 @@ export function BankWatch() {
     window.addEventListener(BANK_CONFIG_EVENT, look);
     return () => {
       revision++;
+      publishUnread("", []);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", again);
       window.removeEventListener(BANK_CONFIG_EVENT, look);

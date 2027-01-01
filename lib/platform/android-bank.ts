@@ -63,7 +63,7 @@ export async function syncBankNotifications(owner: string, enabled: boolean, cle
   }
 }
 
-export async function acknowledgeBankNotifications(owner: string, items: readonly InboxItem[]) {
+export async function acknowledgeBankNotifications(owner: string, items: readonly Pick<InboxItem, "receipt">[]) {
   const answer = await call("bank_ack", { owner, receipts: items.map(item => item.receipt).join(",") });
   if (answer === null) throw new Error("Bank receipt unavailable");
 }

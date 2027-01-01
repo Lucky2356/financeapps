@@ -57,14 +57,23 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sheets, setSheets] = useState<ExcelGrid[]>([]);
-  async function preview(file: File) {
+  const [book, setBook] = useState<{ file: File; names: string[] } | null>(null);
+  async function preview(file: File, selected?: number) {
     setBusy(true);
     setSheets([]);
     setError("");
     try {
       if (file.size > 16 * 1024 * 1024) throw new Error("limit");
-      const { readExcelGrid } = await import("@/lib/sheet/excel-grid");
-      setSheets(readExcelGrid(await file.arrayBuffer()));
+      const { excelDirectory, readExcelGrid } = await import("@/lib/sheet/excel-grid");
+      const bytes = await file.arrayBuffer();
+      if (selected === undefined) {
+        const names = excelDirectory(bytes).map(sheet => sheet.name);
+        if (names.length > 1) {
+          setBook({ file, names });
+          return;
+        }
+      }
+      setSheets(readExcelGrid(bytes, selected === -1 ? undefined : selected));
     } catch (reason) {
       const msg = reason instanceof Error ? reason.message : "";
       if (msg.startsWith("cycle:")) {
@@ -91,6 +100,7 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
         sheets: sheets.map(({ name, kind, grid }) => ({ name, kind, grid }))
       });
       setOpen(false);
+      setBook(null);
       setSheets([]);
       onImported(result.created[0].id);
     } catch (reason) {
@@ -110,6 +120,7 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
         onOpenChange={(v) => {
           if (!busy) {
             setOpen(v);
+            setBook(null);
             setSheets([]);
             setError("");
           }
@@ -128,13 +139,22 @@ export function OpenExcel({ onImported }: { onImported: (id: string) => void }) 
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) void preview(file);
+              if (file) { setBook(null); void preview(file); }
             }}
           />
           <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={busy}>
             <FileUp className="size-4" />
             {t(busy ? "loading.generic" : "wb.choose")}
           </Button>
+          {book && <label className="grid min-w-0 gap-2 text-sm">
+            {locale === "en" ? "Select worksheets" : "Выберите листы"}
+            <select className="h-11 w-full min-w-0 rounded-md border bg-background px-2 text-foreground"
+              disabled={busy} defaultValue="" onChange={event => void preview(book.file, Number(event.target.value))}>
+              <option value="" disabled>{locale === "en" ? "Choose a sheet" : "Выберите лист"}</option>
+              {book.names.map((name, i) => <option key={i} value={i}>{name}</option>)}
+              <option value="-1">{locale === "en" ? "All visible sheets" : "Все видимые листы"}</option>
+            </select>
+          </label>}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}

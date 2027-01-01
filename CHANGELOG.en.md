@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.18] — 2027-01-02
+
+Pre-release for testing synchronization, recovery and imports.
+
+### Fixed
+- **Sync.** Conflicting changes to a split purchase no longer combine unrelated amounts.
+- **Backups.** Added checks for missing holdings, books, receipt photos and inconsistent transfers.
+- **Bank notifications.** Revised detection of purchases, bonuses, future payments and refunds.
+- **Excel and CSV.** Choose a worksheet before loading its cells. Improved amount parsing and mobile fill-down.
+- **Android.** The app waits for the notification permission decision before updating reminders.
+
 ## [2.19.17] — 2027-01-01
 
 Pre-release for testing data recovery, transfers and Android notifications.

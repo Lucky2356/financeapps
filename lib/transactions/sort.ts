@@ -69,7 +69,11 @@ export function transactionWindow<T extends Sortable>(sort: TxSort, end: number)
     },
     page(start: number, limit: number) {
       if (end > 200) ranked.sort((a, b) => compare(sort, a, b));
-      return ranked.slice(start, start + limit).map((entry) => entry.row);
+      // Avoid copying all ranking entries into an intermediate array for exports.
+      const stop = Math.min(ranked.length, start + limit);
+      const page = new Array<T>(Math.max(0, stop - start));
+      for (let i = start; i < stop; i++) page[i - start] = ranked[i].row;
+      return page;
     }
   };
 }

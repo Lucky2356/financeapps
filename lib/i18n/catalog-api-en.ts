@@ -131,6 +131,7 @@ export const en: Messages = {
   "api.sheets.mainUndeletable": "The main sheet can't be deleted — but it can be cleared.",
   "api.sheets.unknownAction": "Unknown sheets action: {action}",
   // Данные, профили, копии
+  "api.backup.missingPhoto": "A receipt photo is missing. Wait for sync or reattach the photo and try again.",
   "api.backup.notBackup":
     "This file doesn't look like an app backup — choose a file saved with “Download a copy”.",
   "api.backup.newerVersion":

@@ -338,7 +338,7 @@ export function SheetImportDialog({
           </div>
         </div>
 
-        {sheets.length > 1 ? (
+        {sheets.length > 1 || wholeBook[0]?.kind === "free" ? (
           <div className="space-y-2 rounded-lg border p-3" data-testid="workbook-import">
             <p className="text-sm font-medium">
               {t("wb.importAllTitle", { count: sheets.length })}
@@ -382,7 +382,7 @@ export function SheetImportDialog({
           </div>
         ) : null}
 
-        {!plan ? (
+        {wholeBook.length === 1 && wholeBook[0].kind === "free" ? null : !plan ? (
           <p className="text-sm text-muted-foreground">{words.importNothing}</p>
         ) : (
           <div className="space-y-3">
@@ -563,9 +563,9 @@ export function SheetImportDialog({
           <Button type="button" variant="outline" onClick={closeImport}>
             {words.cancel}
           </Button>
-          <Button type="button" disabled={!payload || busy} onClick={() => void run()}>
+          {!(wholeBook.length === 1 && wholeBook[0].kind === "free") && <Button type="button" disabled={!payload || busy} onClick={() => void run()}>
             {words.importGo}
-          </Button>
+          </Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

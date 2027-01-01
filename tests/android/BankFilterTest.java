@@ -3,6 +3,15 @@ package ru.lucky2356.financeapps;
 /** Standalone JVM test of the actual Android listener filter, using synthetic data only. */
 public final class BankFilterTest {
     public static void main(String[] args) {
+        java.util.Set<String> groupKeys = new java.util.HashSet<>();
+        BankFilter.Occurrences group = new BankFilter.Occurrences();
+        BankFilter.Occurrences repeated = new BankFilter.Occurrences();
+        for (int i = 0; i < 250; i++) {
+            String line = "Покупка 350 ₽";
+            String id = group.key("group", 1, line);
+            if (!groupKeys.add(id) || !id.equals(repeated.key("group", 1, line)))
+                throw new AssertionError("Long group " + i);
+        }
         java.util.Set<String> allowed = java.util.Collections.singleton("test.bank");
         String body = "Покупка 10:00:00-1 000 ₽";
         if (!BankFilter.trusted(allowed, "test.bank") || !BankFilter.accept("Bank", body) ||

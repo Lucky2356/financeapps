@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.19.18",
+    "date": "2027-01-02",
+    "summary": "Pre-release for testing synchronization, recovery and imports.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "Conflicting changes to a split purchase no longer combine unrelated amounts."
+          },
+          {
+            "lead": "Backups.",
+            "text": "Added checks for missing holdings, books, receipt photos and inconsistent transfers."
+          },
+          {
+            "lead": "Bank notifications.",
+            "text": "Revised detection of purchases, bonuses, future payments and refunds."
+          },
+          {
+            "lead": "Excel and CSV.",
+            "text": "Choose a worksheet before loading its cells. Improved amount parsing and mobile fill-down."
+          },
+          {
+            "lead": "Android.",
+            "text": "The app waits for the notification permission decision before updating reminders."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.17",
     "date": "2027-01-01",
     "summary": "Pre-release for testing data recovery, transfers and Android notifications.",
@@ -389,31 +422,6 @@
           {
             "lead": "Totals and search.",
             "text": "Prevented rounding drift in large ledgers, balance histories, budgets and analytics. Search now respects the exact boundaries of amounts entered in fractional thousands."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.19.3",
-    "date": "2026-12-27",
-    "summary": "Transaction filters, notifications and larger text.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Transactions.",
-            "text": "Selecting 20, 50 or 100 rows takes effect immediately on desktop. The category menu follows the field and wraps long names. On phones the Apply button no longer covers the controls."
-          },
-          {
-            "lead": "Notifications.",
-            "text": "A 48 × 48 close target sits inside the card below the phone status bar."
-          },
-          {
-            "lead": "Larger text.",
-            "text": "Improved deduction and budget inputs, account and category actions, comparison dates, forecast filters and backup settings on narrow screens."
           }
         ]
       }

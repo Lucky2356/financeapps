@@ -135,6 +135,7 @@ export const ru: Messages = {
   "api.sheets.mainUndeletable": "Главную таблицу удалить нельзя — её можно очистить.",
   "api.sheets.unknownAction": "Неизвестное действие с листами: {action}",
   // Данные, профили, копии
+  "api.backup.missingPhoto": "Не найдено фото чека. Дождитесь синхронизации или прикрепите фото заново и повторите попытку.",
   "api.backup.notBackup":
     "Файл не похож на резервную копию приложения — выберите файл, сохранённый кнопкой «Скачать backup».",
   "api.backup.newerVersion":

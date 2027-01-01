@@ -9,6 +9,14 @@ import { ratesOf } from "@/lib/api/local/money";
 import { apiText } from "@/lib/i18n/api-text";
 import { roundMoney } from "@/lib/utils";
 
+// Older books omitted optional empty sections. New portable archives always
+// write them so that an absent array can be distinguished from an empty one.
+export const ARCHIVE_ARRAYS = [
+  "deletions", "portfolioSnapshots", "goalMovements", "members", "familySettlements",
+  "sheetColumns", "sheetCells", "sheetTargets", "sheetMonths", "sheets", "freeCells",
+  "cashbackRules", "trips", "deductionYears", "planMonths", "importBatches"
+] as const satisfies readonly (keyof LocalState)[];
+
 /**
  * The exported document, plus the version of the app that wrote it.
  *
@@ -22,7 +30,7 @@ import { roundMoney } from "@/lib/utils";
  */
 export async function backupDocument(
   state: LocalState
-): Promise<LocalState & { appVersion: string }> {
+): Promise<LocalState & { appVersion: string; archiveVersion: 1 }> {
   // The AI provider key is a secret and does NOT travel with the data. A copy
   // is written to a cloud folder on a schedule and moved between devices by
   // whatever is at hand — a cable, a messenger — and a key that rides along
@@ -30,8 +38,10 @@ export async function backupDocument(
   // needs restored: it belongs to the machine, not to the ledger.
   return {
     ...state,
+    ...Object.fromEntries(ARCHIVE_ARRAYS.map(key => [key, state[key] ?? []])),
     aiApiKey: "",
     appVersion: APP_VERSION,
+    archiveVersion: 1,
     accounts: state.accounts.map((account) => ({ ...account })),
     categories: state.categories.map((category) => ({ ...category })),
     transactions: state.transactions.map((transaction) => ({ ...transaction })),
@@ -45,7 +55,7 @@ export async function backupDocument(
     // и без связи с биржей кнопка висела по полминуты, ничего не говоря.
     // Котировки в копии не нужны: после восстановления их освежит первое же
     // открытие «Инвестиций».
-    investments: structuredClone(state.investments),
+    investments: structuredClone({ ...state.investments, purchaseDebits: state.investments.purchaseDebits ?? [] }),
     importBatches: [...(state.importBatches ?? [])]
   };
 }

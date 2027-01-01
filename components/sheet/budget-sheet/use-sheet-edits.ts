@@ -182,14 +182,16 @@ export function useSheetEdits({
     if (await save(changes)) toast.success(format(words.pasted, { cells: count(changes.length, "cells") }));
   }
 
-  function fillDown(position: Position) {
+  async function fillDown(position: Position, draft?: string) {
     const column = columnAt(position.col);
-    if (!column) return;
-    const input = inputAt(position);
+    if (!column) return false;
+    const input = draft ?? inputAt(position);
     const changes = computed.rows
-      .slice(position.row + 1)
+      .slice(position.row + (draft === undefined ? 1 : 0))
       .map((row) => ({ month: row.month, columnId: column.id, input }));
-    void save(changes).then(saved => saved && toast.success(words.filled));
+    const saved = await save(changes);
+    if (saved) toast.success(words.filled);
+    return saved;
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {

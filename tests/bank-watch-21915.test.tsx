@@ -3,6 +3,7 @@ import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { BankWatch } from "@/components/bank/bank-watch";
 import { BANK_CONFIG_EVENT } from "@/lib/platform/android-bank";
+import { unreadAlerts } from "@/lib/bank/unread";
 
 const { state, invoke, write, flush } = vi.hoisted(() => ({
   state: { owner: "", enabled: true, sources: "" }, invoke: vi.fn(), write: vi.fn(), flush: vi.fn()
@@ -91,4 +92,20 @@ it("preserves two equal lines from a selected source without duplicating a repla
   const saved = JSON.parse(write.mock.calls[0][1]);
   expect(saved).toHaveLength(2);
   for (const row of saved) expect(row).toMatchObject({ type: "EXPENSE", amount: 1000, review: true });
+});
+
+it("keeps unfamiliar formats encrypted and exposes no text in the review list", async () => {
+  state.sources = "test.bank";
+  const at = Date.now();
+  const items = ["Покупка 1 23 ₽", "Завтра автоплатёж 500 ₽", "Покупка 100 ₽. Код 1234", "Покупка 450 ₽"]
+    .map((text, i) => ({ owner: "a", receipt: "r" + i, at, title: "Банк", text,
+      package: "test.bank", app: "Bank", nativeKey: String(i) }));
+  invoke.mockResolvedValue({ items: JSON.stringify(items) });
+  const { unmount } = render(<BankWatch />);
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith(ack, { owner: "a", receipts: "r1,r2,r3" }));
+  expect(unreadAlerts("a")).toEqual([{ receipt: "r0", at }]);
+  expect(unreadAlerts("b")).toEqual([]);
+  expect(JSON.parse(write.mock.calls[0][1])).toHaveLength(1);
+  unmount();
+  expect(unreadAlerts("a")).toEqual([]);
 });

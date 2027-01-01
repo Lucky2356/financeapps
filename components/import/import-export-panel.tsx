@@ -245,6 +245,7 @@ export function ImportExportPanel({
       }
       const result = csv ? parts.join("\r\n") :
         '{"exportedAt":"' + new Date().toISOString() + '","transactions":[' + parts.join(",") + ']}';
+      parts.length = 0;
       await fileSystem.saveTextFile("transactions-export." + (csv ? "csv" : "json"), result,
         csv ? "text/csv;charset=utf-8" : "application/json;charset=utf-8");
     } catch (error) {

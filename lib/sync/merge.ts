@@ -270,16 +270,31 @@ function accountId(row: Row) {
   return (row.account as { id?: string } | undefined)?.id;
 }
 
-function sameTransferLeg(a: Row, b: Row) {
+function samePosting(a: Row, b: Row) {
   return a.type === b.type && a.amount === b.amount &&
-    a.transferRate === b.transferRate && accountId(a) === accountId(b);
+    a.transferRate === b.transferRate && accountId(a) === accountId(b) &&
+    a.date === b.date && a.liabilityId === b.liabilityId && sameValue(a.original, b.original);
+}
+
+function validTransfer(a: Row, b: Row, currencies: Map<string, unknown> | null) {
+  const left = accountId(a), right = accountId(b);
+  if (!left || !right || left === right || a.splitGroupId || b.splitGroupId ||
+      a.liabilityId || b.liabilityId || a.transferRate !== b.transferRate) return false;
+  if (!((a.type === "EXPENSE" && b.type === "INCOME") ||
+    (b.type === "EXPENSE" && a.type === "INCOME"))) return false;
+  if (typeof a.amount !== "number" || typeof b.amount !== "number" ||
+      !Number.isFinite(a.amount) || !Number.isFinite(b.amount) || a.amount <= 0 || b.amount <= 0) return false;
+  if (!currencies) return true;
+  if (!currencies.has(left) || !currencies.has(right)) return false;
+  const currency = currencies.get(left);
+  return !currency || currency !== currencies.get(right) || Math.abs(a.amount - b.amount) < 0.005;
 }
 
 // A conflict picker operates on a single row. Never hand it a decision that
 // could delete one leg of a transfer or part of a receipt independently.
 function checkGroups(
   base: Map<string, Row>, mine: Map<string, Row>, theirs: Map<string, Row>,
-  merged: Map<string, Row>, conflicts: RowConflict[]
+  merged: Map<string, Row>, conflicts: RowConflict[], accounts: unknown
 ) {
   const groups = new Map<string, Set<string>>();
   for (const source of [base, mine, theirs]) {
@@ -291,12 +306,16 @@ function checkGroups(
       groups.set(group, ids);
     }
   }
+  if (!groups.size) return;
+  const currencies = Array.isArray(accounts)
+    ? new Map<string, unknown>(accounts.map(account => [account.id, account.currency]))
+    : null;
   const disputed = new Set(conflicts.filter(c => {
     if (c.collection !== "transactions") return false;
     if (!c.mine || !c.theirs) return true;
     const group = transactionGroup(c.mine);
     return group !== transactionGroup(c.theirs) ||
-      (group?.startsWith("transfer:") && !sameTransferLeg(c.mine, c.theirs));
+      (group !== null && !samePosting(c.mine, c.theirs));
   }).map(c => c.key));
   for (const [group, ids] of groups) {
     const members = [...ids].filter(id => {
@@ -308,14 +327,12 @@ function checkGroups(
       [mine, theirs].some(source => members.every(id => {
         const row = source.get(id);
         if (!row || transactionGroup(row) !== group) return false;
-        if (!transfer) return true;
-        // Do not mix the debit from one exchange rate with the credit from another.
-        return sameTransferLeg(row, merged.get(id)!);
+        // All monetary fields of a receipt or transfer must coexist on one
+        // device. Checking only the total allows accidental reallocations.
+        return samePosting(row, merged.get(id)!);
       }));
     const validPair = !transfer || (members.length === 2 &&
-      accountId(merged.get(members[0])!) !== accountId(merged.get(members[1])!) &&
-      members.some(id => merged.get(id)?.type === "INCOME") &&
-      members.some(id => merged.get(id)?.type === "EXPENSE"));
+      validTransfer(merged.get(members[0])!, merged.get(members[1])!, currencies));
     if (![...ids].some(id => disputed.has(id)) && (!members.length || (complete && validPair))) continue;
     throw new MergeBlockedError(getClientLocale() === "en"
       ? "Conflicting changes to a transfer or split purchase. Both copies kept. Restore the complete operation or delete it on both devices before retrying."
@@ -333,7 +350,8 @@ function mergeCollection(
   mineMarks: Map<string, Tombstone>,
   theirsMarks: Map<string, Tombstone>,
   conflicts: RowConflict[],
-  combine?: typeof combinePurchases
+  combine?: typeof combinePurchases,
+  accounts?: unknown
 ): Row[] {
   const baseRows = indexRows(base?.[collection], identify);
   const mineRows = indexRows(mine[collection], identify);
@@ -438,7 +456,7 @@ function mergeCollection(
     if (winner) merged.set(key, winner);
   }
 
-  if (collection === "transactions") checkGroups(baseRows, mineRows, theirsRows, merged, conflicts);
+  if (collection === "transactions") checkGroups(baseRows, mineRows, theirsRows, merged, conflicts, accounts);
   return inTheirOrder(merged, mineRows, theirsRows);
 }
 
@@ -522,7 +540,9 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
       theirs,
       mineMarks,
       theirsMarks,
-      conflicts
+      conflicts,
+      undefined,
+      state.accounts
     );
   }
 

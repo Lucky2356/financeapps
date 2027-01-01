@@ -34,7 +34,33 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  private val notificationWaiters = mutableListOf<(Boolean) -> Unit>()
+  private var notificationsAsked = false
+  private val notificationRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+    finishNotifications(it)
+  }
+
+  private fun finishNotifications(granted: Boolean) {
+    val callbacks = notificationWaiters.toList()
+    notificationWaiters.clear()
+    callbacks.forEach { it(granted) }
+  }
+
+  fun allowNotifications(done: (Boolean) -> Unit) {
+    if (isFinishing || isDestroyed) return done(false)
+    if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+      PackageManager.PERMISSION_GRANTED) return done(true)
+    if (notificationsAsked && notificationWaiters.isEmpty()) return done(false)
+    notificationWaiters.add(done)
+    if (notificationWaiters.size == 1) {
+      notificationsAsked = true
+      runCatching { notificationRequest.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        .onFailure { finishNotifications(false) }
+    }
+  }
+
   override fun onDestroy() {
+    finishNotifications(false)
     finishLanRequest(false)
     super.onDestroy()
   }

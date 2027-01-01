@@ -182,15 +182,34 @@ function operationDate(text: string, at: number) {
     date >= received ? dayOf(date.getTime()) : dayOf(at);
 }
 
-export function parseBankNotification(item: BankNotification): BankSuggestion | null {
+// A bank can append reward terms or a hypothetical refund to a posted charge.
+// Ignore that clause for amount and timing only. Refusals, credentials and
+// cancellations anywhere in the original message must still take precedence.
+const ANCILLARY = /(?:^|[\s.;,])(?:баллы(?![а-яё])|бонусы(?![а-яё])|(?:возможен|возможный|возможность|можно оформить|доступен) (?:частичн[а-яё]+ )?возврат|(?:possible|eligible for a) (?:partial )?refund)/i;
+const FUTURE = /(?:^|[^а-яё])(?:послезавтра|завтра|предстоящ[а-яё]*|спишем|спишется|спишутся|будет автоплат[её]ж)(?![а-яё])|\btomorrow\b/i;
+const ERROR = /(?:^|[^а-яё])(?:ошибк[аиу]|сбой|неуспех)(?![а-яё])|\b(?:error|failure)\b/i;
+function principalText(text: string) {
+  const suffix = text.search(ANCILLARY);
+  if (suffix < 0) return text;
+  const first = text.slice(0, suffix).trim();
+  return new RegExp(MONEY, "i").test(first) && EXPENSE.test(first) ? first : text;
+}
+
+export function parseBankNotification(item: BankNotification, onUnknown?: () => void): BankSuggestion | null {
   const parts = [item.title, item.text].map(v => v.replace(/\p{Cf}/gu, "").replace(/\s+/g, " ").trim()).filter(Boolean);
   const source = parts.join(". ");
-  const combined = parts.join(" ");
-  if (/аннулиров|подтвердить|(?:требуется|нужно|необходимо) подтверждение|через (?:\d+ )?(?:недел|месяц|день|дня|дней|час|минут)|\b(?:reversed|voided|scheduled|confirmation required)\b/i.test(combined)) return null;
-  if (bankSecret(combined) || /не (?:был[оаи]? )?(?:одобр|исполн|произвед|принят|разреш)|запрошен|в ожидании|на рассмотрении|на проверке|холд(?![а-яё])|зарезервир|напоминаем об? |поступят|поступит|оформлен[ао]? возврат|возврат.{0,50}оформлен|отложен|ожидание|authorization hold|on hold|not completed|not processed/i.test(combined)) return null;
+  const original = parts.join(" ");
+  const combined = principalText(original);
+  const ancillary = original !== combined;
+  if (bankSecret(original) || ERROR.test(original) || FUTURE.test(combined) ||
+      /аннулиров|подтвердить|\b(?:reversed|voided)\b/i.test(original) ||
+      (ancillary && /не (?:был[аио]? )?(?:списан|заверш|оплачен|провед|одобр|исполн)|холд(?![а-яё])|не удалось (?:списать|оплатить|провести)|not (?:completed|approved|processed)/i.test(original)) ||
+      (!ancillary && /(?:возможен|доступен|возможный) (?:частичн[а-яё]+ )?возврат|possible (?:partial )?refund/i.test(combined))) return null;
+  if (/(?:требуется|нужно|необходимо) подтверждение|через (?:\d+ )?(?:недел|месяц|день|дня|дней|час|минут)|\b(?:scheduled|confirmation required)\b/i.test(combined)) return null;
+  if (/не (?:был[оаи]? )?(?:одобр|исполн|произвед|принят|разреш)|запрошен|в ожидании|на рассмотрении|на проверке|холд(?![а-яё])|зарезервир|напоминаем об? |поступят|поступит|оформлен[ао]? возврат|возврат.{0,50}оформлен|отложен|ожидание|authorization hold|on hold|not completed|not processed/i.test(combined)) return null;
   if (!source || !Number.isFinite(new Date(item.at).getTime()) ||
-      SKIP.test(source.replace(EXTRA_FAILURE, "").replace(/если (?:вы )?не совершали/gi, "")) || NOT_SETTLED.test(source) ||
-      UNCONFIRMED.test(source) || OFFER.test(source)) return null;
+      SKIP.test(source.replace(EXTRA_FAILURE, "").replace(/если (?:вы )?не совершали/gi, "")) || NOT_SETTLED.test(combined) ||
+      UNCONFIRMED.test(combined) || OFFER.test(combined)) return null;
   // Точка между заголовком и телом нужна только для отображения и старого
   // ключа. В сообщении «Перевод» / «500 RUB. от Ивана» это одна фраза.
   // An attached short offset and a signed amount may look identical. Never
@@ -214,7 +233,13 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   // «Перевод 500р от Ивана» — деньги пришли, хотя слово «перевод» есть и у трат.
   const expense = EXPENSE.test(phrase) && !(transferIn && !SPENT.test(phrase));
   const income = INCOME.test(phrase) || transferIn;
-  if (!expense && !income) return null;
+  // Distinguish invalid or unwanted alerts from an unrecognized format.
+  // Only the latter should remain in the encrypted Android inbox for review.
+  function unknown(): null {
+    onUnknown?.();
+    return null;
+  }
+  if (!expense && !income) return unknown();
   // «Возврат покупки» — деньги назад. «Покупка ... возврат до 10%» — трата.
   const refund = phrase.search(REFUND);
   const returning = refund >= 0 && (!expense || refund < phrase.search(EXPENSE));
@@ -224,7 +249,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const safe = source.replace(PAN, digits => "*" + digits.replace(/\D/g, "").slice(-4));
   // Маскирование не должно превращать слишком длинную сумму в допустимые
   // последние четыре цифры. Считаем по исходнику, показываем безопасную копию.
-  const withoutDate = normalize(source);
+  const withoutDate = normalize(principalText(source));
   const withoutBalance = withoutDate.replace(BALANCE, " ");
   const amounts = [...withoutBalance.matchAll(AMOUNTS)];
   const principal = amounts.filter(m => !/(?:комиссия|сбор|бонусы|ндс|к[еэ]шб[еэ]к|cashback)\s*[:=]?\s*$/i.test(withoutBalance.slice(0, m.index)));
@@ -234,31 +259,32 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
     /(?:возврат|возвращено|refund)(?: на (?:карту|сч[её]т)(?: [*•]\d{4})?)?(?: на сумму)?\s*[:=]?\s*$/i.test(withoutBalance.slice(0, m.index)));
   const money = amounts.length > 1 ? partialRefund ?? principal[0] : amounts[0];
   if (partialRefund && amounts.length > 1) type = "INCOME";
-  if (!money || inPoints(money)) return null;
+  if (!money) return unknown();
+  if (inPoints(money)) return null;
   const prefix = withoutBalance.slice(0, money.index);
   if (/возврат до |возможен возврат|условия возврата/i.test(prefix)) return null;
-  if (/\d $/.test(prefix) && !CARD_AT_END.test(prefix.trimEnd())) return null;
+  if (/\d $/.test(prefix) && !CARD_AT_END.test(prefix.trimEnd())) return unknown();
   // Сумма в валюте, а в рублях указан только курс или комиссия.
   if (FOREIGN.test(prefix) && !/(?:списан[оы]?|зачислен[оы]?|эквивалент|итого)\s*[:=]?\s*[-+−]?\s*$/i.test(prefix)) return null;
   const cents = /^\s*(\d+)\s*коп(?:\.|ейк[аи]|еек)?(?![а-яё])/i.exec(withoutBalance.slice(money.index! + money[0].length));
   const main = toNumber(money[1]);
-  if (cents && (cents[1].length > 2 || !Number.isInteger(main))) return null;
+  if (cents && (cents[1].length > 2 || !Number.isInteger(main))) return unknown();
   const amount = cents ? (main * 100 + Number(cents[1])) / 100 : main;
 
   // «Зачисление на карту 1000 ₽» не содержит номера карты.
   const card = CARD.exec(safe.replace(AMOUNTS, " "));
-  const merchant = merchantOf(normalize(safe).replace(DISCLAIMER, ""), money[0]);
+  const merchant = merchantOf(normalize(principalText(safe)).replace(DISCLAIMER, ""), money[0]);
   // A short timezone and a signed amount can be indistinguishable. Present
   // both readings instead of silently recording a clipped three-digit tail.
-  const signed = /\d{1,2}:\d\d:\d\d(?:[.,]\d+)?([+−-])([1-9]\d?) (\d{3}(?:[.,]\d{1,2})?)\s*(?:₽|р|ru[br])/i.exec(combined);
+  const signed = /\d{1,2}:\d\d:\d\d(?:[.,]\d+)?([+−-])([1-9]\d?) (\d{3}(?: \d{3})*(?:[.,]\d{1,2})?)\s*(?:₽|р|ru[br])/i.exec(combined);
   const larger = signed ? toNumber(signed[2] + signed[3]) : amount;
-  const preferLarger = Boolean(signed && signed[2].length === 1 &&
+  const preferLarger = Boolean(signed &&
     (signed[1] === "+" ? type === "INCOME" : type === "EXPENSE") && amount === toNumber(signed[3]));
   const chosen = preferLarger ? larger : amount;
-  if (!(chosen > 0) || chosen > 100_000_000) return null;
+  if (!(chosen > 0) || chosen > 100_000_000) return unknown();
   const reportedDate = operationDate(combined, item.at);
   const date = reportedDate ?? dayOf(item.at);
-  const review = possibleTransfer || Boolean(item.grouped) || reportedDate !== null ||
+  const review = ancillary || possibleTransfer || Boolean(item.grouped) || reportedDate !== null ||
     /\d{2}[./]\d{2}[./]20\d\d|20\d\d-\d\d-\d\d/.test(combined) ||
     (income && /[-−]\s*\d/.test(prefix) && !expense) ||
     amounts.length > 1 || shortZone.test(source) || (income && expense && !returning) ||
@@ -278,7 +304,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
     at: item.at,
     app: item.app,
     source: safe.slice(0, 300),
-    parserVersion: 17,
+    parserVersion: 18,
     review
   };
 }

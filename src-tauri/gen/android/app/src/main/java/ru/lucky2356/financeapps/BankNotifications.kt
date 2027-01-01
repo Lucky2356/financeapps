@@ -63,8 +63,8 @@ class BankListener : NotificationListenerService() {
       val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
       val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
       val basic = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-      val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.takeLast(20)?.map { it.toString() }.orEmpty()
-      val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.takeLast(20)?.mapNotNull {
+      val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString() }.orEmpty()
+      val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.mapNotNull {
         val message = it as? android.os.Bundle ?: return@mapNotNull null
         val body = message.getCharSequence("text")?.toString() ?: return@mapNotNull null
         body to message.getLong("time")
@@ -96,14 +96,8 @@ class BankListener : NotificationListenerService() {
             val info = context.packageManager.getApplicationInfo(pkg, 0)
             context.packageManager.getApplicationLabel(info).toString().take(100)
           }.getOrDefault(pkg)
-          // Android can repeat the entire summary. Use an occurrence index
-          // within equal (text,time) pairs, not the changing list position.
-          val seen = BankFilter.Occurrences()
-          for ((body, time) in candidates) {
-            val posted = time.takeIf { it in 1L..sbn.postTime } ?: at
-            BankNotifications.store(context, owner, pkg, app, title, body,
-              posted, seen.key(nativeKey, posted, body), grouped)
-          }
+          BankNotifications.store(context, owner, pkg, app, title, candidates,
+            at, sbn.postTime, nativeKey, grouped)
         } catch (_: Exception) {
           BankNotifications.problem = true
         }
@@ -198,13 +192,18 @@ object BankNotifications {
   }
 
   @Synchronized
-  fun store(context: Context, owner: String, pkg: String, app: String, title: String, text: String, at: Long, nativeKey: String, grouped: Boolean) {
+  fun store(context: Context, owner: String, pkg: String, app: String, title: String,
+            candidates: List<Pair<String, Long>>, fallback: Long, postTime: Long, nativeKey: String, grouped: Boolean) {
+    // BankFilter rejects oversize alerts rather than truncating a possible
+    // trailing cancellation. Match and store exactly the same accepted strings.
+    if (candidates.isEmpty() || title.length > 300 || candidates.any { it.first.length > 1000 }) return
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     if (prefs.getString(OWNER, null) != owner || !trusted(context, owner, pkg)) return
     val cutoff = System.currentTimeMillis() - KEEP
-    if (at < cutoff) return
     val list = JSONArray(read(prefs))
     var count = 0
+    var changed = false
+    val existing = mutableSetOf<List<Any>>()
     // Одно и то же уведомление Android присылает повторно при обновлении — с тем
     // же временем. Две одинаковые покупки подряд («Кофе 250 ₽» дважды) — разное
     // время, и вторая не теряется.
@@ -212,34 +211,45 @@ object BankNotifications {
       val item = list.optJSONObject(index) ?: continue
       if (item.optLong("at") < cutoff) {
         list.remove(index)
+        changed = true
         continue
       }
       if (item.optString("owner") != owner) continue
-      if (item.optString("nativeKey") == nativeKey && item.optLong("at") == at) {
-        if (item.optString("title") == title && item.optString("text") == text) return
-        if (!grouped) {
-          list.remove(index)
-          continue
-        }
+      if (!grouped && item.optString("nativeKey") == nativeKey && item.optLong("at") == fallback &&
+          (item.optString("title") != title || item.optString("text") != candidates.first().first)) {
+        list.remove(index)
+        changed = true
+        continue
       }
+      existing.add(listOf(item.optString("nativeKey"), item.optLong("at"), item.optString("title"), item.optString("text")))
       count++
     }
-    if (count >= LIMIT) {
-      prefs.edit().putBoolean("full:$owner", true).apply()
-      return
+    // One encrypted write per notification, even when Android replays a long
+    // summary. Count equal lines separately and report actual capacity loss.
+    val seen = BankFilter.Occurrences()
+    for ((body, time) in candidates) {
+      val at = time.takeIf { it in 1L..postTime } ?: fallback
+      if (at < cutoff) continue
+      val key = seen.key(nativeKey, at, body)
+      if (!existing.add(listOf(key, at, title, body))) continue
+      if (count >= LIMIT) {
+        prefs.edit().putBoolean("full:$owner", true).apply()
+        break
+      }
+      list.put(JSONObject()
+        .put("owner", owner)
+        .put("receipt", java.util.UUID.randomUUID().toString())
+        .put("package", pkg)
+        .put("app", app)
+        .put("nativeKey", key)
+        .put("grouped", grouped)
+        .put("title", title)
+        .put("text", body)
+        .put("at", at))
+      count++
+      changed = true
     }
-    val item = JSONObject()
-      .put("owner", owner)
-      .put("receipt", java.util.UUID.randomUUID().toString())
-      .put("package", pkg)
-      .put("app", app)
-      .put("nativeKey", nativeKey)
-      .put("grouped", grouped)
-      .put("title", title.take(300))
-      .put("text", text.take(1000))
-      .put("at", at)
-    list.put(item)
-    write(prefs, list.toString())
+    if (changed) write(prefs, list.toString())
   }
 
   /** Read without consuming. The caller acknowledges only after durable storage. */

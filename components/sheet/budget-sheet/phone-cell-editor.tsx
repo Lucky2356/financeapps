@@ -45,7 +45,7 @@ export function PhoneCellEditor({
   fact?: number;
   href: string | null;
   onSave: (input: string) => void;
-  onFill: () => void;
+  onFill: (draft: string) => void;
 }) {
   // Как в клетках на компьютере: разделители — по языку приложения.
   const number = (value: number) =>
@@ -92,7 +92,7 @@ export function PhoneCellEditor({
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="ghost" className={QUIET_BUTTON} onClick={onFill}>
+        <Button type="button" size="sm" variant="ghost" className={QUIET_BUTTON} onClick={() => onFill(draft.trim())}>
           <ChevronDown className="size-4" />
           {words.fillDown}
         </Button>
@@ -138,14 +138,25 @@ export function PhoneCellDialog({
   locale: string;
   facts: Facts;
   save: (changes: CellChange[]) => Promise<boolean>;
-  fillDown: (position: Position) => void;
+  fillDown: (position: Position, draft: string) => Promise<boolean>;
 }) {
+  const [pending, setPending] = useState(false);
+  async function commit(write: () => Promise<boolean>) {
+    if (pending) return;
+    setPending(true);
+    try {
+      if (await write()) setPhoneCell(null);
+    } finally {
+      setPending(false);
+    }
+  }
   const phoneColumn = phoneCell ? columnAt(phoneCell.col) : null;
   const phoneRow = phoneCell ? rows[phoneCell.row] : null;
   return (
-    <Dialog open={phoneCell !== null} onOpenChange={(open) => !open && setPhoneCell(null)}>
+    <Dialog open={phoneCell !== null} onOpenChange={(open) => !open && !pending && setPhoneCell(null)}>
       <DialogContent className="sm:max-w-sm">
         {phoneColumn && phoneRow && phoneCell ? (
+          <div inert={pending} aria-busy={pending}>
           <PhoneCellEditor
             key={`${phoneRow.month}|${phoneColumn.id}`}
             column={phoneColumn}
@@ -157,16 +168,10 @@ export function PhoneCellDialog({
               phoneColumn.categoryId ? facts[phoneRow.month]?.[phoneColumn.categoryId] : undefined
             }
             href={operationsHref(phoneColumn, phoneRow.month)}
-            onSave={(input) => {
-              void save([{ month: phoneRow.month, columnId: phoneColumn.id, input }]).then(saved => {
-                if (saved) setPhoneCell(null);
-              });
-            }}
-            onFill={() => {
-              fillDown(phoneCell);
-              setPhoneCell(null);
-            }}
+            onSave={input => void commit(() => save([{ month: phoneRow.month, columnId: phoneColumn.id, input }]))}
+            onFill={input => void commit(() => fillDown(phoneCell, input))}
           />
+          </div>
         ) : null}
       </DialogContent>
     </Dialog>

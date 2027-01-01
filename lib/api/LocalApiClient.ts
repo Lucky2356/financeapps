@@ -41,6 +41,7 @@ import {
   createProfile,
   deleteProfile,
   getActiveProfileId,
+  MissingBookError,
   leaveSampleProfile,
   openSampleProfile,
   profileList,
@@ -178,7 +179,11 @@ export class LocalApiClient implements ApiClient {
     "/profiles": () => profileList(this.ctx),
     "/photos": ({ state, searchParams }: ReadRequest) =>
       readPhoto(this.ctx, state, searchParams.get("id") ?? ""),
-    "/backup": ({ state }: ReadRequest) => exportBackup(this.ctx, state),
+    "/backup": async ({ state }: ReadRequest) => {
+      const key = profileStateKey(await getActiveProfileId(this.ctx));
+      if (!(await this.storage.keys()).includes(key)) throw new MissingBookError();
+      return exportBackup(this.ctx, state);
+    },
     "/investments": ({ state }: ReadRequest) => refreshInvestments(this.ctx, state)
   };
 
@@ -370,8 +375,13 @@ export class LocalApiClient implements ApiClient {
     method: "POST" | "PUT",
     market: WriteMarket = {}
   ): Promise<TResponse> {
-    const state = await this.state();
     const { pathname } = normalizePath(path);
+    const state = await this.state().catch(error => {
+      // Permit explicit repair and profile switching. Never write a placeholder.
+      if (error instanceof MissingBookError && (pathname === "/backup" ||
+          pathname === "/profiles/switch" || pathname === "/backup/before-clear")) return createInitialState();
+      throw error;
+    });
     const request: WriteRequest = { state, body, method, ...market };
 
     // Обработчик правит документ и отвечает; сохраняется документ здесь, после
@@ -509,11 +519,7 @@ export class LocalApiClient implements ApiClient {
     // Replacing it with an empty state — which is what happened until 1.13.0 —
     // turns one bad row, or a file written by a newer build, into the loss of
     // every account, operation and plan.
-    if (existing == null) {
-      const initial = createInitialState();
-      await this.storage.setItem(key, initial);
-      return cache(initial);
-    }
+    if (existing == null) throw new MissingBookError();
 
     const storedVersion = (existing as { schemaVersion?: unknown })?.schemaVersion;
     if (typeof storedVersion === "number" && storedVersion > LATEST_LOCAL_STATE_VERSION)
