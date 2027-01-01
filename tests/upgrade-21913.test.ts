@@ -41,7 +41,9 @@ it("retains the entire book across an upgrade including lots, debt and formulas"
     expect(dashboard.netWorth).toBe(netWorth);
     expect(JSON.parse(JSON.stringify(dashboard.netWorthTrend))).toEqual(trend);
     const restored = JSON.parse(JSON.stringify(await api.get("/backup")));
-    expect(restored).toEqual(backup);
+    // The exporting fixture runs inside the historical checkout. Only the
+    // new writer adds a format marker. Compare every ledger field unchanged.
+    expect(restored).toEqual(process.env.UPGRADE_EXPORT ? backup : { ...backup, archiveVersion: 1 });
     const book = await api.get(`/workbook?sheet=${sheet}`);
     expect(book.free?.cells.find(cell => cell.input === "=SUM(A1:A2)")?.value).toBe(323.45);
     // v2.19.13 misread the text identifier as arithmetic. Check the corrected result independently.
