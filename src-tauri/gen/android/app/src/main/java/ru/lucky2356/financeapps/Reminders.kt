@@ -28,6 +28,8 @@ import org.json.JSONObject
 
 object Reminders {
   private const val PREFS = "financeapps.reminders"
+  // Details are available only in the unlocked process. Persist neutral alarms only.
+  private var details: JSONArray? = null
   private const val ITEMS = "items"
   private const val CHANNEL = "reminders"
   const val ACTION = "ru.lucky2356.financeapps.REMINDER"
@@ -37,20 +39,28 @@ object Reminders {
   fun schedule(context: Context, json: String) {
     val items = JSONArray(json)
     cancelAll(context, false)
+    details = items
+    val neutral = JSONArray(json)
+    for (index in 0 until neutral.length()) {
+      neutral.getJSONObject(index).put("title", context.getString(R.string.app_name))
+        .put("body", context.getString(R.string.reminder_neutral))
+        .put("link", "financeapps://open?path=/")
+    }
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-      .edit().putString(ITEMS, items.toString()).apply()
+      .edit().putString(ITEMS, neutral.toString()).apply()
     arm(context, items)
   }
 
   /** Keep planned times when the vault locks, but discard all private text. */
   @Synchronized
   fun redact(context: Context) {
+    details = null
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val items = JSONArray(prefs.getString(ITEMS, "[]"))
     val title = context.getString(R.string.app_name)
     val body = context.getString(R.string.reminder_neutral)
     for (index in 0 until items.length()) {
-      items.getJSONObject(index).put("title", title).put("body", body)
+      items.getJSONObject(index).put("title", title).put("body", body).put("link", "financeapps://open?path=/")
     }
     prefs.edit().putString(ITEMS, items.toString()).apply()
     clearPosted(context, keepNeutral = true)
@@ -68,6 +78,7 @@ object Reminders {
 
   @Synchronized
   fun cancelAll(context: Context, removePosted: Boolean = true) {
+    details = null
     if (removePosted) clearPosted(context)
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val previous = JSONArray(prefs.getString(ITEMS, "[]"))
@@ -119,7 +130,7 @@ object Reminders {
   @Synchronized
   fun deliver(context: Context, id: Int, at: Long) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val items = JSONArray(prefs.getString(ITEMS, "[]"))
+    val items = details ?: JSONArray(prefs.getString(ITEMS, "[]"))
     for (index in 0 until items.length()) {
       val item = items.getJSONObject(index)
       if (item.optInt("id") != id) continue

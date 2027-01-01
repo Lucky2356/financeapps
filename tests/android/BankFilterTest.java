@@ -3,6 +3,21 @@ package ru.lucky2356.financeapps;
 /** Standalone JVM test of the actual Android listener filter, using synthetic data only. */
 public final class BankFilterTest {
     public static void main(String[] args) {
+        java.util.Set<String> allowed = java.util.Collections.singleton("test.bank");
+        String body = "Покупка 10:00:00-1 000 ₽";
+        if (!BankFilter.trusted(allowed, "test.bank") || !BankFilter.accept("Bank", body) ||
+            BankFilter.trusted(allowed, "test.bank.other") || BankFilter.trusted(null, "test.bank")) {
+            throw new AssertionError("Trusted source");
+        }
+        BankFilter.Occurrences first = new BankFilter.Occurrences();
+        BankFilter.Occurrences replay = new BankFilter.Occurrences();
+        String key = first.key("id", 1, body);
+        String second = first.key("id", 1, body);
+        replay.key("id", 1, "Покупка 5 ₽");
+        if (key.equals(second) || !key.equals(replay.key("id", 1, body)) ||
+            !second.equals(replay.key("id", 1, body)) || !key.equals(first.key("id", 2, body))) {
+            throw new AssertionError("Repeated summary line");
+        }
         for (String word : new String[] {"Платёж", "Внесение наличных", "Покупка", "Оплата", "Спис.", "Снятие", "Выдача наличных",
                 "Перевод", "Вам перевели", "Зачисление", "Пополнение", "Поступление", "Возврат",
                 "Поступило", "Получен перевод", "Входящий перевод",

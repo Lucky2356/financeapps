@@ -73,7 +73,14 @@ export function ResponsiveTable<T>({
 }) {
   const phone = useMediaQuery("(max-width: 767px)");
   const [offset, setOffset] = useState(0);
-  const start = offset < rows.length ? offset : 0;
+  // A filter or sort can replace all rows without changing their count.
+  const signature = rows.length > 100 ? JSON.stringify(rows.map(rowKey)) : "";
+  const [previous, setPrevious] = useState(signature);
+  if (previous !== signature) {
+    setPrevious(signature);
+    setOffset(0);
+  }
+  const start = previous === signature && offset < rows.length ? offset : 0;
   const visible = rows.slice(start, start + 100);
   if (rows.length === 0 && empty !== undefined) {
     return <>{empty}</>;

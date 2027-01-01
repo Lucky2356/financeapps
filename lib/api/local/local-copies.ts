@@ -4,6 +4,8 @@
 // отложенных фото, которым уже некуда вернуться.
 // Вынесено из LocalApiClient; зовётся через StoreContext.
 
+import { withRestoreJournal } from "./restore-journal";
+export { recoverInterruptedRestore } from "./restore-journal";
 import { readableState } from "@/lib/api/local/backup-restore";
 import { dropPhoto } from "@/lib/api/local/photo-store";
 import {
@@ -412,35 +414,13 @@ export async function pruneKeptPhotos(ctx: StoreContext) {
   }
 }
 
-// The journal uses the same encrypted adapter as local snapshots and is excluded
-// from replication. Its deletion commits a complete multi-profile restore.
-const RESTORE_JOURNAL = "restore-in-progress:device";
-type Journal = { list: ProfileList; previous: Array<{ id: string; value: unknown }> };
-
-export async function recoverInterruptedRestore(ctx: StoreContext) {
-  const marker = await ctx.storage.getItem<Journal>(RESTORE_JOURNAL);
-  if (!marker) return;
-  for (const { id, value } of marker.previous) {
-    if (value == null) await ctx.storage.removeItem(profileStateKey(id));
-    else await ctx.storage.setItem(profileStateKey(id), value);
-  }
-  await ctx.storage.setItem(PROFILE_LIST_KEY, marker.list);
-  ctx.invalidateStateCache();
-  await ctx.storage.removeItem(RESTORE_JOURNAL);
-}
-
 async function applyProfiles(
   ctx: StoreContext,
   list: ProfileList,
   profiles: ReturnType<typeof prepareProfiles>,
   undo: boolean
 ) {
-  const previous: Journal["previous"] = [];
-  for (const { profileId } of profiles) {
-    previous.push({ id: profileId, value: await ctx.storage.getItem(profileStateKey(profileId)) });
-  }
-  await ctx.storage.setItem<Journal>(RESTORE_JOURNAL, { list: await profileList(ctx), previous });
-  try {
+  await withRestoreJournal(ctx, profiles.map(p => p.profileId), [], async () => {
     for (const { profileId, state } of profiles) {
       await ctx.storage.setItem(PROFILE_LIST_KEY, { ...list, activeProfileId: profileId });
       ctx.invalidateStateCache();
@@ -448,9 +428,5 @@ async function applyProfiles(
     }
     await ctx.storage.setItem(PROFILE_LIST_KEY, list);
     ctx.invalidateStateCache();
-    await ctx.storage.removeItem(RESTORE_JOURNAL);
-  } catch (error) {
-    await recoverInterruptedRestore(ctx);
-    throw error;
-  }
+  });
 }

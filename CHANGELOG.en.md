@@ -6,6 +6,17 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.17] — 2027-01-01
+
+Pre-release for testing data recovery, transfers and Android notifications.
+
+### Fixed
+- **Sync.** Conflicting edits to transfers and split purchases stop the merge. Check the date before replacing a folder snapshot.
+- **Backups.** Improved checks for incomplete books, profile recovery and receipt photos.
+- **Bank notifications.** Revised refunds, payment status, transaction dates and grouped notifications.
+- **Import and export.** Corrected CSV amounts and spreadsheet save feedback. Large workbooks allow selecting a sheet before loading data.
+- **Privacy.** Android stores only neutral reminder text. Detailed text is available while the app remains unlocked.
+
 ## [2.19.16] — 2027-01-01
 
 Pre-release for testing calculations, data transfers and Android notifications.

@@ -137,7 +137,7 @@ export function PhoneCellDialog({
   format: ReturnType<typeof useSheetText>["format"];
   locale: string;
   facts: Facts;
-  save: (changes: CellChange[]) => Promise<void>;
+  save: (changes: CellChange[]) => Promise<boolean>;
   fillDown: (position: Position) => void;
 }) {
   const phoneColumn = phoneCell ? columnAt(phoneCell.col) : null;
@@ -158,8 +158,9 @@ export function PhoneCellDialog({
             }
             href={operationsHref(phoneColumn, phoneRow.month)}
             onSave={(input) => {
-              void save([{ month: phoneRow.month, columnId: phoneColumn.id, input }]);
-              setPhoneCell(null);
+              void save([{ month: phoneRow.month, columnId: phoneColumn.id, input }]).then(saved => {
+                if (saved) setPhoneCell(null);
+              });
             }}
             onFill={() => {
               fillDown(phoneCell);

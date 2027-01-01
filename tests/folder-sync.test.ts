@@ -22,7 +22,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (command === "sync_file_read") {
       const text = folder.get(key);
-      if (text === undefined) throw new Error("нет файла");
+      if (text === undefined) throw "SYNC_FILE_MISSING";
       return text;
     }
     throw new Error(`неизвестная команда ${command}`);
@@ -58,5 +58,19 @@ describe("синхронизация через папку", () => {
     const names = accounts.map((account) => account.name);
     expect(names).toContain("Карта из папки");
     expect(names).not.toContain("Лишняя");
+  });
+  it("protects the existing snapshot on cancellation, a wrong password or concurrent update", async () => {
+    await pushToFolder("/race", "correct");
+    const original = folder.get("/race");
+    expect(await pushToFolder("/race", "correct")).toBe(false);
+    expect(await pushToFolder("/race", "correct", async () => false)).toBe(false);
+    await expect(pushToFolder("/race", "wrong", async () => true)).rejects.toThrow();
+    expect(folder.get("/race")).toBe(original);
+    await expect(pushToFolder("/race", "correct", async date => {
+      expect(date).toBeTruthy();
+      folder.set("/race", "new snapshot");
+      return true;
+    })).rejects.toThrow();
+    expect(folder.get("/race")).toBe("new snapshot");
   });
 });

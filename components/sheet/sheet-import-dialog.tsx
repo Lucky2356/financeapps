@@ -92,11 +92,13 @@ export function SheetImportDialog({
   }
 
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  const [preview, setPreview] = useState<ReturnType<typeof import("@/lib/sheet/workbook-preview").previewWorkbook>>(null);
   const sourceRevision = useRef(0);
 
   function closeImport() {
     if (busy) return;
     sourceRevision.current++;
+    setPreview(null);
     setSheets([]);
     setText("");
     setPlan(null);
@@ -106,6 +108,7 @@ export function SheetImportDialog({
 
   async function onFile(file: File) {
     const revision = ++sourceRevision.current;
+    setPreview(null);
     setSheets([]);
     setText("");
     setPlan(null);
@@ -113,9 +116,15 @@ export function SheetImportDialog({
     try {
       if (file.size > 16 * 1024 * 1024) throw new Error(locale === "en" ? "Select a file up to 16 MiB" : "Выберите файл до 16 МиБ");
       if (/\.xlsx$/i.test(file.name)) {
+        const { previewWorkbook } = await import("@/lib/sheet/workbook-preview");
+        const bytes = await file.arrayBuffer();
+        if (revision !== sourceRevision.current) return;
+        const info = previewWorkbook(new Uint8Array(bytes), locale === "en"
+          ? "Select a smaller worksheet (64 MiB uncompressed)" : "Выберите лист поменьше (до 64 МиБ после распаковки)");
+        if (info) { setPreview(info); return; }
         const { default: readXlsxFile } = await import("read-excel-file/browser");
         if (revision !== sourceRevision.current) return;
-        const read = await readXlsxFile(file);
+        const read = await readXlsxFile(bytes);
         if (revision !== sourceRevision.current) return;
         const list = read.map((sheet) => ({
           name: sheet.sheet,
@@ -136,6 +145,27 @@ export function SheetImportDialog({
     } catch (cause) {
       if (revision !== sourceRevision.current) return;
       toast.error(format(words.importBadFile, { error: (cause as Error).message }));
+    }
+  }
+
+  async function loadSelected(index: number) {
+    if (!preview) return;
+    const revision = ++sourceRevision.current;
+    try {
+      const { default: readAll, readSheet } = await import("read-excel-file/browser");
+      if (revision !== sourceRevision.current) return;
+      const input = preview.select(index);
+      const result = index < 0 ? await readAll(input)
+        : [{ sheet: preview.names[index], data: await readSheet(input, index + 1) }];
+      if (revision !== sourceRevision.current) return;
+      const list = result.map(item => ({ name: item.sheet, grid: gridFromCells(item.data as unknown[][]) }));
+      setSkipped(new Set());
+      setSheets(list);
+      setSheetIndex(0);
+      if (list[0]) fromGrid(list[0].grid);
+      setPreview(null);
+    } catch (error) {
+      if (revision === sourceRevision.current) toast.error(format(words.importBadFile, { error: (error as Error).message }));
     }
   }
 
@@ -248,6 +278,7 @@ export function SheetImportDialog({
             placeholder={t("ui.sheetImport.pastePlaceholder")}
             onChange={(event) => {
               sourceRevision.current++;
+    setPreview(null);
               setText(event.target.value);
               setSheets([]);
               fromGrid(gridFromText(event.target.value));
@@ -274,6 +305,15 @@ export function SheetImportDialog({
                 event.target.value = "";
               }}
             />
+            {preview && <Select onValueChange={value => void loadSelected(Number(value))}>
+              <SelectTrigger aria-label={words.importSheetPick} className="max-w-full">
+                <SelectValue placeholder={words.importSheetPick} />
+              </SelectTrigger>
+              <SelectContent>
+                {preview.names.map((name, i) => <SelectItem key={i} value={String(i)}>{name}</SelectItem>)}
+                <SelectItem value="-1">{locale === "en" ? "All sheets" : "Все листы"}</SelectItem>
+              </SelectContent>
+            </Select>}
             {sheets.length > 1 ? (
               <Select
                 value={String(sheetIndex)}

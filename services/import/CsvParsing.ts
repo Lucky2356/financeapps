@@ -25,9 +25,16 @@ export function parseImportedAmount(raw: unknown) {
   if (text.length > 200 || /[%‰]/.test(text)) return null;
   const mantissa = text.replace(/(\d)[eE][+-]?\d+(?=\s*(?:[a-zа-яё₽$€.]*)\s*$)/i, "$1");
   if (/\d[\s.,]*[^\d\s.,][\s\S]*\d/.test(mantissa)) return null;
-  const parenthesised = /\([^()]*\d[^()]*\)/.test(text) || /\bDR\s*$/i.test(text);
+  const parenthesised = /\([^()]*\d[^()]*\)/.test(text);
+  // A debit suffix may be attached to a digit. Do not match the end of a word.
+  const debit = /(?:\d|[^\p{L}\d])DR\s*$/iu.test(text);
   if (/[()]/.test(text) && !parenthesised) return null;
-  if (/\d\s+\d{1,2}(?!\d)|\d\s+\d{4}/.test(text)) return null;
+  // Validate the entire grouped number BEFORE removing whitespace. In particular
+  // "1200 300" and "12.50 100" must not become one large or fractional amount.
+  if (/\d\s+\d/.test(text)) {
+    const number = mantissa.match(/\d[\d\s.,]*/)?.[0].trim().replace(/[.,]+$/, "");
+    if (!number || !/^[1-9]\d{0,2}(?:\s+\d{3})+(?:[.,]\d+)?$/.test(number)) return null;
+  }
   const compact = text
     .replace(/\s/g, "")
     // Типографский минус и дефисы (‐ ‑ ‒ – — ―, −) — тоже минус.
@@ -38,15 +45,16 @@ export function parseImportedAmount(raw: unknown) {
   if (exponent) {
     const value = Number(exponent[1].replace(",", "."));
     if (!Number.isFinite(value)) return null;
-    return parenthesised ? -Math.abs(value) : value;
+    return parenthesised || debit ? -Math.abs(value) : value;
   }
   const cleaned = compact.replace(/[^\d.,-]/g, "");
   if (!/\d/.test(cleaned)) return null;
 
-  const negative = parenthesised || cleaned.startsWith("-") || cleaned.endsWith("-");
+  const negative = parenthesised || debit || cleaned.startsWith("-") || cleaned.endsWith("-");
   // Разделитель по краю — не разделитель: точка из «руб.» и «р.» оставалась
   // последней, за ней ноль цифр, и «1 234,56 руб.» читалось как 123 456.
-  const digits = cleaned.replace(/-/g, "").replace(/^[.,]+|[.,]+$/g, "");
+  const fractionOnly = /^[^\d.,]*[.,]\d/.test(text);
+  const digits = cleaned.replace(/-/g, "").replace(/^[.,]+/, fractionOnly ? "0." : "").replace(/[.,]+$/, "");
   const value = Number(normalizeSeparators(digits));
   if (!Number.isFinite(value)) return null;
   return negative ? -value : value;

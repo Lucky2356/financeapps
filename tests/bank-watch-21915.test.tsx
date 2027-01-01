@@ -77,3 +77,18 @@ it("propagates the selected packages and leaves overflow in the native inbox", a
   expect(JSON.parse(write.mock.calls[0][1])).toHaveLength(250);
   expect(invoke.mock.calls[1][1].receipts).not.toContain("r250");
 });
+
+it("preserves two equal lines from a selected source without duplicating a replay", async () => {
+  state.sources = "test.bank";
+  const at = Date.now();
+  const items = ["key", "key:1", "key"].map((nativeKey, i) => ({
+    owner: "a", receipt: "r" + i, at, title: "Банк", text: "Покупка 10:00:00-1 000 ₽",
+    app: "Bank", package: "test.bank", nativeKey, grouped: true
+  }));
+  invoke.mockResolvedValue({ items: JSON.stringify(items) });
+  render(<BankWatch />);
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith(ack, { owner: "a", receipts: "r0,r1,r2" }));
+  const saved = JSON.parse(write.mock.calls[0][1]);
+  expect(saved).toHaveLength(2);
+  for (const row of saved) expect(row).toMatchObject({ type: "EXPENSE", amount: 1000, review: true });
+});

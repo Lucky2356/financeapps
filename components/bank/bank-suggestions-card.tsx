@@ -162,13 +162,18 @@ export function BankSuggestionsCard({ currency }: { currency: string }) {
   if (pending.length === 0) return null;
 
   const money = (value: number) => paymentCurrency(value, "RUB");
-  const when = (item: BankSuggestion) =>
-    new Date(item.at).toLocaleString(locale === "en" ? "en-GB" : "ru-RU", {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit"
+  const when = (item: BankSuggestion) => {
+    const received = new Date(item.at);
+    const language = locale === "en" ? "en-GB" : "ru-RU";
+    const timestamp = received.toLocaleString(language, {
+      day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
     });
+    if (!item.date || item.date === formatInputDate(received)) return timestamp;
+    const day = new Date(item.date + "T12:00:00").toLocaleDateString(language, {
+      day: "numeric", month: "short", year: "numeric"
+    });
+    return locale === "en" ? day + " · Received " + timestamp : day + " · Получено " + timestamp;
+  };
 
   function target(item: BankSuggestion) {
     const resolved = resolveTarget(item, {

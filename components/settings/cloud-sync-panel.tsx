@@ -67,12 +67,22 @@ export function CloudSyncPanel({ embedded = false }: { embedded?: boolean }) {
     }
   }
 
+  function snapshot(date: string | null) {
+    return t("sync.snapshot", { date: date && Number.isFinite(Date.parse(date))
+      ? new Date(date).toLocaleString() : t("sync.unknownDate") });
+  }
+
   async function push() {
     if (!folder) return toast.error(t("sync.err.noFolder"));
     if (!passphrase) return toast.error(t("sync.err.noPass"));
     setBusy("push");
     try {
-      await pushToFolder(folder, passphrase);
+      const saved = await pushToFolder(folder, passphrase, date => confirm({
+        title: t("sync.overwrite"),
+        description: snapshot(date),
+        confirmLabel: t("sync.push")
+      }));
+      if (!saved) return;
       toast.success(t("sync.pushed"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("sync.err.push"));
@@ -84,15 +94,17 @@ export function CloudSyncPanel({ embedded = false }: { embedded?: boolean }) {
   async function pull() {
     if (!folder) return toast.error(t("sync.err.noFolder"));
     if (!passphrase) return toast.error(t("sync.err.noPass"));
-    const ok = await confirm({
-      title: t("sync.pull.confirmTitle"),
-      description: t("sync.pull.confirmDesc"),
-      confirmLabel: t("sync.pull")
-    });
-    if (!ok) return;
     setBusy("pull");
     try {
-      await pullFromFolder(folder, passphrase);
+      const result = await pullFromFolder(folder, passphrase, date => confirm({
+        title: t("sync.pull.confirmTitle"),
+        description: snapshot(date) + ". " + t("sync.pull.confirmDesc"),
+        confirmLabel: t("sync.pull")
+      }));
+      if (result.cancelled) {
+        setBusy(null);
+        return;
+      }
       toast.success(t("sync.pulled"));
       await new Promise((r) => setTimeout(r, 500));
       window.location.reload();

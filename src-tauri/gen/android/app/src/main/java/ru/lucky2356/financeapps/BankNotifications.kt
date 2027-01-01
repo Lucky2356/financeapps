@@ -96,9 +96,13 @@ class BankListener : NotificationListenerService() {
             val info = context.packageManager.getApplicationInfo(pkg, 0)
             context.packageManager.getApplicationLabel(info).toString().take(100)
           }.getOrDefault(pkg)
+          // Android can repeat the entire summary. Use an occurrence index
+          // within equal (text,time) pairs, not the changing list position.
+          val seen = BankFilter.Occurrences()
           for ((body, time) in candidates) {
+            val posted = time.takeIf { it in 1L..sbn.postTime } ?: at
             BankNotifications.store(context, owner, pkg, app, title, body,
-              time.takeIf { it in 1L..sbn.postTime } ?: at, nativeKey, grouped)
+              posted, seen.key(nativeKey, posted, body), grouped)
           }
         } catch (_: Exception) {
           BankNotifications.problem = true
@@ -116,20 +120,28 @@ object BankNotifications {
   @Volatile var problem = false
 
   fun trusted(context: Context, owner: String, pkg: String): Boolean =
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-      .getStringSet("allowed:$owner", emptySet())?.contains(pkg) == true
+    BankFilter.trusted(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      .getStringSet("allowed:$owner", emptySet()), pkg)
 
   fun candidates(context: Context): Set<String> {
     val current = owner(context) ?: return emptySet()
-    return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-      .getStringSet("sources:$current", emptySet()).orEmpty()
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val ordered = prefs.getString("recentSources:$current", null)
+    return ordered?.split(',')?.filter { it.isNotBlank() }?.toSet()
+      ?: prefs.getStringSet("sources:$current", emptySet()).orEmpty()
   }
 
+  @Synchronized
   fun discover(context: Context, owner: String, pkg: String) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     if (prefs.getString(OWNER, null) != owner) return
     val known = candidates(context)
-    if (pkg !in known && known.size < 40) prefs.edit().putStringSet("sources:$owner", known + pkg).apply()
+    // Bound discovery without freezing the first forty packages forever.
+    // Trusted packages live in allowed, independently of this rolling list.
+    if (known.lastOrNull() != pkg) {
+      val next = known.filterNot { it == pkg }.takeLast(39) + pkg
+      prefs.edit().remove("sources:$owner").putString("recentSources:$owner", next.joinToString(",")).apply()
+    }
   }
 
   fun full(context: Context): Boolean {
@@ -239,7 +251,7 @@ object BankNotifications {
     val changedSources = enabled && prefs.getStringSet("allowed:$owner", emptySet()) != allowed
     if (clear || changedSources || prefs.getString(OWNER, null) != next) {
       val edit = prefs.edit().putString(OWNER, next)
-      if (clear) edit.remove("allowed:$owner").remove("sources:$owner").remove("full:$owner")
+      if (clear) edit.remove("allowed:$owner").remove("sources:$owner").remove("recentSources:$owner").remove("full:$owner")
       else if (changedSources) edit.putStringSet("allowed:$owner", allowed)
       if (!edit.commit()) throw java.io.IOException("Bank settings write failed")
     }

@@ -1,5 +1,38 @@
 [
   {
+    "version": "2.19.17",
+    "date": "2027-01-01",
+    "summary": "Pre-release for testing data recovery, transfers and Android notifications.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Sync.",
+            "text": "Conflicting edits to transfers and split purchases stop the merge. Check the date before replacing a folder snapshot."
+          },
+          {
+            "lead": "Backups.",
+            "text": "Improved checks for incomplete books, profile recovery and receipt photos."
+          },
+          {
+            "lead": "Bank notifications.",
+            "text": "Revised refunds, payment status, transaction dates and grouped notifications."
+          },
+          {
+            "lead": "Import and export.",
+            "text": "Corrected CSV amounts and spreadsheet save feedback. Large workbooks allow selecting a sheet before loading data."
+          },
+          {
+            "lead": "Privacy.",
+            "text": "Android stores only neutral reminder text. Detailed text is available while the app remains unlocked."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.16",
     "date": "2027-01-01",
     "summary": "Pre-release for testing calculations, data transfers and Android notifications.",
@@ -381,43 +414,6 @@
           {
             "lead": "Larger text.",
             "text": "Improved deduction and budget inputs, account and category actions, comparison dates, forecast filters and backup settings on narrow screens."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.19.0",
-    "date": "2026-12-26",
-    "summary": "Data protection, transfer review and transaction filters.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Transfers.",
-            "text": "Review possible matches after import or under Data → Review transfers. Imported entries stay separate until confirmed."
-          },
-          {
-            "lead": "Filters.",
-            "text": "Switch months and transaction types above the list on mobile. Check the matching count before applying filters."
-          },
-          {
-            "lead": "Privacy.",
-            "text": "Drafts, saved filters and bank suggestions use the book key. Clearing data also removes drafts. The Android notification inbox uses Android Keystore."
-          },
-          {
-            "lead": "Automatic backups.",
-            "text": "Encryption is the default for new configurations. Check existing settings. Existing files are unchanged."
-          },
-          {
-            "lead": "Large books.",
-            "text": "Oversized records are compressed before encryption. The server still limits requests to 32 MiB. Save an encrypted backup and update all devices before syncing."
-          },
-          {
-            "lead": "Build.",
-            "text": "Updated dependencies and required npm and RustSec checks before releases."
           }
         ]
       }

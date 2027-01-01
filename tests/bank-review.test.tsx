@@ -36,6 +36,7 @@ it("уведомление раскрывается по запросу, скр�
   localStorage.setItem("app-locale", "ru");
   render(<I18nProvider><BankSuggestionsCard currency="RUB" /></I18nProvider>);
   await screen.findByText("Карта · Кафе");
+  expect(screen.getByTestId("bank-suggestion")).toHaveTextContent(/14.*2026.*Получено/);
   expect(document.body.innerHTML).not.toContain(source);
   fireEvent.click(screen.getByText("Показать уведомление"));
   expect(screen.getByText(source)).toBeTruthy();

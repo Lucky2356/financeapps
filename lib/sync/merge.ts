@@ -33,6 +33,7 @@ import { isSupportedCurrency } from "@/lib/currency";
 import { combinePurchases } from "@/lib/sync/portfolio-merge";
 import { checkUnbasedSales, reconcileSales } from "@/lib/sync/reconcile-sales";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
+import { transferKeyOf } from "@/lib/transactions/transfers";
 import {
   DELETIONS_FIELD,
   indexRows,
@@ -259,6 +260,69 @@ function inTheirOrder(
   return result;
 }
 
+function transactionGroup(row: Row): string | null {
+  const transfer = transferKeyOf(row as Parameters<typeof transferKeyOf>[0]);
+  if (transfer) return "transfer:" + transfer;
+  return typeof row.splitGroupId === "string" && row.splitGroupId ? "split:" + row.splitGroupId : null;
+}
+
+function accountId(row: Row) {
+  return (row.account as { id?: string } | undefined)?.id;
+}
+
+function sameTransferLeg(a: Row, b: Row) {
+  return a.type === b.type && a.amount === b.amount &&
+    a.transferRate === b.transferRate && accountId(a) === accountId(b);
+}
+
+// A conflict picker operates on a single row. Never hand it a decision that
+// could delete one leg of a transfer or part of a receipt independently.
+function checkGroups(
+  base: Map<string, Row>, mine: Map<string, Row>, theirs: Map<string, Row>,
+  merged: Map<string, Row>, conflicts: RowConflict[]
+) {
+  const groups = new Map<string, Set<string>>();
+  for (const source of [base, mine, theirs]) {
+    for (const [id, row] of source) {
+      const group = transactionGroup(row);
+      if (!group) continue;
+      const ids = groups.get(group) ?? new Set<string>();
+      ids.add(id);
+      groups.set(group, ids);
+    }
+  }
+  const disputed = new Set(conflicts.filter(c => {
+    if (c.collection !== "transactions") return false;
+    if (!c.mine || !c.theirs) return true;
+    const group = transactionGroup(c.mine);
+    return group !== transactionGroup(c.theirs) ||
+      (group?.startsWith("transfer:") && !sameTransferLeg(c.mine, c.theirs));
+  }).map(c => c.key));
+  for (const [group, ids] of groups) {
+    const members = [...ids].filter(id => {
+      const row = merged.get(id);
+      return row && transactionGroup(row) === group;
+    });
+    const transfer = group.startsWith("transfer:");
+    const complete = members.length === ids.size && members.length >= 2 &&
+      [mine, theirs].some(source => members.every(id => {
+        const row = source.get(id);
+        if (!row || transactionGroup(row) !== group) return false;
+        if (!transfer) return true;
+        // Do not mix the debit from one exchange rate with the credit from another.
+        return sameTransferLeg(row, merged.get(id)!);
+      }));
+    const validPair = !transfer || (members.length === 2 &&
+      accountId(merged.get(members[0])!) !== accountId(merged.get(members[1])!) &&
+      members.some(id => merged.get(id)?.type === "INCOME") &&
+      members.some(id => merged.get(id)?.type === "EXPENSE"));
+    if (![...ids].some(id => disputed.has(id)) && (!members.length || (complete && validPair))) continue;
+    throw new MergeBlockedError(getClientLocale() === "en"
+      ? "Conflicting changes to a transfer or split purchase. Both copies kept. Restore the complete operation or delete it on both devices before retrying."
+      : "Устройства по-разному изменили перевод или разделённую покупку. Обе копии сохранены. Восстановите операцию целиком или удалите её на обоих устройствах и повторите синхронизацию.");
+  }
+}
+
 /** Слияние одного раздела. Дописывает спорные строки в `conflicts`. */
 function mergeCollection(
   collection: string,
@@ -374,6 +438,7 @@ function mergeCollection(
     if (winner) merged.set(key, winner);
   }
 
+  if (collection === "transactions") checkGroups(baseRows, mineRows, theirsRows, merged, conflicts);
   return inTheirOrder(merged, mineRows, theirsRows);
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "financial-assistant"
-version = "2.19.16"
+version = "2.19.17"
 description = "Financial Assistant MVP desktop shell"
 authors = ["Financial Assistant"]
 edition = "2021"

@@ -25,6 +25,22 @@ final class BankFilter {
         return SECRET.matcher(SPACE.matcher(INVISIBLE.matcher(text).replaceAll("")).replaceAll(" ")).find();
     }
 
+    static boolean trusted(java.util.Set<String> allowed, String pkg) {
+        return allowed != null && !pkg.isEmpty() && allowed.contains(pkg);
+    }
+
+    /** One per Android post. Replays produce the same keys even after an unrelated line moves. */
+    static final class Occurrences {
+        private final java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+
+        String key(String nativeKey, long at, String body) {
+            String pair = at + ":" + body;
+            int index = counts.getOrDefault(pair, 0);
+            counts.put(pair, index + 1);
+            return index == 0 ? nativeKey : nativeKey + ":" + index;
+        }
+    }
+
     static boolean accept(String title, String body) {
         // Never keep only a prefix omitting a trailing refusal or a secret warning.
         if (title.length() > 300 || body.length() > 1000) return false;

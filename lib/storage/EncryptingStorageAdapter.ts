@@ -78,6 +78,29 @@ export function isSealedBook(value: unknown): value is SealedBook {
   return candidate.alg === "AES-GCM" && typeof candidate.ct === "string";
 }
 
+// Books use immutable transaction rows. Yield between large batches while
+// preserving the existing single encrypted document and atomic storage write.
+export async function serializeBook(value: unknown): Promise<string> {
+  if (!value || typeof value !== "object" || !("transactions" in value) ||
+      !Array.isArray(value.transactions) || value.transactions.length < 10000 ||
+      !("schemaVersion" in value)) return JSON.stringify(value);
+  const { transactions, ...rest } = value;
+  const rows = transactions.slice();
+  const head = JSON.stringify(rest);
+  const pieces = [head.slice(0, -1), head === "{}" ? "" : ",", '"transactions":['];
+  let last = Date.now();
+  for (let i = 0; i < rows.length; i += 2500) {
+    if (i) pieces.push(",");
+    pieces.push(JSON.stringify(rows.slice(i, i + 2500)).slice(1, -1));
+    if (Date.now() - last >= 12) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      last = Date.now();
+    }
+  }
+  pieces.push("]}");
+  return pieces.join("");
+}
+
 export class EncryptingStorageAdapter implements StorageAdapter {
   /** Ключ книги. null — заперто. В памяти и только в памяти. */
   private bookKey: CryptoKey | null = null;
@@ -117,7 +140,10 @@ export class EncryptingStorageAdapter implements StorageAdapter {
   }
 
   async seal<T>(value: T): Promise<SealedBook> {
-    return sealBook(JSON.stringify(value), this.require());
+    const key = this.require();
+    const text = await serializeBook(value);
+    if (key !== this.bookKey) throw new BookLockedError();
+    return sealBook(text, key);
   }
 
   async getItem<T>(key: string): Promise<T | null> {
@@ -142,7 +168,9 @@ export class EncryptingStorageAdapter implements StorageAdapter {
   async setItem<T>(key: string, value: T): Promise<void> {
     if (UNSEALED_KEYS.includes(key)) return this.inner.setItem(key, value);
     const bookKey = this.require();
-    await this.inner.setItem(key, await sealBook(JSON.stringify(value), bookKey));
+    const sealed = await this.seal(value);
+    if (bookKey !== this.bookKey) throw new BookLockedError();
+    await this.inner.setItem(key, sealed);
   }
 
   // Убрать можно и запертым: для этого читать нечего.

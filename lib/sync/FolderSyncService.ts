@@ -34,16 +34,16 @@ async function currentSnapshot(folder: string) {
 }
 
 export async function pushToFolder(folder: string, passphrase: string, confirm?: ConfirmSnapshot): Promise<boolean> {
-  const initial = confirm ? await currentSnapshot(folder) : null;
-  if (confirm && initial !== null) {
+  const initial = await currentSnapshot(folder);
+  if (initial !== null) {
     const { exportedAt, backup } = JSON.parse(await decryptString(initial, passphrase));
     if (!backup) throw new Error(apiText("api.folder.empty"));
-    if (!(await confirm(exportedAt ?? null))) return false;
+    if (!confirm || !(await confirm(exportedAt ?? null))) return false;
   }
   const backup = await apiClient.get("/backup");
   const payload = JSON.stringify({ exportedAt: new Date().toISOString(), backup });
   const encrypted = await encryptString(payload, passphrase);
-  if (confirm && (await currentSnapshot(folder)) !== initial) {
+  if ((await currentSnapshot(folder)) !== initial) {
     throw new Error(apiText("sync.folderChanged"));
   }
   await writeSyncFile(folder, encrypted);
@@ -69,6 +69,7 @@ export async function pullFromFolder(folder: string, passphrase: string, confirm
   // /backup reads the document from the `backup` field of the request body —
   // the same shape the restore button sends. Posting the bare document made
   // every pull fail with «Файл не похож на резервную копию…».
+  if (await currentSnapshot(folder) !== encrypted) throw new Error(apiText("sync.folderChanged"));
   await apiClient.post("/backup", { backup: parsed.backup });
   return { exportedAt: parsed.exportedAt ?? null };
 }

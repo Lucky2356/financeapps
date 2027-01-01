@@ -145,6 +145,8 @@ export async function refreshPhoneReminders(): Promise<void> {
   const scheduled = granted && await writePhoneUpdate(ticket, () => scheduleReminders(safe));
   if (!currentPhoneUpdate(ticket)) return;
   if (!scheduled) {
+    await writePhoneUpdate(ticket, cancelReminders);
+    if (!currentPhoneUpdate(ticket)) return;
     if (!warned) toast.warning(locale === "en" ? "Reminders unavailable. Check notification settings." : "Напоминания недоступны. Проверьте разрешение и канал уведомлений.");
     warned = true;
     return;

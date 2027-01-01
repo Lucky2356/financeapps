@@ -127,7 +127,10 @@ export function ImportExportPanel({
 }) {
   const { t, locale } = useI18n();
   const { data: pageData, reload: reloadReferences } = useApiPageData(data, "/import");
-  const { data: transactionData, reload: reloadTransactions } = useApiPageData(
+  const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
+  const [fromDay, setFromDay] = useState("");
+  const [toDay, setToDay] = useState("");
+  const { data: transactionData, ready: ledgerReady, failed: ledgerFailed, reload: reloadTransactions } = useApiPageData(
     {
       source: data.source,
       transactions,
@@ -144,23 +147,23 @@ export function ImportExportPanel({
         hasNextPage: false
       }
     },
-    // The whole ledger, not the first page of it: this panel exports it and
-    // looks through it for duplicates, and a page of twenty made a CSV export
-    // twenty rows long and «пропустить дубликаты» find nothing.
-    "/transactions?limit=all"
+    rows.length ? "/transactions?limit=all" : `/transactions?limit=10&from=${fromDay}&to=${toDay}`
   );
   const [fields, setFields] = useState<string[]>([]);
-  const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [mapping, setMapping] = useState<CsvColumnMapping>(emptyMapping);
   const [importPending, setImportPending] = useState(false);
   const [exportPending, setExportPending] = useState(false);
-  const [fromDay, setFromDay] = useState("");
-  const [toDay, setToDay] = useState("");
   const [anonymous, setAnonymous] = useState(false);
-  const exportRows = useMemo(() => !fromDay && !toDay ? transactionData.transactions :
-    transactionData.transactions.filter(row => (!fromDay || row.date.slice(0,10) >= fromDay) && (!toDay || row.date.slice(0,10) <= toDay)),
-    [fromDay, toDay, transactionData.transactions]);
+  const invalidPeriod = !!fromDay && !!toDay && fromDay > toDay;
+  const exportCount = useMemo(() => {
+    if (invalidPeriod || !ledgerReady || ledgerFailed) return 0;
+    if (!rows.length || (!fromDay && !toDay)) return transactionData.pagination.total;
+    return transactionData.transactions.reduce((count, row) => {
+      const day = row.date.slice(0, 10);
+      return count + Number((!fromDay || day >= fromDay) && (!toDay || day <= toDay));
+    }, 0);
+  }, [invalidPeriod, ledgerReady, ledgerFailed, rows.length, fromDay, toDay, transactionData]);
   const [restorePending, setRestorePending] = useState(false);
   const [preUpgrade, setPreUpgrade] = useState<PreUpgradeBackup | null>(null);
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
@@ -211,9 +214,17 @@ export function ImportExportPanel({
   }
 
   async function exportLedger(csv: boolean) {
-    if (exportPending || !exportRows.length) return;
+    if (exportPending || !exportCount || invalidPeriod) return;
     setExportPending(true);
     try {
+      const params = new URLSearchParams({ limit: "all" });
+      if (fromDay) params.set("from", fromDay);
+      if (toDay) params.set("to", toDay);
+      const { transactions: exportRows } = await apiClient.get(`/transactions?${params}`);
+      if (!exportRows.length) {
+        toast.info(locale === "en" ? "No transactions in this period" : "За этот период операций нет");
+        return;
+      }
       const service = new ExportService();
       const parts: string[] = [];
       const batch = 2500;
@@ -402,7 +413,7 @@ export function ImportExportPanel({
 
   async function submitImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (importPending) return;
+    if (importPending || !ledgerReady || ledgerFailed) return;
     const rowsToImport =
       skipDuplicates && duplicateIndices.size > 0
         ? rows.filter((_, index) => !duplicateIndices.has(index))
@@ -647,8 +658,9 @@ export function ImportExportPanel({
 
           {/* A copy is for this app; these two are for anything else — kept
                 quiet and on one line, because that is how often they are used. */}
+          {invalidPeriod && <p role="alert">{locale === "en" ? "Check the date range" : "Проверьте даты периода"}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
-            <span className="text-muted-foreground">{t("imp.exportTitle")} · {exportRows.length}</span>
+            <span className="text-muted-foreground">{t("imp.exportTitle")} · {exportCount}</span>
             <details className="w-full">
               <summary className="cursor-pointer py-2">{locale === "en" ? "Period and privacy" : "Период и конфиденциальность"}</summary>
               <div className="flex flex-wrap gap-3 py-2">
@@ -657,11 +669,11 @@ export function ImportExportPanel({
                 <label className="flex items-center gap-2"><input type="checkbox" checked={anonymous} onChange={e => setAnonymous(e.target.checked)}/>{locale === "en" ? "Omit names and descriptions" : "Без названий и описаний"}</label>
               </div>
             </details>
-            <Button type="button" variant="ghost" size="sm" onClick={() => void exportLedger(true)} disabled={exportPending || !exportRows.length}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void exportLedger(true)} disabled={exportPending || !exportCount || invalidPeriod}>
               <Download className="size-4" />
               CSV
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => void exportLedger(false)} disabled={exportPending || !exportRows.length}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void exportLedger(false)} disabled={exportPending || !exportCount || invalidPeriod}>
               <FileJson className="size-4" />
               JSON
             </Button>
@@ -1000,7 +1012,7 @@ export function ImportExportPanel({
                 <Button type="button" variant="outline" onClick={() => setImportStep(2)}>
                   {t("ob.back")}
                 </Button>
-                <Button type="submit" disabled={importPending || validation.validRows <= (skipDuplicates ? duplicateIndices.size : 0)}>
+                <Button type="submit" disabled={importPending || !ledgerReady || ledgerFailed || validation.validRows <= (skipDuplicates ? duplicateIndices.size : 0)}>
                   <Upload className="size-4" />
                   {t("imp.importBtn", {
                     n: skipDuplicates

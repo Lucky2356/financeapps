@@ -65,7 +65,7 @@ const OWN_TRANSFER =
 // Входящий «перевод 500р от Ивана» не равнозначен «по договору от ...».
 // Разрешаем перед «от» только сумму и служебные слова, не произвольное назначение.
 const SENDER = new RegExp(
-  String.raw`перевод(?: по (?:номеру телефона|карте|реквизитам))?(?: (?:по |через )?сбп)?(?: (?:на сумму )?[+]? *` + MONEY +
+  String.raw`перевод(?: по (?:номеру телефона|карте|реквизитам))?(?: (?:по |через )?сбп)?(?: на (?:карту|сч[её]т)(?: [*•]\d{4})?)?(?: (?:на сумму )?[+]? *` + MONEY +
   String.raw`\.?)?(?: (?:по |через )?сбп)? от (?=[а-яёa-z«"+])`, "i"
 );
 // Слова, при которых это точно трата, даже если где-то рядом «от».
@@ -165,17 +165,28 @@ export function bankSecret(text: string) {
 }
 
 function operationDate(text: string, at: number) {
-  const d = /(?:^|\s)(?:(20\d\d)-(\d\d)-(\d\d)|(\d\d)[./](\d\d)[./](20\d\d))(?=$|[\s,T])/i.exec(text);
-  if (!d) return dayOf(at);
-  const date = new Date(Number(d[1] ?? d[6]), Number(d[2] ?? d[5]) - 1, Number(d[3] ?? d[4]));
-  return date.getMonth() === Number(d[2] ?? d[5]) - 1 && date.getDate() === Number(d[3] ?? d[4]) && date.getTime() <= at &&
-    at - date.getTime() <= 14 * 86400000 ? dayOf(date.getTime()) : dayOf(at);
+  // A decimal price is not a date. Require a following number for DD.MM.
+  const d = /(?:^|\s)(?:(20\d\d)-(\d\d)-(\d\d)|(\d\d)[./](\d\d)(?:[./]((?:20)?\d\d)|(?= +[-+−]?\d)))(?=$|[\s,T])/i.exec(text);
+  if (!d) return null;
+  const received = new Date(at);
+  const year = d[1] ?? d[6];
+  const month = Number(d[2] ?? d[5]) - 1;
+  const day = Number(d[3] ?? d[4]);
+  const date = new Date(year ? Number(year) + (year.length === 2 ? 2000 : 0) : received.getFullYear(), month, day);
+  if (!year && date.getTime() > at) date.setFullYear(date.getFullYear() - 1);
+  received.setHours(0, 0, 0, 0);
+  // Short dates have no year. Never infer a purchase nearly a year ago
+  // from a date just ahead of delivery, but keep the previous statement cycle.
+  received.setDate(received.getDate() - 90);
+  return date.getMonth() === month && date.getDate() === day && date.getTime() <= at &&
+    date >= received ? dayOf(date.getTime()) : dayOf(at);
 }
 
 export function parseBankNotification(item: BankNotification): BankSuggestion | null {
   const parts = [item.title, item.text].map(v => v.replace(/\p{Cf}/gu, "").replace(/\s+/g, " ").trim()).filter(Boolean);
   const source = parts.join(". ");
   const combined = parts.join(" ");
+  if (/аннулиров|подтвердить|(?:требуется|нужно|необходимо) подтверждение|через (?:\d+ )?(?:недел|месяц|день|дня|дней|час|минут)|\b(?:reversed|voided|scheduled|confirmation required)\b/i.test(combined)) return null;
   if (bankSecret(combined) || /не (?:был[оаи]? )?(?:одобр|исполн|произвед|принят|разреш)|запрошен|в ожидании|на рассмотрении|на проверке|холд(?![а-яё])|зарезервир|напоминаем об? |поступят|поступит|оформлен[ао]? возврат|возврат.{0,50}оформлен|отложен|ожидание|authorization hold|on hold|not completed|not processed/i.test(combined)) return null;
   if (!source || !Number.isFinite(new Date(item.at).getTime()) ||
       SKIP.test(source.replace(EXTRA_FAILURE, "").replace(/если (?:вы )?не совершали/gi, "")) || NOT_SETTLED.test(source) ||
@@ -188,6 +199,7 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   // In "10:00-1200,45 ₽", -1200 is money, not a time zone. Detach
   // signed amounts before stripping ISO offsets so cents never stand alone.
   const normalize = (s: string) => s
+    .replace(/(:\d{2}(?:[.,]\d+)?)([+−-])(?=[1-9]\d{3}(?:[.,]\d{1,2})? *(?:₽|р|ru[br]))/gi, "$1 $2")
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?[+−-]\d{2}:?\d{2}\b/gi, " ")
     .replace(/(:\d{2}(?:[.,]\d+)?)([+−-])(?=\d{4}(?:[.,]\d{1,2})? *(?:₽|р|ru[br]))/gi, "$1 $2")
     .replace(/(?<!:)(\b\d{1,2}:\d{2})([+−-])(?=[1-9]\d? \d{3}(?:[.,]\d{1,2})? *(?:₽|р|ru[br]))/gi, "$1 $2")
@@ -216,10 +228,13 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const withoutBalance = withoutDate.replace(BALANCE, " ");
   const amounts = [...withoutBalance.matchAll(AMOUNTS)];
   const principal = amounts.filter(m => !/(?:комиссия|сбор|бонусы|ндс|к[еэ]шб[еэ]к|cashback)\s*[:=]?\s*$/i.test(withoutBalance.slice(0, m.index)));
-  const partialRefund = amounts.find(m => /(?:частичный )?возврат\s*[:=]?\s*$/i.test(withoutBalance.slice(0, m.index)));
+  const inPoints = (m: RegExpMatchArray) =>
+    /^\s*(?:в )?(?:балл|бонус|points)/i.test(withoutBalance.slice(m.index! + m[0].length));
+  const partialRefund = amounts.find(m => !inPoints(m) &&
+    /(?:возврат|возвращено|refund)(?: на (?:карту|сч[её]т)(?: [*•]\d{4})?)?(?: на сумму)?\s*[:=]?\s*$/i.test(withoutBalance.slice(0, m.index)));
   const money = amounts.length > 1 ? partialRefund ?? principal[0] : amounts[0];
   if (partialRefund && amounts.length > 1) type = "INCOME";
-  if (!money) return null;
+  if (!money || inPoints(money)) return null;
   const prefix = withoutBalance.slice(0, money.index);
   if (/возврат до |возможен возврат|условия возврата/i.test(prefix)) return null;
   if (/\d $/.test(prefix) && !CARD_AT_END.test(prefix.trimEnd())) return null;
@@ -229,7 +244,6 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const main = toNumber(money[1]);
   if (cents && (cents[1].length > 2 || !Number.isInteger(main))) return null;
   const amount = cents ? (main * 100 + Number(cents[1])) / 100 : main;
-  if (!(amount > 0) || amount > 100_000_000) return null;
 
   // «Зачисление на карту 1000 ₽» не содержит номера карты.
   const card = CARD.exec(safe.replace(AMOUNTS, " "));
@@ -239,9 +253,12 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
   const signed = /\d{1,2}:\d\d:\d\d(?:[.,]\d+)?([+−-])([1-9]\d?) (\d{3}(?:[.,]\d{1,2})?)\s*(?:₽|р|ru[br])/i.exec(combined);
   const larger = signed ? toNumber(signed[2] + signed[3]) : amount;
   const preferLarger = Boolean(signed && signed[2].length === 1 &&
-    (signed[1] === "+" ? type === "INCOME" : type === "EXPENSE"));
-  const date = operationDate(combined, item.at);
-  const review = possibleTransfer || Boolean(item.grouped) || date !== dayOf(item.at) ||
+    (signed[1] === "+" ? type === "INCOME" : type === "EXPENSE") && amount === toNumber(signed[3]));
+  const chosen = preferLarger ? larger : amount;
+  if (!(chosen > 0) || chosen > 100_000_000) return null;
+  const reportedDate = operationDate(combined, item.at);
+  const date = reportedDate ?? dayOf(item.at);
+  const review = possibleTransfer || Boolean(item.grouped) || reportedDate !== null ||
     /\d{2}[./]\d{2}[./]20\d\d|20\d\d-\d\d-\d\d/.test(combined) ||
     (income && /[-−]\s*\d/.test(prefix) && !expense) ||
     amounts.length > 1 || shortZone.test(source) || (income && expense && !returning) ||
@@ -253,15 +270,15 @@ export function parseBankNotification(item: BankNotification): BankSuggestion | 
     fingerprint: hash(`${item.package}|${type}|${preferLarger ? larger : amount}|${date}|${card?.[1] ?? card?.[2] ?? ""}`),
     possibleTransfer,
     type,
-    amount: preferLarger ? larger : amount,
-    alternateAmount: larger !== amount ? (preferLarger ? amount : larger) : undefined,
+    amount: chosen,
+    alternateAmount: larger !== amount && amount > 0 && signed && amount === toNumber(signed[3]) ? (preferLarger ? amount : larger) : undefined,
     merchant: merchant === item.app || merchant === "Банк" ? "" : merchant,
     card: card ? (card[1] ?? card[2] ?? null) : null,
     date,
     at: item.at,
     app: item.app,
     source: safe.slice(0, 300),
-    parserVersion: 16,
+    parserVersion: 17,
     review
   };
 }

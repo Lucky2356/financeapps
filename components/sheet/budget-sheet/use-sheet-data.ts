@@ -84,7 +84,7 @@ export function useSheetData({
 
   const save = useCallback(
     async (changes: CellChange[], options: { undoable?: boolean } = {}) => {
-      if (changes.length === 0) return;
+      if (changes.length === 0) return false;
       if (options.undoable !== false) {
         setRedo([]);
         const before = changes.map((change) => ({
@@ -111,10 +111,12 @@ export function useSheetData({
       });
       try {
         await apiClient.post("/sheet", { sheetId, action: "setCells", cells: changes });
+        return true;
       } catch (cause) {
         setUndo([]);
         setRedo([]);
         toast.error((cause as Error).message);
+        return false;
       } finally {
         if (--pendingWrites.current === 0) await reload();
       }
@@ -176,7 +178,7 @@ export function useSheetData({
       toast(words.copyNothing);
       return;
     }
-    void save(changes).then(() =>
+    void save(changes).then(saved => saved &&
       toast.success(format(words.copied, { cells: countOf(changes.length, "cells") }))
     );
   }
@@ -184,7 +186,7 @@ export function useSheetData({
   function clearWholeMonth(month: string) {
     const changes = clearMonth(computed.rows, sheet.columns, month);
     if (changes.length === 0) return;
-    void save(changes).then(() =>
+    void save(changes).then(saved => saved &&
       toast.success(format(words.cleared, { cells: countOf(changes.length, "cells") }))
     );
   }
@@ -203,8 +205,7 @@ export function useSheetData({
         toast(words.fillFromLedgerNothing);
         return;
       }
-      await save(changes);
-      toast.success(format(words.fillFromLedgerDone, { cells: countOf(changes.length, "cells") }));
+      if (await save(changes)) toast.success(format(words.fillFromLedgerDone, { cells: countOf(changes.length, "cells") }));
     } catch (cause) {
       toast.error((cause as Error).message);
     }

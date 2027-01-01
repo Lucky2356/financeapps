@@ -49,7 +49,7 @@ export function useSheetEdits({
   words: SheetWords;
   format: SheetFormat;
   count: SheetCount;
-  save: (changes: CellChange[], options?: { undoable?: boolean }) => Promise<void>;
+  save: (changes: CellChange[], options?: { undoable?: boolean }) => Promise<boolean>;
   undoLast: (forward?: boolean) => void;
   setPhoneCell: Dispatch<SetStateAction<Position | null>>;
   setMonthIndex: Dispatch<SetStateAction<number | null>>;
@@ -179,8 +179,7 @@ export function useSheetEdits({
         if (column) changes.push({ month, columnId: column.id, input: value });
       });
     });
-    await save(changes);
-    toast.success(format(words.pasted, { cells: count(changes.length, "cells") }));
+    if (await save(changes)) toast.success(format(words.pasted, { cells: count(changes.length, "cells") }));
   }
 
   function fillDown(position: Position) {
@@ -190,7 +189,7 @@ export function useSheetEdits({
     const changes = computed.rows
       .slice(position.row + 1)
       .map((row) => ({ month: row.month, columnId: column.id, input }));
-    void save(changes).then(() => toast.success(words.filled));
+    void save(changes).then(saved => saved && toast.success(words.filled));
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {

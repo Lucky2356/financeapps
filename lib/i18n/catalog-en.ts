@@ -2357,6 +2357,10 @@ export const en: Messages = {
   "sync.passphrasePlaceholder": "Choose a passphrase",
   "sync.passphraseHint":
     "Use the same passphrase on every device. It is never stored — enter it for each push/pull. If you forget it, the cloud data can't be recovered.",
+  "sync.folderChanged": "The file changed. Check the latest copy and try again.",
+  "sync.overwrite": "Replace the existing copy?",
+  "sync.snapshot": "Copy in folder · {date}",
+  "sync.unknownDate": "date unknown",
   "sync.push": "Push to cloud",
   "sync.pushing": "Pushing…",
   "sync.pushed": "Data pushed to the folder.",
