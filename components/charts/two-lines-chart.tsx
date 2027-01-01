@@ -3,6 +3,8 @@
 // Две линии на одной оси: «стоимость и вложено» или «ваши бумаги и индекс».
 // Первая — залитая область (главное), вторая — пунктир (с чем сравнивать).
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
 import {
   Area,
   CartesianGrid,
@@ -52,7 +54,13 @@ export function TwoLinesChart({
     })
   }));
   return (
-    <div className="h-64 w-full" role="img" aria-label={ariaLabel}>
+    <ChartImage
+      className="h-64 w-full"
+      description={describeChart(hidden, points, (p) =>
+        [p.label, p.a != null && `${nameA} ${format(p.a)}`, p.b != null && `${nameB} ${format(p.b)}`].filter(Boolean).join(", ")
+      )}
+      aria-label={ariaLabel}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={points} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <defs>
@@ -102,6 +110,6 @@ export function TwoLinesChart({
           />
         </ComposedChart>
       </ResponsiveContainer>
-    </div>
+    </ChartImage>
   );
 }

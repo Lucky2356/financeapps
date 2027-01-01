@@ -39,6 +39,8 @@ import { categoryLegend } from "@/lib/categories/breakdown";
 import { useAmountsHidden } from "@/components/amounts-toggle";
 import { useChartMotion } from "@/hooks/use-chart-motion";
 import { chartTooltipProps } from "@/components/charts/chart-tooltip";
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
 import { chartAxisTick, chartGridProps, chartTokens } from "@/lib/charts/palette";
 import { formatCurrency, formatDecimal, formatInputDate, formatDate } from "@/lib/format";
 import { axisMoney } from "@/lib/charts/format";
@@ -272,7 +274,18 @@ export function AnalyticsView({
           <CardTitle>{t("an.cashflow6m")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="h-60 w-full sm:h-72">
+          <ChartImage
+            className="h-60 w-full sm:h-72"
+            aria-label={t("an.cashflow6m")}
+            description={describeChart(hidden, data.monthlyCashflow, (p) =>
+              [
+                p.month,
+                `${t("an.income")} ${money(p.income)}`,
+                `${t("an.expense")} ${money(p.expense)}`,
+                `${t("an.savings")} ${money(p.savings)}`
+              ].join(", ")
+            )}
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={data.monthlyCashflow}
@@ -327,7 +340,7 @@ export function AnalyticsView({
                 />
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </ChartImage>
 
           {/* Three bars a month need saying which is which without hovering. */}
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
@@ -432,6 +445,7 @@ function StructureCard({
   const motion = useChartMotion();
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
+  const hidden = useAmountsHidden();
   const shown = categoryLegend(slices, otherLabel);
 
   return (
@@ -442,7 +456,13 @@ function StructureCard({
       <CardContent>
         {shown.length > 0 ? (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center xl:flex-col xl:items-stretch">
-            <div className="mx-auto size-40 shrink-0 sm:mx-0 xl:mx-auto">
+            <ChartImage
+              className="mx-auto size-40 shrink-0 sm:mx-0 xl:mx-auto"
+              aria-label={title}
+              description={describeChart(hidden, shown, (p) =>
+                `${p.category} ${formatCurrency(p.total, currency)}, ${formatDecimal(p.share, 1)}%`
+              )}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -462,11 +482,11 @@ function StructureCard({
                   </Pie>
                   <Tooltip
                     {...chartTooltipProps}
-                    formatter={(value) => [`${formatDecimal(Number(value), 1)}%`, shareLabel]}
+                    formatter={(value) => [hidden ? "•••" : `${formatDecimal(Number(value), 1)}%`, shareLabel]}
                   />
                 </PieChart>
               </ResponsiveContainer>
-            </div>
+            </ChartImage>
             <div className="min-w-0 flex-1 space-y-2">
               {(expanded ? slices : shown).map((cat) => {
                 const row = (
@@ -478,7 +498,7 @@ function StructureCard({
                       />
                       <span className="min-w-0 [overflow-wrap:anywhere]">{cat.category}</span>
                       <span className="num ml-auto max-w-full text-muted-foreground [overflow-wrap:anywhere]">
-                        {formatDecimal(cat.share, cat.share < 1 ? 1 : 0)}%
+                        {hidden ? "•••" : `${formatDecimal(cat.share, cat.share < 1 ? 1 : 0)}%`}
                       </span>
                       {cat.total > 0 ? (
                         <span className="num min-w-0 max-w-full font-medium [overflow-wrap:anywhere]">

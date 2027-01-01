@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
 import {
   Area,
   AreaChart,
@@ -41,7 +43,13 @@ export function StockPriceChart({ data, up }: { data: StockPricePoint[]; up: boo
     price: p.price
   }));
   return (
-    <div className="h-64 w-full" role="img" aria-label={t("chart.aria.stockPrice")}>
+    <ChartImage
+      className="h-64 w-full"
+      description={describeChart(hidden, points, (p) =>
+        `${p.label} ${p.price.toLocaleString(locale === "en" ? "en-US" : "ru-RU")} ₽`
+      )}
+      aria-label={t("chart.aria.stockPrice")}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={points} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <defs>
@@ -81,6 +89,6 @@ export function StockPriceChart({ data, up }: { data: StockPricePoint[]; up: boo
           />
         </AreaChart>
       </ResponsiveContainer>
-    </div>
+    </ChartImage>
   );
 }

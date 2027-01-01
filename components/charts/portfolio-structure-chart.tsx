@@ -1,5 +1,8 @@
 "use client";
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 import type { ChartDatum } from "@/types/finance";
@@ -11,12 +14,19 @@ import { formatDecimal } from "@/lib/format";
 
 export function PortfolioStructureChart({ data }: { data: ChartDatum[] }) {
   const { t } = useI18n();
+  const hidden = useAmountsHidden();
   const motion = useChartMotion();
   return (
     // The box is the caller's to size: this used to carry a fixed 288/320px of
     // its own, which drew a donut a third taller than the 176px slot it was put
     // in — the ring hung out of the bottom of the card.
-    <div className="size-full" role="img" aria-label={t("chart.aria.portfolioStructure")}>
+    <ChartImage
+      className="size-full"
+      description={describeChart(hidden, data, (p) =>
+        `${p.name} ${formatDecimal(p.value, 1)}%`
+      )}
+      aria-label={t("chart.aria.portfolioStructure")}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
@@ -36,10 +46,10 @@ export function PortfolioStructureChart({ data }: { data: ChartDatum[] }) {
           </Pie>
           <Tooltip
             {...chartTooltipProps}
-            formatter={(value) => `${formatDecimal(Number(value), 1)}%`}
+            formatter={(value) => hidden ? "•••" : `${formatDecimal(Number(value), 1)}%`}
           />
         </PieChart>
       </ResponsiveContainer>
-    </div>
+    </ChartImage>
   );
 }

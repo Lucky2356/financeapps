@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
-import { render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
+import { setAmountsHidden } from "@/lib/preferences";
+import { I18nProvider } from "@/lib/i18n/context";
+import { setDisplayLocale } from "@/lib/i18n/display-locale";
 import { describe, expect, it } from "vitest";
 
 import { CashflowChart } from "@/components/charts/cashflow-chart";
+import { describeChart } from "@/components/charts/describe-chart";
 import { ExpenseCategoryChart } from "@/components/charts/expense-category-chart";
 import { ForecastBalanceChart } from "@/components/charts/forecast-balance-chart";
 import { NetWorthChart } from "@/components/charts/net-worth-chart";
@@ -11,7 +15,42 @@ import { PortfolioStructureChart } from "@/components/charts/portfolio-structure
 // Recharts needs a sized container; jsdom reports 0×0, so these are mount smoke
 // tests — they guard against import/prop/runtime regressions, not pixel output.
 // ResizeObserver is polyfilled in tests/setup.ts.
+function chartDescription(container: HTMLElement) {
+  const id = container.querySelector('[role="img"]')?.getAttribute("aria-describedby");
+  return id ? document.getElementById(id)?.textContent : null;
+}
+
 describe("charts render without crashing", () => {
+  it("limits spoken history and never formats hidden values", () => {
+    const points = Array.from({ length: 1_000 }, (_, i) => i);
+    expect(describeChart(false, points, String)).toBe("0. 1 … 997. 998. 999");
+    expect(describeChart(false, [], String)).toBeUndefined();
+    expect(describeChart(true, points, () => { throw Error("masked"); })).toBeUndefined();
+  });
+
+  it.each(["ru", "en"])("describes both series in %s and removes the text when masked", async (locale) => {
+    localStorage.setItem("app-locale", locale);
+    const { container, unmount } = render(
+      <I18nProvider>
+        <CashflowChart data={[{ month: "May", income: 321, expense: 123 }]} currency="USD" />
+      </I18nProvider>
+    );
+    const description = () => chartDescription(container);
+    try {
+      await waitFor(() => expect(description()).toContain(locale === "en" ? "Income" : "Доходы"));
+      expect(description()).toMatch(/May.*321.*123/);
+      act(() => setAmountsHidden(true));
+      expect(description()).toBeNull();
+      act(() => setAmountsHidden(false));
+      expect(description()).toContain("321");
+    } finally {
+      unmount();
+      setAmountsHidden(false);
+      localStorage.removeItem("app-locale");
+      setDisplayLocale("ru");
+    }
+  });
+
   it("CashflowChart with data and when empty", () => {
     const { container, rerender } = render(
       <CashflowChart
@@ -36,6 +75,14 @@ describe("charts render without crashing", () => {
       />
     );
     expect(container.querySelector("div")).toBeTruthy();
+    expect(chartDescription(container)).toContain("Еда");
+    act(() => setAmountsHidden(true));
+    try {
+      expect(container.querySelector("[aria-describedby]")).toBeNull();
+      expect(container.textContent).not.toMatch(/\d/);
+    } finally {
+      act(() => setAmountsHidden(false));
+    }
     rerender(<ExpenseCategoryChart data={[]} />);
     expect(container.querySelector("div")).toBeTruthy();
   });

@@ -7,6 +7,10 @@
 // Сворачивается, и выбор помнится на устройстве: кому график не нужен, тот
 // закрыл его один раз. Recharts грузится, только пока график раскрыт.
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
+import { monthLabel } from "@/components/sheet/sheet-text";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { BarChart3, ChevronDown } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
@@ -35,6 +39,7 @@ export function SheetTotalChart({
   money: (value: number) => string;
   onPick: (month: string) => void;
 }) {
+  const hidden = useAmountsHidden();
   const [open, setOpen] = useState(true);
 
   useEffect(() => {
@@ -79,9 +84,11 @@ export function SheetTotalChart({
         />
       </button>
       {open ? (
-        <div
+        <ChartImage
           className="h-32 px-1 pb-2 sm:h-36"
-          role="img"
+          description={describeChart(hidden, points, (p) =>
+            `${monthLabel(p.month, locale, "long")} ${money(p.total)}`
+          )}
           aria-label={words.chartAria}
           data-testid="sheet-chart-plot"
         >
@@ -92,7 +99,7 @@ export function SheetTotalChart({
             label={words.total}
             onPick={onPick}
           />
-        </div>
+        </ChartImage>
       ) : null}
     </section>
   );

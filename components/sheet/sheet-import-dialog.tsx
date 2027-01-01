@@ -91,12 +91,32 @@ export function SheetImportDialog({
     setPlan(planImport(grid, refs));
   }
 
+  const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  const sourceRevision = useRef(0);
+
+  function closeImport() {
+    if (busy) return;
+    sourceRevision.current++;
+    setSheets([]);
+    setText("");
+    setPlan(null);
+    setSkipped(new Set());
+    onOpenChange(false);
+  }
+
   async function onFile(file: File) {
+    const revision = ++sourceRevision.current;
+    setSheets([]);
+    setText("");
+    setPlan(null);
+    setSkipped(new Set());
     try {
       if (file.size > 16 * 1024 * 1024) throw new Error(locale === "en" ? "Select a file up to 16 MiB" : "Выберите файл до 16 МиБ");
       if (/\.xlsx$/i.test(file.name)) {
         const { default: readXlsxFile } = await import("read-excel-file/browser");
+        if (revision !== sourceRevision.current) return;
         const read = await readXlsxFile(file);
+        if (revision !== sourceRevision.current) return;
         const list = read.map((sheet) => ({
           name: sheet.sheet,
           grid: gridFromCells(sheet.data as unknown[][])
@@ -107,12 +127,15 @@ export function SheetImportDialog({
       } else {
         // Не текстом файла: он читается только как UTF-8, и CSV из Excel в cp1251
         // превращался в «����» — ни шапки, ни месяцев. Как у импорта выписок.
-        const content = decodeTextBytes(await file.arrayBuffer());
+        const bytes = await file.arrayBuffer();
+        if (revision !== sourceRevision.current) return;
+        const content = decodeTextBytes(bytes);
         setSheets([]);
         setText(content);
         fromGrid(gridFromText(content));
       }
     } catch (cause) {
+      if (revision !== sourceRevision.current) return;
       toast.error(format(words.importBadFile, { error: (cause as Error).message }));
     }
   }
@@ -147,7 +170,7 @@ export function SheetImportDialog({
       }),
     [sheets, refs]
   );
-  const [skipped, setSkipped] = useState<Set<number>>(new Set());
+
 
   async function runWholeBook() {
     setBusy(true);
@@ -209,7 +232,7 @@ export function SheetImportDialog({
   const roles: ImportRole[] = [...SHEET_COLUMN_KINDS, "total", "skip"];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => next ? onOpenChange(true) : closeImport()}>
       <DialogContent className="sm:max-w-3xl" data-testid="sheet-import">
         <DialogHeader>
           <DialogTitle>{words.importTitle}</DialogTitle>
@@ -225,6 +248,7 @@ export function SheetImportDialog({
             value={text}
             placeholder={t("ui.sheetImport.pastePlaceholder")}
             onChange={(event) => {
+              sourceRevision.current++;
               setText(event.target.value);
               setSheets([]);
               fromGrid(gridFromText(event.target.value));
@@ -497,7 +521,7 @@ export function SheetImportDialog({
         )}
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" onClick={closeImport}>
             {words.cancel}
           </Button>
           <Button type="button" disabled={!payload || busy} onClick={() => void run()}>

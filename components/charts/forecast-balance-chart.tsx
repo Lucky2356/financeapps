@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
 import {
   Area,
   AreaChart,
@@ -27,7 +29,13 @@ export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]
   const touch = useMediaQuery("(pointer: coarse)");
   const hidden = useAmountsHidden();
   return (
-    <div className="h-72 w-full sm:h-80" role="img" aria-label={t("chart.aria.forecast")}>
+    <ChartImage
+      className="h-72 w-full sm:h-80"
+      description={describeChart(hidden, data, (p) =>
+        `${p.label} ${formatCurrency(p.balance, currency)}`
+      )}
+      aria-label={t("chart.aria.forecast")}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <defs>
@@ -58,6 +66,6 @@ export function ForecastBalanceChart({ data, currency }: { data: ForecastPoint[]
           />
         </AreaChart>
       </ResponsiveContainer>
-    </div>
+    </ChartImage>
   );
 }

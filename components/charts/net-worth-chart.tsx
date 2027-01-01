@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
 import {
   Area,
   AreaChart,
@@ -24,7 +26,13 @@ export function NetWorthChart({ data, currency }: { currency?: string; data: Net
   const motion = useChartMotion();
   const hidden = useAmountsHidden();
   return (
-    <div className="h-64 w-full sm:h-72" role="img" aria-label={t("chart.aria.netWorth")}>
+    <ChartImage
+      className="h-64 w-full sm:h-72"
+      description={describeChart(hidden, data, (p) =>
+        `${p.month} ${formatCurrency(p.value, currency)}`
+      )}
+      aria-label={t("chart.aria.netWorth")}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <defs>
@@ -58,6 +66,6 @@ export function NetWorthChart({ data, currency }: { currency?: string; data: Net
           />
         </AreaChart>
       </ResponsiveContainer>
-    </div>
+    </ChartImage>
   );
 }

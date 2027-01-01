@@ -3,6 +3,9 @@
 // «История остатка»: сколько лежало в конце каждого месяца — на всех счетах
 // вместе, в подушке или на одном счёте (lib/accounts/balance-history.ts).
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
+import { useAmountsHidden } from "@/components/amounts-toggle";
 import { LineChart as LineChartIcon } from "lucide-react";
 import { useState } from "react";
 import {
@@ -44,6 +47,7 @@ const EMPTY: HistoryPage = {
 
 export function BalanceHistoryCard() {
   const { t, locale } = useI18n();
+  const hidden = useAmountsHidden();
   const motion = useChartMotion();
   const [months, setMonths] = useState("12");
   const [pick, setPick] = useState("total");
@@ -119,7 +123,13 @@ export function BalanceHistoryCard() {
             {t("bh.goalsIncluded", { amount: formatCurrency(goals, currency) })}
           </p>
         )}
-        <div className="h-56 w-full" role="img" aria-label={t("bh.title")}>
+        <ChartImage
+          className="h-56 w-full"
+          description={describeChart(hidden, points, (p) =>
+            `${p.label} ${formatCurrency(p.value, currency)}`
+          )}
+          aria-label={t("bh.title")}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
@@ -161,7 +171,7 @@ export function BalanceHistoryCard() {
               />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </ChartImage>
       </CardContent>
     </Card>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartImage } from "@/components/charts/chart-image";
+import { describeChart } from "@/components/charts/describe-chart";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import type { MonthlyCashflowDatum } from "@/types/finance";
@@ -18,7 +20,13 @@ export function CashflowChart({ data, currency }: { currency?: string; data: Mon
   const touch = useMediaQuery("(pointer: coarse)");
   const hidden = useAmountsHidden();
   return (
-    <div className="h-72 w-full sm:h-80" role="img" aria-label={t("chart.aria.cashflow")}>
+    <ChartImage
+      className="h-72 w-full sm:h-80"
+      description={describeChart(hidden, data, (p) =>
+        `${tooltipMonth(p.month, locale)}. ${t("chart.series.income")} ${formatCurrency(p.income, currency)}, ${t("chart.series.expense")} ${formatCurrency(p.expense, currency)}`
+      )}
+      aria-label={t("chart.aria.cashflow")}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid {...chartGridProps} />
@@ -58,6 +66,6 @@ export function CashflowChart({ data, currency }: { currency?: string; data: Mon
           />
         </BarChart>
       </ResponsiveContainer>
-    </div>
+    </ChartImage>
   );
 }
