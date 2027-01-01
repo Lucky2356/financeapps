@@ -49,7 +49,7 @@ beforeEach(() => {
   apiClientMock.get.mockImplementation(async (path: string) => {
     if (path === "/backup") return book;
     if (path === "/backup/before-upgrade") return null;
-    if (path.startsWith("/transactions")) return { transactions: [] };
+    if (path.startsWith("/transactions")) return { transactions: [], pagination: { total: 0 } };
     return importData;
   });
   apiClientMock.post.mockResolvedValue({ restored: true });
