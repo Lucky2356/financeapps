@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createInitialState } from "@/lib/api/local/state";
 import { LocalApiClient } from "@/lib/api/LocalApiClient";
 import { LATEST_LOCAL_STATE_VERSION } from "@/lib/storage/migrations/runLocalStateMigrations";
 import { MemoryStorageAdapter } from "@/lib/storage/MemoryStorageAdapter";
@@ -56,7 +57,7 @@ describe("копия книги до перевода на новую схему
   it("не снимается, когда переводить нечего", async () => {
     // Обновление, не трогающее схему, — самый частый случай. Копировать книгу
     // на каждом запуске значило бы удваивать её без всякой причины.
-    const { storage } = await openWith(oldBook(LATEST_LOCAL_STATE_VERSION));
+    const { storage } = await openWith({ ...createInitialState() });
 
     expect(await storage.getItem(COPY)).toBeNull();
   });
@@ -110,7 +111,7 @@ describe("копия книги до перевода на новую схему
   });
 
   it("копии нет — отдаётся пустота, а не поломка", async () => {
-    const { client } = await openWith(oldBook(LATEST_LOCAL_STATE_VERSION));
+    const { client } = await openWith({ ...createInitialState() });
 
     expect(await client.get("/backup/before-upgrade")).toBeNull();
   });
