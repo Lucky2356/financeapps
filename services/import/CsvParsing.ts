@@ -26,8 +26,13 @@ export function parseImportedAmount(raw: unknown) {
   // The dot in a leading currency abbreviation is punctuation, not the
   // decimal point in a fractional amount such as "(.50)".
   const text = source.replace(/^([\s(+‐-―−-]*)(?:руб|р)\.\s*/iu, "$1");
-  if (/(?:^|[^\p{L}])(?:тыс(?:яч[аи]?)?|млн|миллион(?:а|ов)?|млрд|миллиард(?:а|ов)?|трлн|thousand|million|billion|mn|bn|[kкmм])(?=$|[^\p{L}])/iu.test(text)) return null;
   const mantissa = text.replace(/(\d)[eE][+-]?\d+(?=\D*$)/, "$1");
+  // Inspect labels before stripping punctuation. A multiplier or dangling
+  // exponent must never silently change the amount or its sign.
+  if (/[^\d\s.,()+‐-―−\p{Sc}\p{L}'-]/u.test(mantissa)) return null;
+  const labels = mantissa.match(/\p{L}+/gu) ?? [];
+  if (labels.some(word => !/^(?:[a-z]{3}|DR|CR|р|руб|рубл(?:ь|я|ей)|евро|долл(?:ар(?:а|ов)?)?|тенге|тг|грн|сум|юан(?:ь|я|ей)|фунт(?:а|ов)?)$/iu.test(word) ||
+      /^(?:mln|bln|trn|mil)$/i.test(word))) return null;
   if (/\d[\s.,]*[^\d\s.,][\s\S]*\d/.test(mantissa)) return null;
   const parenthesised = /\([^()]*\d[^()]*\)/.test(text);
   // A debit suffix may be attached to a digit. Do not match the end of a word.

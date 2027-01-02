@@ -5,7 +5,7 @@ import { askNotifications, scheduleReminders } from "@/lib/platform/android-noti
 import { protectPhone, resumePhoneUpdates } from "@/lib/platform/phone-privacy";
 import { writeMine } from "@/lib/storage/mine";
 
-const settings = vi.hoisted(() => ({ paymentReminders: true }));
+const settings = vi.hoisted(() => ({ paymentReminders: true, activeProfileId: "A" }));
 vi.mock("@/lib/platform/device", () => ({ isAndroidShell: () => true }));
 vi.mock("@/lib/platform/android-notify", () => ({
   askNotifications: vi.fn().mockResolvedValue(true),
@@ -17,6 +17,7 @@ vi.mock("@/lib/platform/android-notify", () => ({
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: async (path: string) => {
     if (path === "/settings") return settings;
+    if (path === "/profiles") return { activeProfileId: settings.activeProfileId };
     if (path === "/forecast") return { reminderEvents: [
       { type: "EXPENSE", id: "a", date: "2027-01-06", title: "Test", amount: 10 }
     ] };
@@ -33,6 +34,7 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   settings.paymentReminders = true;
+  settings.activeProfileId = "A";
   resumePhoneUpdates();
 });
 
@@ -64,3 +66,19 @@ it.each(["off", "evening", "denied", "failed", "switch", "delivered"])(
     await refreshPhoneReminders();
     expect(keys()).toEqual(mode === "delivered" ? ["limit:2027-01:b:90"] : initial);
   });
+
+it("deduplicates elapsed payment and budget alerts only in their own profile", async () => {
+  vi.useFakeTimers();
+  at(9);
+  await refreshPhoneReminders();
+  const initial = keys();
+  expect(initial).toHaveLength(2);
+  at(13);
+  for (const profile of ["B", "A", "B"]) {
+    await protectPhone("switch");
+    resumePhoneUpdates();
+    settings.activeProfileId = profile;
+    await refreshPhoneReminders();
+    expect(keys()).toEqual(profile === "B" ? initial : []);
+  }
+});

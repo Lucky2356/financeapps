@@ -92,6 +92,7 @@ export function SheetImportDialog({
 
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
   const [preview, setPreview] = useState<ReturnType<typeof import("@/lib/sheet/workbook-preview").previewWorkbook>>(null);
+  const [sheetError, setSheetError] = useState("");
   const sourceRevision = useRef(0);
 
   function showWorkbook(list: typeof sheets) {
@@ -105,7 +106,8 @@ export function SheetImportDialog({
   function workbookError(cause: unknown) {
     const message = cause instanceof Error ? cause.message : "";
     const cell = /^unsupported:([A-Z]+\d+)$/.exec(message)?.[1];
-    if (cell) return t("wb.unsupported", { cell });
+    const sheetName = (cause as { sheetName?: string } | null)?.sheetName;
+    if (cell) return t("wb.unsupported", { cell: sheetName ? sheetName + " · " + cell : cell });
     if (message.startsWith("cycle:")) return (locale === "en" ? "Circular references in " : "Циклические ссылки на листе ") + message.slice(6);
     return t(message === "limit" ? "wb.limit" : "wb.notSupported");
   }
@@ -123,6 +125,7 @@ export function SheetImportDialog({
 
   async function onFile(file: File) {
     const revision = ++sourceRevision.current;
+    setSheetError("");
     setPreview(null);
     setSheets([]);
     setText("");
@@ -158,7 +161,7 @@ export function SheetImportDialog({
     try {
       showWorkbook(preview.select(index));
     } catch (error) {
-      toast.error(workbookError(error));
+      setSheetError(workbookError(error));
     }
   }
 
@@ -298,8 +301,8 @@ export function SheetImportDialog({
                 event.target.value = "";
               }}
             />
-            {preview && <Select onValueChange={value => void loadSelected(Number(value))}>
-              <SelectTrigger aria-label={words.importSheetPick} className="max-w-full">
+            {preview && <Select value="" onValueChange={value => void loadSelected(Number(value))}>
+              <SelectTrigger data-testid="budget-sheet-picker" aria-label={words.importSheetPick} className="max-w-full">
                 <SelectValue placeholder={words.importSheetPick} />
               </SelectTrigger>
               <SelectContent>
@@ -329,6 +332,11 @@ export function SheetImportDialog({
               </Select>
             ) : null}
           </div>
+          {preview && sheetError && (
+            <p role="alert" className="break-words text-sm text-destructive">
+              {sheetError} {locale === "en" ? "You can choose another sheet." : "Можно выбрать другой лист."}
+            </p>
+          )}
         </div>
 
         {sheets.length > 1 || wholeBook[0]?.kind === "free" ? (

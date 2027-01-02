@@ -13,7 +13,7 @@ import {
   getActiveProfileId,
   LEGACY_STATE_KEY,
   PROFILE_LIST_KEY,
-  profileList,
+  snapshotProfiles,
   profileStateKey
 } from "@/lib/api/local/profiles";
 import { createInitialState, createBlankState, migrateLocalState, standardCategoriesFrom } from "@/lib/api/local/state";
@@ -187,7 +187,7 @@ export async function keepPreUpgradeCopy(
  * службе осталась бы полная копия каждой.
  */
 export async function clearEverything(ctx: StoreContext): Promise<void> {
-  const list = await profileList(ctx);
+  const list = await snapshotProfiles(ctx);
   const ids = new Set([...list.profiles.map((profile) => profile.id), DEFAULT_PROFILE.id]);
 
   // Сначала — копия всего, что сейчас есть: «Очистить все данные» нажимают и
@@ -199,6 +199,7 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
     if (!existing && list.profiles.some(p => p.id === id)) throw new Error(apiText("api.copy.partlyUnreadable"));
     states[id] = existing ?? createInitialState();
   }
+  prepareProfiles({ list, states, savedAt: new Date().toISOString() });
   const previous = await beforeClearCopy(ctx);
   // A second click while the book is still blank must not replace the only recovery copy.
   const blank = list.profiles.length === 1 && list.activeProfileId === DEFAULT_PROFILE.id &&
@@ -212,20 +213,9 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
 
   for (const id of ids) {
     const key = profileStateKey(id);
-    await ctx.storage.setItem(key, createBlankState(standardCategoriesFrom(states[id])));
+    await ctx.storage.setItem(key, createBlankState(id === DEFAULT_PROFILE.id ? standardCategoriesFrom(states[id]) : []));
   }
-  // Книги профилей, которых в списке уже нет. Так выглядит профиль, удалённый
-  // прежней версией: та убирала его только с устройства, служба держала
-  // полную копию и привозила её обратно при сверке. По списку профилей её не
-  // найти, а «удалить всё» обязано удалить и её — пустотой поверх, чтобы
-  // исчезла и на службе. В копию до очистки она не идёт: возвращать профиль,
-  // который человек уже удалял, незачем.
-  const profilePrefix = profileStateKey("");
-  for (const key of await ctx.storage.keys()) {
-    if (!key.startsWith(profilePrefix) || key.includes(":")) continue;
-    if (ids.has(key.slice(profilePrefix.length))) continue;
-    await ctx.storage.setItem(key, createBlankState([]));
-  }
+  // Never wipe a book that appeared after we collected the recovery snapshot.
   await ctx.storage.setItem(PROFILE_LIST_KEY, {
     profiles: [{ ...DEFAULT_PROFILE, name: dataText("data.profile.main") }],
     activeProfileId: DEFAULT_PROFILE.id
@@ -327,16 +317,15 @@ export async function takeLocalCopy(
   ctx: StoreContext,
   reason: LocalCopy["reason"]
 ): Promise<LocalCopy> {
-  return saveSnapshot(ctx, reason, await profileList(ctx));
+  return saveSnapshot(ctx, reason, await snapshotProfiles(ctx));
 }
 
 async function saveSnapshot(ctx: StoreContext, reason: LocalCopy["reason"], list: ProfileList): Promise<LocalCopy> {
-  const ids = new Set([...list.profiles.map((profile) => profile.id), DEFAULT_PROFILE.id]);
+  const ids = new Set(list.profiles.map(profile => profile.id));
   const states: Record<string, unknown> = {};
   let operations = 0;
   for (const id of ids) {
     const existing = await ctx.storage.getItem<unknown>(profileStateKey(id));
-    if (!existing && !list.profiles.some(p => p.id === id)) continue;
     if (!existing) throw new Error(apiText("api.copy.partlyUnreadable"));
     states[id] = existing;
     const rows = (states[id] as { transactions?: unknown }).transactions;
@@ -354,11 +343,9 @@ async function saveSnapshot(ctx: StoreContext, reason: LocalCopy["reason"], list
     reason,
     operations
   };
-  await ctx.storage.setItem<LocalCopyStored>(localCopyKey(copy.id), {
-    savedAt: copy.savedAt,
-    list,
-    states
-  });
+  const candidate = { savedAt: copy.savedAt, list, states };
+  prepareProfiles(candidate);
+  await ctx.storage.setItem<LocalCopyStored>(localCopyKey(copy.id), candidate);
 
   const kept = [copy, ...copies];
   await ctx.storage.setItem(LOCAL_COPY_INDEX_KEY, kept.slice(0, LOCAL_COPIES_KEEP));
@@ -393,9 +380,20 @@ export async function restoreLocalCopy(ctx: StoreContext, id: string): Promise<v
   const profiles = prepareProfiles(stored);
   // A missing book cannot be snapshotted. Preserve every surviving profile
   // without publishing an empty book or weakening daily/manual copy checks.
-  const current = await profileList(ctx);
-  const keys = new Set(await ctx.storage.keys());
-  const surviving = current.profiles.filter(p => keys.has(profileStateKey(p.id)));
+  const current = await snapshotProfiles(ctx);
+  const surviving: ProfileList["profiles"] = [];
+  for (const profile of current.profiles) {
+    const key = profileStateKey(profile.id);
+    const raw = await ctx.storage.getItem<unknown>(key);
+    if (raw == null) continue;
+    if (readableState(raw)) surviving.push(profile);
+    else {
+      // Explicit repair may replace a damaged book. Preserve its raw contents
+      // outside normal rotation before overwriting it, or abort if storage fails.
+      const rescueKey = key + RESCUE_SUFFIX;
+      if (await ctx.storage.getItem(rescueKey) == null) await ctx.storage.setItem(rescueKey, raw);
+    }
+  }
   if (surviving.length) {
     const activeProfileId = surviving.some(p => p.id === current.activeProfileId)
       ? current.activeProfileId : surviving[0].id;

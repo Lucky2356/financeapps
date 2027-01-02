@@ -105,6 +105,8 @@ test.describe("ПК", () => {
       mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       buffer: Buffer.from(file)
     });
+    await dialog.getByTestId("budget-sheet-picker").click();
+    await page.getByRole("option", {name: "Все листы"}).click();
     const whole = dialog.getByTestId("workbook-import");
     await expect(whole).toContainText("бюджет · месяцев: 2");
     await expect(whole).toContainText("свободный · 2×2");

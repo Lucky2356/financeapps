@@ -87,7 +87,7 @@ export function excelDirectory(buffer: ArrayBuffer) {
   return sheets;
 }
 
-export function readExcelGrid(buffer: ArrayBuffer, selected?: number, includeBudgetValues = false): ExcelGrid[] {
+export function readExcelGrid(buffer: ArrayBuffer, selected?: number, includeBudgetValues = false, onSheet?: (name: string) => void): ExcelGrid[] {
   const directory = excelDirectory(buffer);
   if (selected !== undefined && !directory[selected]) unsupported();
   const wanted = new Set((selected === undefined ? directory : [directory[selected]]).map(s => s.path));
@@ -154,6 +154,7 @@ export function readExcelGrid(buffer: ArrayBuffer, selected?: number, includeBud
   let space = 50000;
   const output: ExcelGrid[] = [];
   for (const sheet of sheets) {
+    onSheet?.(attr(sheet, "name"));
     const path =
       rels.get(
         attr(sheet, "r:id") ||

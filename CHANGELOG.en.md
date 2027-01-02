@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.20] — 2027-01-02
+
+Pre-release for testing backups, transfers, imports and Android notifications.
+
+### Fixed
+- **Recovery.** Check the profile directory and validate local snapshots before rotating older copies.
+- **Transfers.** Keep full exchange rate precision and account for rounding in older books during sync and recovery.
+- **Imports.** Choose an Excel sheet before processing, keep opening balances accurate to the cent and reject ambiguous CSV amounts.
+- **Android.** Distinguish pending payments from pending bonuses and keep reminders separate for each profile.
+
 ## [2.19.19] — 2027-01-02
 
 Pre-release for testing recovery, imports and Android reminders.

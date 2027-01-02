@@ -109,3 +109,31 @@ test("budget import keeps monthly formulas without cached values and omits hidde
   await total.click();
   await expect(page.getByTestId("free-formula-bar")).toHaveValue("=B2*2");
 });
+
+test("budget sheet chooser survives a broken sibling on a phone", async ({page}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seedExampleData(page);
+  await openSettled(page, "/sheet");
+  const files = unzipSync(buildXlsx([
+    { name: "Good", rows: [[10]] },
+    { name: "Broken", rows: [[3, 9]] }
+  ]));
+  const path = "xl/worksheets/sheet2.xml";
+  files[path] = strToU8(strFromU8(files[path]).replace("<v>9</v>", "<f>A1^2</f>"));
+  await page.getByRole("button", { name: "Перенести суммы в бюджет" }).click();
+  const dialog = page.getByTestId("sheet-import");
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "small.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(zipSync(files))
+  });
+  const choose = dialog.getByTestId("budget-sheet-picker");
+  await choose.click();
+  await page.getByRole("option", {name: "Все листы"}).click();
+  await expect(dialog.getByRole("alert")).toContainText("Broken · B1");
+  await choose.click();
+  await page.getByRole("option", {name: "Good"}).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByTestId("workbook-import-run").click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("sheet-tab").filter({hasText: "Good"})).toHaveCount(1);
+});

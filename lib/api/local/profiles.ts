@@ -43,6 +43,30 @@ export async function getActiveProfileId(ctx: StoreContext): Promise<string> {
   return list.activeProfileId;
 }
 
+// A syntactically valid index may still omit a book. Inspect storage only for
+// full backups and destructive operations. Do not publish a speculative repair
+// of the index to other devices or switch the active profile on an ordinary read.
+export async function snapshotProfiles(ctx: StoreContext): Promise<ProfileList> {
+  const list = await profileList(ctx);
+  const profiles = [...list.profiles];
+  const known = new Set(profiles.map(profile => profile.id));
+  const prefix = profileStateKey("");
+  const tombstone = JSON.stringify(createBlankState([]));
+  for (const key of (await ctx.storage.keys()).sort()) {
+    if (!key.startsWith(prefix)) continue;
+    const id = key.slice(prefix.length);
+    if (!id || id.includes(":") || known.has(id)) continue;
+    const raw = await ctx.storage.getItem<unknown>(key);
+    if (!raw) throw new Error(apiText("api.copy.partlyUnreadable"));
+    // Explicit deletion overwrites the book with an empty sync tombstone.
+    if (JSON.stringify(raw) === tombstone) continue;
+    profiles.push({
+      ...DEFAULT_PROFILE, id, name: dataText("data.profile.recovered") + " " + (profiles.length + 1)
+    });
+  }
+  return { ...list, profiles };
+}
+
 export async function profileList(ctx: StoreContext): Promise<ProfileList> {
   const stored = await ctx.storage.getItem<ProfileList>(PROFILE_LIST_KEY);
   if (stored && Array.isArray(stored.profiles) && stored.profiles.length > 0 &&

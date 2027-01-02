@@ -36,7 +36,7 @@ export function parseStored(raw: string | null): BankSuggestion[] {
     ).map(item => {
       // Older versions missed cancellations, short dates and non-cash refunds.
       // Keep user edits, but prevent a one-tap save for ambiguous source text.
-      if ((item.parserVersion ?? 0) < 19 && typeof item.source === "string" &&
+      if ((item.parserVersion ?? 0) < 20 && typeof item.source === "string" &&
           !item.id.startsWith(LOLI_PREFIX) && (
           pendingBankOperation(item.source) ||
           ((item.parserVersion ?? 0) < 15 && /(?:₽|руб|RUB).*\d+\s*(?:₽|руб|RUB)/i.test(item.source)) ||

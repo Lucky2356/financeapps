@@ -27,7 +27,7 @@ describe("budget workbook", () => {
   it.each([false, true])("keeps live formulas and skips hidden sheets, preview %s", large => {
     const buffer = workbook(large);
     const preview = previewWorkbook(buffer);
-    expect(Boolean(preview)).toBe(large);
+    expect(preview?.names).toEqual(["One", "Monthly"]);
     const all = preview ? preview.select(-1) : readBudgetWorkbook(buffer);
     expect(all.map(s => s.name)).toEqual(["One", "Monthly"]);
     const selected = preview ? preview.select(1) : readBudgetWorkbook(buffer, 1);

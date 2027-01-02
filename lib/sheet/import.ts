@@ -483,7 +483,7 @@ export function buildPayload(plan: ImportPlan): ImportPayload {
     const expected = computed.rows[index - 1]?.total ?? 0;
     for (const key of openingKeys) {
       const value = parseAmount(rows[index].values[key] ?? "");
-      if (value !== null && Math.abs(value - expected) < 0.5) delete rows[index].values[key];
+      if (value !== null && roundHalfAway(value) === roundHalfAway(expected)) delete rows[index].values[key];
     }
   }
 
@@ -537,7 +537,7 @@ export function checkTotals(plan: ImportPlan, payload: ImportPayload) {
     if (file === null) return;
     checked += 1;
     const ours = computed.rows[index]?.total ?? 0;
-    if (Math.abs(ours - file) >= 1) mismatched.push({ month: row.month, file, ours });
+    if (roundHalfAway(ours) !== roundHalfAway(file)) mismatched.push({ month: row.month, file, ours });
   });
   return { checked, matched: checked - mismatched.length, mismatched };
 }

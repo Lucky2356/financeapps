@@ -191,7 +191,18 @@ const ERROR = /(?:^|[^а-яё])(?:ошибк[аиу]|сбой|неуспех)(?!
 // Статус платежа банк может дописать даже после блока про бонусы.
 // Отдельный срок зачисления баллов не меняет дату самой покупки.
 export function pendingBankOperation(text: string): boolean {
-  return /обрабатыва(?:ется|ются)|(?:в|на) обработк[еу]|ид[её]т обработка|проверяется|в ожидании|на рассмотрении|на проверке|приостановлен|зарезервир|отложен|ожидание|не (?:был[аио]? )?(?:подтвержд|обработан|принят)|\b(?:processing|being processed|pending|under review|on hold|authorization hold|not completed|not processed)\b/i.test(text);
+  const pending = /обрабатыва(?:ется|ются|ем|ют|ет)|(?:в|на) обработк[еу]|в процессе|ид[её]т обработка|проверяется|в ожидании|на рассмотрении|на проверке|приостановлен|зарезервир|отложен|ожидание|не (?:был[аио]? )?(?:подтвержд|обработан|принят)|\b(?:processing|being processed|pending|in progress|under review|on hold|authorization hold|not completed|not processed)\b/i;
+  const principal = principalText(text);
+  if (pending.test(principal)) return true;
+  // Only ignore status words attached to a reward. A separate payment or
+  // refund can follow without punctuation, even on the same line.
+  return text.slice(principal.length).split(/[.;!?]+/).some(clause => {
+    if (!pending.test(clause)) return false;
+    const reward = /(?:^|[\s,])(?:баллы|бонусы)(?![а-яё])/i.exec(clause);
+    if (!reward || pending.test(clause.slice(0, reward.index))) return true;
+    const tail = clause.slice(reward.index + reward[0].length);
+    return /плат[её]ж|списан|операци|перевод|оплат|покупк|возврат|payment|purchase|transfer|refund/i.test(tail);
+  });
 }
 function principalText(text: string) {
   const suffix = text.search(ANCILLARY);
@@ -312,7 +323,7 @@ export function parseBankNotification(item: BankNotification, onUnknown?: () => 
     at: item.at,
     app: item.app,
     source: safe.slice(0, 300),
-    parserVersion: 19,
+    parserVersion: 20,
     review
   };
 }

@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.19.20",
+    "date": "2027-01-02",
+    "summary": "Pre-release for testing backups, transfers, imports and Android notifications.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Recovery.",
+            "text": "Check the profile directory and validate local snapshots before rotating older copies."
+          },
+          {
+            "lead": "Transfers.",
+            "text": "Keep full exchange rate precision and account for rounding in older books during sync and recovery."
+          },
+          {
+            "lead": "Imports.",
+            "text": "Choose an Excel sheet before processing, keep opening balances accurate to the cent and reject ambiguous CSV amounts."
+          },
+          {
+            "lead": "Android.",
+            "text": "Distinguish pending payments from pending bonuses and keep reminders separate for each profile."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.19",
     "date": "2027-01-02",
     "summary": "Pre-release for testing recovery, imports and Android reminders.",
@@ -371,44 +400,6 @@
           {
             "lead": "Layout.",
             "text": "The active mobile tab stays visible after switching sections. Family budgets, the forecast calendar, limits, What if, settings, analytics and reports adapt to the available space with larger fonts."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.19.7",
-    "date": "2026-12-28",
-    "summary": "Excel worksheets, planning and clearer totals.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Sheets.",
-            "text": "Open Excel creates an independent copy with editable cells and supported formulas. Switch between the grid and a monthly view when the first column contains months. Conversion to a category plan remains separate."
-          },
-          {
-            "lead": "Limits and scheduled payments.",
-            "text": "Select the month next to its totals. See the remaining budget or overspend, upcoming payments and net monthly flow."
-          },
-          {
-            "lead": "Analytics and accounts.",
-            "text": "Review period totals against the ledger. Account and holding sort menus now match the theme."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "What if.",
-            "text": "Funds available today are shown separately from monthly cash flow. Savings can be included on request. The final instalment accounts for rounding."
-          },
-          {
-            "lead": "Amounts.",
-            "text": "Corrected budget carryovers, recurring transaction currencies and comparisons when a month lacks data."
           }
         ]
       }

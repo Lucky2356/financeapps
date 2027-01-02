@@ -5,7 +5,7 @@ import { roundMoney } from "@/lib/utils";
 // crosses the quote is destination units per unit sent.
 export function quote(from: string, to: string, rates?: CurrencyRates) {
   const [unit, counter] = from === "RUB" ? [to, from] : [from, to];
-  return { unit, counter, rate: Number(convert(1, unit, counter, rates).toPrecision(12)) };
+  return { unit, counter, rate: convert(1, unit, counter, rates) };
 }
 
 export function parseRate(raw: unknown) {
@@ -33,6 +33,22 @@ export function consistentTransfer(
   const reverse = from === "RUB" || to === "RUB" ? rate : 1 / rate;
   if (exchange(debit, from, to, rate) === credit || exchange(credit, to, from, reverse) === debit)
     return true;
-  const needed = to === "RUB" ? credit / rate : credit * reverse;
-  return Math.ceil(needed * 100 - 1e-6) / 100 === debit;
+  const sendForTarget = (fx: number) => {
+    const needed = from === "RUB" ? credit * fx : credit / fx;
+    return Math.ceil(needed * 100 - 1e-6) / 100;
+  };
+  if (sendForTarget(rate) === debit) return true;
+
+  // Older exports rounded automatic quotes to 12 significant digits AFTER
+  // converting via RUB. Bound the exact quote by half its last stored digit.
+  // Non-truncated quotes only need room for floating-point evaluation order.
+  const legacy = Number(rate.toPrecision(12)) === rate;
+  const radius = (legacy ? 0.5 * 10 ** (Math.floor(Math.log10(rate)) - 11) : 0)
+    + rate * Number.EPSILON * 4;
+  const low = rate - radius, high = rate + radius;
+  if (low <= 0 || !Number.isFinite(high)) return false;
+  const between = (value: number, x: number, y: number) =>
+    value >= Math.min(x, y) && value <= Math.max(x, y);
+  return between(credit, exchange(debit, from, to, low), exchange(debit, from, to, high)) ||
+    between(debit, sendForTarget(low), sendForTarget(high));
 }

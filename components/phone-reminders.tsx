@@ -57,12 +57,13 @@ export async function refreshPhoneReminders(): Promise<void> {
   const settings = await apiClient.get("/settings").catch(() => null);
   const payments = Boolean(settings?.paymentReminders);
   const evening = eveningReminderOn();
-  const [forecast, budgets, accounts, todays, allowance] = await Promise.all([
+  const [forecast, budgets, accounts, todays, allowance, profiles] = await Promise.all([
     payments ? apiClient.get("/forecast").catch(() => null) : null,
     payments ? apiClient.get("/budgets").catch(() => null) : null,
     payments ? apiClient.get("/accounts").catch(() => null) : null,
     evening && settings ? apiClient.get(`/transactions?from=${day}&to=${day}&limit=10`).catch(() => null) : null,
-    apiClient.get("/allowance").catch(() => null)
+    apiClient.get("/allowance").catch(() => null),
+    payments ? apiClient.get("/profiles").catch(() => null) : null
   ]);
   if (!currentPhoneUpdate(ticket)) return;
   const masked = areAmountsHidden();
@@ -89,6 +90,8 @@ export async function refreshPhoneReminders(): Promise<void> {
     return;
   }
 
+  const profileId = profiles?.activeProfileId;
+  if (payments && !profileId) return;
   const items = planReminders({
     now: new Date(),
     daysAhead: 30,
@@ -120,7 +123,7 @@ export async function refreshPhoneReminders(): Promise<void> {
     evening,
     loggedToday: (todays?.pagination.total ?? 0) > 0,
     weekly: payments,
-    once: readReminderTimes(),
+    once: profileId ? readReminderTimes(profileId) : {},
     money,
     t
   });
@@ -138,7 +141,7 @@ export async function refreshPhoneReminders(): Promise<void> {
   const scheduled = granted && await writePhoneUpdate(ticket, async () => {
     const now = new Date();
     const ok = await scheduleReminders(safe);
-    if (ok) rememberSchedule(safe, now);
+    if (ok) rememberSchedule(safe, now, profileId);
     return ok;
   });
   if (!currentPhoneUpdate(ticket)) return;

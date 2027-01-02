@@ -17,6 +17,7 @@ import {
   MissingBookError,
   PROFILE_LIST_KEY,
   profileList,
+  snapshotProfiles,
   profileStateKey
 } from "@/lib/api/local/profiles";
 import { localStateSchema } from "@/lib/api/local/schemas";
@@ -400,7 +401,7 @@ async function mergeIntoProfile(
  * бы неправдой.
  */
 export async function exportAllProfiles(ctx: StoreContext): Promise<ProfilesBackup> {
-  const list = await profileList(ctx);
+  const list = await snapshotProfiles(ctx);
   const ordered = [
     ...list.profiles.filter((profile) => profile.id === list.activeProfileId),
     ...list.profiles.filter((profile) => profile.id !== list.activeProfileId)
