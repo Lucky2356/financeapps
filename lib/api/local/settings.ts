@@ -17,6 +17,36 @@ export const ARCHIVE_ARRAYS = [
   "cashbackRules", "trips", "deductionYears", "planMonths", "importBatches"
 ] as const satisfies readonly (keyof LocalState)[];
 
+// Only books written by a complete-section writer carry this disk-only
+// marker. Older v19 books legitimately omit empty sections. A free worksheet,
+// however, was always saved with its cell array, even if it contained no data.
+export function completeBookSections(raw: unknown) {
+  if (!raw || typeof raw !== "object") return false;
+  const book = raw as Record<string, unknown>;
+  if (book.schemaVersion !== 19) return book.localSectionsVersion === undefined;
+  const investments = book.investments as Record<string, unknown> | undefined;
+  if (!["transactions", "accounts", "categories", "liabilities", "goals", "budgets",
+    "recurringTransactions", "plans", "rules", "netWorthSnapshots", "realizedInvestmentEvents",
+    "marketAlerts", "expectedDividends", "targetAllocations", "planNotes"]
+    .every(key => Array.isArray(book[key])) || !book.currency || !book.currencyRates ||
+    !Array.isArray(investments?.portfolio) || !Array.isArray(investments.watchlist)) return false;
+  if (book.localSectionsVersion === undefined) {
+    return Array.isArray(book.freeCells) || !Array.isArray(book.sheets) ||
+      !book.sheets.some(sheet => sheet?.kind === "free");
+  }
+  return book.localSectionsVersion === 1 && ARCHIVE_ARRAYS.every(key => Array.isArray(book[key])) &&
+    Array.isArray(investments.purchaseDebits);
+}
+
+export function storedBook(state: LocalState) {
+  return {
+    ...state,
+    ...Object.fromEntries(ARCHIVE_ARRAYS.map(key => [key, state[key] ?? []])),
+    investments: { ...state.investments, purchaseDebits: state.investments.purchaseDebits ?? [] },
+    localSectionsVersion: 1
+  };
+}
+
 /**
  * The exported document, plus the version of the app that wrote it.
  *

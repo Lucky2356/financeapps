@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.19.21",
+    "date": "2027-01-02",
+    "summary": "Pre-release for testing recovery, bank notifications and CSV imports.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Backups.",
+            "text": "Check book sections before rotating local copies and reject incomplete spreadsheets. Deleted profiles stay out of exports when field order changes."
+          },
+          {
+            "lead": "Bank notifications.",
+            "text": "Separate payment status from reward processing and skip payments still in the queue."
+          },
+          {
+            "lead": "CSV.",
+            "text": "Reject conflicting signs and unknown currency labels when reading amounts."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.20",
     "date": "2027-01-02",
     "summary": "Pre-release for testing backups, transfers, imports and Android notifications.",
@@ -367,39 +392,6 @@
           {
             "lead": "Spreadsheets.",
             "text": "Added workbook checks and formula guidance."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.19.9",
-    "date": "2026-12-29",
-    "summary": "Financial checks and layout improvements for smaller screens.",
-    "kind": "fixes",
-    "sections": [
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Transactions.",
-            "text": "Editing a transfer keeps its exchange rate. Both sides must be restored together from the trash."
-          },
-          {
-            "lead": "Planning.",
-            "text": "Refined foreign deposit interest, scheduled payments, cash flow forecasts and instalment rounding. Weekly guidance accounts for today's spending and stops at month-end."
-          },
-          {
-            "lead": "Investments.",
-            "text": "Fixed cost allocation on partial sales, accrued interest on additional bond purchases and duplicate payouts. Today's tax estimate excludes future payouts."
-          },
-          {
-            "lead": "Reports.",
-            "text": "Improved cent precision across summaries and direct conversion into trip currency. Deduction estimates use the selected year's limits."
-          },
-          {
-            "lead": "Layout.",
-            "text": "The active mobile tab stays visible after switching sections. Family budgets, the forecast calendar, limits, What if, settings, analytics and reports adapt to the available space with larger fonts."
           }
         ]
       }

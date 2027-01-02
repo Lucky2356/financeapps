@@ -454,7 +454,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 35, 36, 37]
-        previous: [v2.19.0, v2.19.17, v2.19.18, v2.19.19]
+        previous: [v2.19.0, v2.19.17, v2.19.18, v2.19.19, v2.19.20]
     needs: [security, build-android]
     if: >-
       !cancelled() && needs.security.result == 'success' &&
@@ -481,6 +481,7 @@ jobs:
         run: |
           case "${{ matrix.previous }}" in
             v2.19.0) digest=582477cba9f1eaf3a73a187bf7b1deb80e7bea6d401095aa23a21710720a1339 ;;
+            v2.19.20) digest=018c47b2c4218546e13e148aaf53052d3a49e10c6256dd990de622295a85d808 ;;
             v2.19.19) digest=8575c95dd4ef268e4248cc3dd40e8669e09f3864611c876411f5a16434763078 ;;
             v2.19.18) digest=5fa8fc4037d722333d2de1c039c22eb83dedce691441fb50990c50d4abc6c320 ;;
             v2.19.17) digest=270cf67b1993c29171752bd33abd1eb64a1da01ab1a3c9ef6180edfcb867b923 ;;

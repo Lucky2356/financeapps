@@ -22,7 +22,7 @@ import {
 } from "@/lib/api/local/profiles";
 import { localStateSchema } from "@/lib/api/local/schemas";
 import { quotedRate, type Conversion, type MergeApproval } from "@/lib/backup/merge-currency";
-import { ARCHIVE_ARRAYS, backupDocument, rebaseAmounts } from "@/lib/api/local/settings";
+import { ARCHIVE_ARRAYS, completeBookSections, backupDocument, rebaseAmounts } from "@/lib/api/local/settings";
 import { transferKeyOf } from "@/lib/transactions/transfers";
 import { consistentTransfer } from "@/lib/transactions/fx";
 import { type LocalState, migrateLocalState } from "@/lib/api/local/state";
@@ -498,6 +498,7 @@ export function readableState(raw: unknown) {
   // Defaults are useful for migration, but explicit backups must never silently
   // turn a missing ledger into an intentional empty one.
   if (!raw || typeof raw !== "object") return null;
+  if (!completeBookSections(raw)) return null;
   const source = raw as Record<string, unknown>;
   // Versioned archives were introduced at schema 19. A damaged header
   // must not route a modern export through permissive legacy defaults.
@@ -506,12 +507,8 @@ export function readableState(raw: unknown) {
   if (!["transactions", "accounts", "categories"].every(key => Array.isArray(source[key]))) return null;
   if (source.schemaVersion === LATEST_LOCAL_STATE_VERSION) {
     const investments = source.investments as Record<string, unknown> | undefined;
-    if (!["liabilities", "goals", "budgets", "recurringTransactions", "plans", "rules", "netWorthSnapshots",
-      "realizedInvestmentEvents", "marketAlerts", "expectedDividends", "targetAllocations", "planNotes"]
-      .every(key => Array.isArray(source[key])) || !source.currencyRates || !source.currency ||
-      !Array.isArray(investments?.portfolio) || !Array.isArray(investments.watchlist)) return null;
     if (exportedSince(source, 18) &&
-      (!ARCHIVE_ARRAYS.every(key => Array.isArray(source[key])) || !Array.isArray(investments.purchaseDebits))) return null;
+      (!ARCHIVE_ARRAYS.every(key => Array.isArray(source[key])) || !Array.isArray(investments?.purchaseDebits))) return null;
   }
   let parsed = localStateSchema.safeParse(raw);
   if (!parsed.success && parsed.error.issues.every(issue => issue.code === "too_big" &&

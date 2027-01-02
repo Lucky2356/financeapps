@@ -598,7 +598,10 @@ export function mergeBooks(base: Book | null, mine: Book, theirs: Book): MergeRe
     const other = marks.get(key);
     if (!other || Date.parse(mark.deletedAt) > Date.parse(other.deletedAt)) marks.set(key, mark);
   }
-  if (marks.size > 0 || DELETIONS_FIELD in theirs) state[DELETIONS_FIELD] = [...marks.values()];
+  // A complete-section book can supply the format marker during an upgrade
+  // even when an older peer omitted the empty tombstone array.
+  if (marks.size > 0 || DELETIONS_FIELD in theirs || mine.localSectionsVersion === 1)
+    state[DELETIONS_FIELD] = [...marks.values()];
 
   // Остальные поля: тронувший прав, при обоюдной правке — чужое (оно уже
   // сверху). Поэтому здесь достаточно перенести своё там, где чужое совпало с

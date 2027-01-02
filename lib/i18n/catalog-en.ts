@@ -1344,7 +1344,7 @@ export const en: Messages = {
   "imp.undo": "Undo last import",
   "imp.mapIntro": "Specify which CSV column maps to each field. Fields marked {star} are required.",
   "imp.presets": "Quick bank presets",
-  "imp.warn.amount": "Row {row}: amount is empty, zero, or unrecognized. Enter a number without abbreviations, such as 1250.50.",
+  "imp.warn.amount": "Row {row}: check the amount, sign and currency. Enter a nonzero number, such as −1250.50.",
   "imp.warn.amountRange":
     "Row {row}: amount is over {max} billion — looks like a typo, the row will be skipped",
   "imp.warn.date": "Row {row}: date not recognized",

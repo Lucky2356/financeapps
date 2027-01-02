@@ -3,6 +3,7 @@
 // ключом (profileStateKey); список и текущий лежат под PROFILE_LIST_KEY.
 // Вынесено из LocalApiClient; зовётся через StoreContext.
 
+import { sameValue } from "@/lib/sync/row-stamps";
 import { id } from "@/lib/api/local/helpers";
 import { localStateSchema } from "@/lib/api/local/schemas";
 import { createBlankState, createInitialState, migrateLocalState } from "@/lib/api/local/state";
@@ -43,6 +44,19 @@ export async function getActiveProfileId(ctx: StoreContext): Promise<string> {
   return list.activeProfileId;
 }
 
+export function deletedProfileState() {
+  return { ...createBlankState([]), profileDeleted: true };
+}
+
+// Older devices wrote the same empty book without a marker. A stale marker
+// must never conceal live data brought back by synchronization.
+function isDeletedBook(raw: unknown) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const { profileDeleted, ...book } = raw as Record<string, unknown>;
+  return (profileDeleted === true || profileDeleted === undefined) &&
+    sameValue(book, createBlankState([]));
+}
+
 // A syntactically valid index may still omit a book. Inspect storage only for
 // full backups and destructive operations. Do not publish a speculative repair
 // of the index to other devices or switch the active profile on an ordinary read.
@@ -51,7 +65,6 @@ export async function snapshotProfiles(ctx: StoreContext): Promise<ProfileList> 
   const profiles = [...list.profiles];
   const known = new Set(profiles.map(profile => profile.id));
   const prefix = profileStateKey("");
-  const tombstone = JSON.stringify(createBlankState([]));
   for (const key of (await ctx.storage.keys()).sort()) {
     if (!key.startsWith(prefix)) continue;
     const id = key.slice(prefix.length);
@@ -59,7 +72,7 @@ export async function snapshotProfiles(ctx: StoreContext): Promise<ProfileList> 
     const raw = await ctx.storage.getItem<unknown>(key);
     if (!raw) throw new Error(apiText("api.copy.partlyUnreadable"));
     // Explicit deletion overwrites the book with an empty sync tombstone.
-    if (JSON.stringify(raw) === tombstone) continue;
+    if (isDeletedBook(raw)) continue;
     profiles.push({
       ...DEFAULT_PROFILE, id, name: dataText("data.profile.recovered") + " " + (profiles.length + 1)
     });
@@ -89,13 +102,12 @@ export async function profileList(ctx: StoreContext): Promise<ProfileList> {
   const prefix = profileStateKey("");
   const keys = await ctx.storage.keys();
   const recovered: UserProfile[] = [];
-  const tombstone = JSON.stringify(createBlankState([]));
   for (const key of keys.sort()) {
     if (!key.startsWith(prefix)) continue;
     const id = key.slice(prefix.length);
     if (!id || id.includes(":")) continue;
     const book = await ctx.storage.getItem<unknown>(key);
-    if (JSON.stringify(book) === tombstone) continue;
+    if (isDeletedBook(book)) continue;
     const previous = Array.isArray(stored?.profiles) && stored.profiles.find(p =>
       p?.id === id && typeof p.name === "string" && typeof p.color === "string");
     const profile = previous || (id === defaultProfile.id ? defaultProfile : {
@@ -221,7 +233,7 @@ export async function deleteProfile(ctx: StoreContext, profileId: string): Promi
   // книга не прочитается, а затереть её пустотой нужно всё равно.
   const key = profileStateKey(profileId);
   if ((await ctx.storage.keys()).includes(key)) {
-    await ctx.storage.setItem(key, createBlankState([]));
+    await ctx.storage.setItem(key, deletedProfileState());
   }
   // Местные копии этой книги — корзина, копия до обновления схемы, копия при
   // поломке — держат её содержимое целиком; удалённый профиль не должен

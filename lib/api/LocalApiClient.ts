@@ -75,6 +75,7 @@ import {
   exportAllProfiles,
   exportBackup,
   mergeBackup,
+  readableState,
   restoreBackup
 } from "@/lib/api/local/backup-restore";
 import { refreshInvestments } from "@/lib/api/local/investments-refresh";
@@ -87,6 +88,7 @@ export {
   SAVINGS_BALANCE_ID,
   SAVINGS_TRANSFER_ID
 } from "@/lib/api/local/state";
+import { completeBookSections, storedBook } from "@/lib/api/local/settings";
 export type { BackupDocument, ProfilesBackup } from "@/lib/api/local/backup-restore";
 export {
   LOCAL_COPIES_KEEP,
@@ -181,7 +183,7 @@ export class LocalApiClient implements ApiClient {
       readPhoto(this.ctx, state, searchParams.get("id") ?? ""),
     "/backup": async ({ state }: ReadRequest) => {
       const key = profileStateKey(await getActiveProfileId(this.ctx));
-      if (!(await this.storage.keys()).includes(key)) throw new MissingBookError();
+      if (!readableState(await this.storage.getItem(key))) throw new MissingBookError();
       return exportBackup(this.ctx, state);
     },
     "/investments": ({ state }: ReadRequest) => refreshInvestments(this.ctx, state)
@@ -491,6 +493,13 @@ export class LocalApiClient implements ApiClient {
     };
     const existing = await this.storage.getItem<unknown>(key);
     checkCurrent();
+    const incomingVersion = (existing as { schemaVersion?: unknown } | null)?.schemaVersion;
+    if (typeof incomingVersion === "number" && incomingVersion > LATEST_LOCAL_STATE_VERSION)
+      throw new Error(apiText("api.data.newerVersion", { version: incomingVersion }));
+    if (existing && !completeBookSections(existing)) {
+      await keepRescueCopy(this.ctx, key, existing);
+      throw new MissingBookError();
+    }
     const parsed = localStateSchema.safeParse(existing);
     if (parsed.success) {
       const migrated = migrateLocalState(parsed.data);
@@ -508,7 +517,7 @@ export class LocalApiClient implements ApiClient {
           migrated.schemaVersion
         );
         checkCurrent();
-        await this.storage.setItem(key, migrated);
+        await this.storage.setItem(key, storedBook(migrated));
       }
       checkCurrent();
       const baseline = this.remoteBaseline;
@@ -533,10 +542,6 @@ export class LocalApiClient implements ApiClient {
     // every account, operation and plan.
     if (existing == null) throw new MissingBookError();
 
-    const storedVersion = (existing as { schemaVersion?: unknown })?.schemaVersion;
-    if (typeof storedVersion === "number" && storedVersion > LATEST_LOCAL_STATE_VERSION)
-      throw new Error(apiText("api.data.newerVersion", { version: storedVersion }));
-
     await keepRescueCopy(this.ctx, key, existing);
 
     const salvaged = salvageLocalState(existing);
@@ -544,7 +549,7 @@ export class LocalApiClient implements ApiClient {
 
     checkCurrent();
     const migrated = migrateLocalState(salvaged.state);
-    await this.storage.setItem(key, migrated);
+    await this.storage.setItem(key, storedBook(migrated));
     return cache(migrated);
   }
 
@@ -642,7 +647,7 @@ export class LocalApiClient implements ApiClient {
     if (options.stamp !== false && options.trash !== false &&
         this.stateCache?.key === key && previous === this.stateCache.state &&
         sameValue(next, previous)) return;
-    await this.storage.setItem(key, next);
+    await this.storage.setItem(key, storedBook(next));
     // Без копии: следующая запись всё равно начнёт с writableCopy, а чтения
     // книгу не трогают (см. freeze-state.ts — вне поставки она заморожена).
     this.stateCache = { key, state: freezeLedgerOutsideProduction(next) };

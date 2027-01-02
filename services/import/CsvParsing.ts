@@ -13,67 +13,60 @@ export function unescapeCsvField(value: string): string {
 /** Целая часть «1», «12», «123» — похожа на первую группу разрядов «1,234». */
 const GROUP_HEAD = /^[1-9]\d{0,2}$/;
 
-export function parseImportedAmount(raw: unknown) {
-  // Выписки пишут одно и то же число четырьмя способами: «1 234,56», «1.234,56»,
-  // «1,234.56», «-1 234.56 ₽». Замена первой запятой годилась только для первого;
-  // остальные становились NaN, и строка молча выпадала. Поэтому: выбросить всё,
-  // кроме цифр и разделителей, а потом решить, какой разделитель десятичный.
-  const source = String(raw ?? "");
-  // Бухгалтерская запись «(1 200,00)» — это минус: так расход пишут выгрузки
-  // из 1С и Excel. Скобки вычищались вместе с прочим мусором, и списание
-  // превращалось в доход на ту же сумму.
-  if (source.length > 200 || /[%‰]/.test(source)) return null;
-  // The dot in a leading currency abbreviation is punctuation, not the
-  // decimal point in a fractional amount such as "(.50)".
-  const text = source.replace(/^([\s(+‐-―−-]*)(?:руб|р)\.\s*/iu, "$1");
-  const mantissa = text.replace(/(\d)[eE][+-]?\d+(?=\D*$)/, "$1");
-  // Inspect labels before stripping punctuation. A multiplier or dangling
-  // exponent must never silently change the amount or its sign.
-  if (/[^\d\s.,()+‐-―−\p{Sc}\p{L}'-]/u.test(mantissa)) return null;
-  const labels = mantissa.match(/\p{L}+/gu) ?? [];
-  if (labels.some(word => !/^(?:[a-z]{3}|DR|CR|р|руб|рубл(?:ь|я|ей)|евро|долл(?:ар(?:а|ов)?)?|тенге|тг|грн|сум|юан(?:ь|я|ей)|фунт(?:а|ов)?)$/iu.test(word) ||
-      /^(?:mln|bln|trn|mil)$/i.test(word))) return null;
-  if (/\d[\s.,]*[^\d\s.,][\s\S]*\d/.test(mantissa)) return null;
-  const parenthesised = /\([^()]*\d[^()]*\)/.test(text);
-  // A debit suffix may be attached to a digit. Do not match the end of a word.
-  const debit = /(?:\d|[^\p{L}\d])DR\s*$/iu.test(text);
-  if (/[()]/.test(text) && !parenthesised) return null;
-  // Validate the entire grouped number BEFORE removing whitespace. In particular
-  // "1200 300" and "12.50 100" must not become one large or fractional amount.
-  if (/\d\s+\d/.test(text)) {
-    const number = mantissa.match(/\d[\d\s.,]*/)?.[0].trim().replace(/[.,]+$/, "");
-    if (!number || !/^[1-9]\d{0,2}(?:\s+\d{3})+(?:[.,]\d+)?$/.test(number)) return null;
-  }
-  const compact = text
-    .replace(/\s/g, "")
-    // Типографский минус и дефисы (‐ ‑ ‒ – — ―, −) — тоже минус.
-    .replace(/[‐-―−]/g, "-");
-  // «1.2E+3» — так Excel пишет большие и очень малые числа. Буква и плюс
-  // вычищались как мусор, и выходило 1,23.
-  const exponent = /^([^\d.,]*)(\d+(?:[.,]\d+)?[eE][-+]?\d+)([^\d]*)$/.exec(compact);
-  if (exponent) {
-    const value = Number(exponent[2].replace(",", "."));
-    if (!Number.isFinite(value)) return null;
-    return parenthesised || debit || exponent[1].includes("-") || exponent[3].includes("-")
-      ? -value : value;
-  }
-  // Never strip a remaining exponent marker and concatenate its digits.
-  if (/\d[eE][+-]?\d/.test(compact)) return null;
-  const cleaned = compact.replace(/[^\d.,-]/g, "");
-  if (!/\d/.test(cleaned)) return null;
+// Older WebViews can lack supportedValuesOf. Keep familiar statement codes
+// available there without accepting every three-letter word as money.
+const currencyCodes = new Set([
+  ...(Intl.supportedValuesOf?.("currency") ?? []),
+  "RUR", "RUB", "EUR", "USD", "GBP", "CNY", "KZT", "AMD", "BYN", "GEL", "UAH", "UZS",
+  "TRY", "JPY", "CHF", "CAD", "AUD", "INR", "AED", "HKD", "AZN", "KGS", "TJS"
+]);
+const currencyLabel = /^(?:р\.?|руб\.?|рубл(?:ь|я|ей)|евро|долл(?:ар(?:а|ов)?)?\.?|тенге|тг|грн|сум|юан(?:ь|я|ей)|фунт(?:а|ов)?|\p{Sc})$/iu;
 
-  const negative = parenthesised || debit || cleaned.startsWith("-") || cleaned.endsWith("-");
-  // Разделитель по краю — не разделитель: точка из «руб.» и «р.» оставалась
-  // последней, за ней ноль цифр, и «1 234,56 руб.» читалось как 123 456.
-  const fractionOnly = /^[^\d.,]*[.,]\d/.test(text);
-  const digits = cleaned.replace(/-/g, "").replace(/^[.,]+/, fractionOnly ? "0." : "").replace(/[.,]+$/, "");
-  // Repeated separators must form complete thousands groups.
-  if ((digits.match(/[.,]/g)?.length ?? 0) > 1 &&
+export function parseImportedAmount(raw: unknown) {
+  const source = String(raw ?? "");
+  if (source.length > 200) return null;
+  let text = source.trim().replace(/[‐-―−]/g, "-");
+  // A sign can appear before or after a currency. Peel off at most one
+  // currency and one direction, leaving exponent signs inside the number.
+  let signed = false, negative = false, currency = false;
+  for (let i = 0; i < 2; i++) {
+    const suffix = /(?<!\p{L})(?:DR|CR)$/iu.exec(text);
+    if (text.startsWith("(") && text.endsWith(")")) {
+      if (signed) return null;
+      negative = signed = true;
+      text = text.slice(1, -1).trim();
+    } else if (suffix || /^[+-]|[+-]$/.test(text)) {
+      if (signed) return null;
+      signed = true;
+      const leading = /^[+-]/.test(text);
+      if (suffix && leading) return null;
+      negative = suffix ? suffix[0].toUpperCase() === "DR" : text.startsWith("-") || text.endsWith("-");
+      text = (suffix ? text.slice(0, -2) : leading ? text.slice(1) : text.slice(0, -1)).trim();
+    } else {
+      const match = /^(?:\p{Sc}|(?:руб|р|долл)\.|\p{L}+)|(?:\p{Sc}|\p{L}+\.?)$/iu.exec(text);
+      if (!match) break;
+      const label = match[0];
+      if (currency || !(currencyLabel.test(label) || currencyCodes.has(label.toUpperCase()))) return null;
+      currency = true;
+      text = (match.index ? text.slice(0, match.index) : text.slice(label.length)).trim();
+    }
+  }
+
+  // Excel scientific notation uses a decimal mantissa, never thousands separators.
+  if (/^(?:\d+(?:[.,]\d+)?|[.,]\d+)[eE][+-]?\d+$/.test(text)) {
+    const value = Number(text.replace(",", "."));
+    return Number.isFinite(value) ? (negative ? -value : value) : null;
+  }
+  if (/\s/.test(text)) {
+    if (!/^[1-9]\d{0,2}(?:\s+\d{3})+(?:[.,]\d+)?$/.test(text)) return null;
+    text = text.replace(/\s/g, "");
+  }
+  const digits = text.replace(/^[.,](?=\d)/, "0.");
+  if (!/^\d+(?:[.,]\d+)?$/.test(digits) &&
       !/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(digits) &&
       !/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(digits)) return null;
   const value = Number(normalizeSeparators(digits));
-  if (!Number.isFinite(value)) return null;
-  return negative ? -value : value;
+  return Number.isFinite(value) ? (negative ? -value : value) : null;
 }
 
 /**

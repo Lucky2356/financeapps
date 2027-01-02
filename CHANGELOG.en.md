@@ -6,6 +6,15 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.21] — 2027-01-02
+
+Pre-release for testing recovery, bank notifications and CSV imports.
+
+### Fixed
+- **Backups.** Check book sections before rotating local copies and reject incomplete spreadsheets. Deleted profiles stay out of exports when field order changes.
+- **Bank notifications.** Separate payment status from reward processing and skip payments still in the queue.
+- **CSV.** Reject conflicting signs and unknown currency labels when reading amounts.
+
 ## [2.19.20] — 2027-01-02
 
 Pre-release for testing backups, transfers, imports and Android notifications.

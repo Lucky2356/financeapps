@@ -41,10 +41,10 @@ jobs:
       - name: Unit tests + coverage thresholds
         run: npm run test:coverage
 
-      - name: Compare a complete synthetic book from v2.19.0, v2.19.12, v2.19.13, v2.19.14, v2.19.17, v2.19.18 and v2.19.19 after upgrade
+      - name: Compare a complete synthetic book from v2.19.0, v2.19.12, v2.19.13, v2.19.14, v2.19.17, v2.19.18, v2.19.19 and v2.19.20 after upgrade
         run: |
           set -euo pipefail
-          for base in 710bc176acd22b427b96701dad293fa5a85a29ae 00307f1b29166d62d9602d46c580f54a3c102197 0521d8392bf046f98c7cd356b4ac1f6978a9caa4 e400dfa6ad6027a10ea83fa1e9c0841222e307ba 51f24b8cf87e61be651e3835b27a6491cfe8d896 a458c7b047be32fcf8bd361790149569ed5d7452 87d39f56f065f5f3bf6a9d8f2dd42afc917fffe9; do
+          for base in 710bc176acd22b427b96701dad293fa5a85a29ae 00307f1b29166d62d9602d46c580f54a3c102197 0521d8392bf046f98c7cd356b4ac1f6978a9caa4 e400dfa6ad6027a10ea83fa1e9c0841222e307ba 51f24b8cf87e61be651e3835b27a6491cfe8d896 a458c7b047be32fcf8bd361790149569ed5d7452 87d39f56f065f5f3bf6a9d8f2dd42afc917fffe9 ff498337f402b4da371e4f6b3adc079df3ec216e; do
             echo "Checking upgrade from $base"
             git fetch --depth=1 origin "$base"
             previous="$(mktemp -d)"

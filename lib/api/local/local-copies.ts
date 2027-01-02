@@ -6,6 +6,7 @@
 
 import { withRestoreJournal } from "./restore-journal";
 export { recoverInterruptedRestore } from "./restore-journal";
+import { sameValue } from "@/lib/sync/row-stamps";
 import { readableState } from "@/lib/api/local/backup-restore";
 import { dropPhoto } from "@/lib/api/local/photo-store";
 import {
@@ -13,6 +14,7 @@ import {
   getActiveProfileId,
   LEGACY_STATE_KEY,
   PROFILE_LIST_KEY,
+  deletedProfileState,
   snapshotProfiles,
   profileStateKey
 } from "@/lib/api/local/profiles";
@@ -203,9 +205,8 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
   const previous = await beforeClearCopy(ctx);
   // A second click while the book is still blank must not replace the only recovery copy.
   const blank = list.profiles.length === 1 && list.activeProfileId === DEFAULT_PROFILE.id &&
-    JSON.stringify(states[DEFAULT_PROFILE.id]) ===
-      JSON.stringify(createBlankState(standardCategoriesFrom(states[DEFAULT_PROFILE.id])));
-  if (!previous || !blank) await ctx.storage.setItem<BeforeClearStored>(BEFORE_CLEAR_KEY, {
+    sameValue(states[DEFAULT_PROFILE.id], createBlankState(standardCategoriesFrom(states[DEFAULT_PROFILE.id])));
+  if (!previous || !blank) await writeVerifiedSnapshot(ctx, BEFORE_CLEAR_KEY, {
     savedAt: new Date().toISOString(),
     list,
     states
@@ -213,7 +214,7 @@ export async function clearEverything(ctx: StoreContext): Promise<void> {
 
   for (const id of ids) {
     const key = profileStateKey(id);
-    await ctx.storage.setItem(key, createBlankState(id === DEFAULT_PROFILE.id ? standardCategoriesFrom(states[id]) : []));
+    await ctx.storage.setItem(key, id === DEFAULT_PROFILE.id ? createBlankState(standardCategoriesFrom(states[id])) : deletedProfileState());
   }
   // Never wipe a book that appeared after we collected the recovery snapshot.
   await ctx.storage.setItem(PROFILE_LIST_KEY, {
@@ -320,6 +321,23 @@ export async function takeLocalCopy(
   return saveSnapshot(ctx, reason, await snapshotProfiles(ctx));
 }
 
+// Do not rotate the previous generation or wipe the live books unless
+// storage returns the complete, already restore-validated candidate.
+async function writeVerifiedSnapshot(ctx: StoreContext, key: string, candidate: LocalCopyStored) {
+  const previous = key === BEFORE_CLEAR_KEY ? await ctx.storage.getItem<BeforeClearStored>(key) : null;
+  try {
+    await ctx.storage.setItem(key, candidate);
+    const saved = await ctx.storage.getItem<LocalCopyStored>(key);
+    if (!saved || !sameValue(saved, candidate)) throw new Error(apiText("api.copy.partlyUnreadable"));
+  } catch (error) {
+    // Restore the last undo point when a replacement fails read-back. Ordinary
+    // snapshots use fresh keys and have not yet been added to the index.
+    if (previous) await ctx.storage.setItem(key, previous);
+    else await ctx.storage.removeItem(key);
+    throw error;
+  }
+}
+
 async function saveSnapshot(ctx: StoreContext, reason: LocalCopy["reason"], list: ProfileList): Promise<LocalCopy> {
   const ids = new Set(list.profiles.map(profile => profile.id));
   const states: Record<string, unknown> = {};
@@ -345,7 +363,7 @@ async function saveSnapshot(ctx: StoreContext, reason: LocalCopy["reason"], list
   };
   const candidate = { savedAt: copy.savedAt, list, states };
   prepareProfiles(candidate);
-  await ctx.storage.setItem<LocalCopyStored>(localCopyKey(copy.id), candidate);
+  await writeVerifiedSnapshot(ctx, localCopyKey(copy.id), candidate);
 
   const kept = [copy, ...copies];
   await ctx.storage.setItem(LOCAL_COPY_INDEX_KEY, kept.slice(0, LOCAL_COPIES_KEEP));

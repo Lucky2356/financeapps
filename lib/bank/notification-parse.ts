@@ -72,7 +72,7 @@ const SENDER = new RegExp(
 const SPENT = /покупк|оплат|списан|спис\.|снятие|выдача налич|payment|purchase|debit/i;
 // Не трата и не доход: отказ, код, недостаточно средств, «ожидается».
 const SKIP =
-  /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись)|прош(?:[её]л|л))|неуспеш|между\s+(?:своими|моими|вашими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|(?<![а-яё])код(?![а-яё])|парол|code|password|declined|ожидает|запланир|предодобр|кредитн(?:ый|ого) лимит/i;
+  /отмен[её]н|отмена|не\s+(?:выполн|состоял|провед|соверш|успеш|удал(?:ся|ось|ась|ись)|прош(?:[её]л|л))|неуспеш|между\s+(?:своими|моими|вашими|собственными)\s+(?:сч[её]т|карт)|себе(?![а-яё])|на\s+сво[йю]\s+(?:сч[её]т|карт)|cancelled|canceled|failed|отказ|отклон|недостаточно|(?<![а-яё])код(?![а-яё])|парол|code|password|declined|предодобр|кредитн(?:ый|ого) лимит/i;
 const EXTRA_FAILURE = /не удалось (?:отправить (?:вам )?(?:электронный )?чек|начислить бонусы)(?![а-яё])/gi;
 const NOT_SETTLED =
   /не (?:был[аио]? )?(?:списан|зачислен|подтвержд|заверш|оплачен|перевед[её]н|обработан|выполн|произош|провед)|подтвердите|для подтверждения|никому не сообщ|(?:запрос|заявка) на (?:перевод|оплат)|в обработке|заблокирован|буд(?:ет|ут) (?:списан|зачислен|выполн|перевед)|ожидается|предстоит|запросил[аи]? перевод|попытка (?:списания|перевода|оплаты)|\b(?:pending|rejected|unsuccessful|not approved|otp|pin|cvv|cvc)\b/i;
@@ -185,30 +185,43 @@ function operationDate(text: string, at: number) {
 // A bank can append reward terms or a hypothetical refund to a posted charge.
 // Ignore that clause for amount and timing only. Refusals, credentials and
 // cancellations anywhere in the original message must still take precedence.
-const ANCILLARY = /(?:^|[\s.;,])(?:баллы(?![а-яё])|бонусы(?![а-яё])|(?:возможен|возможный|возможность|можно оформить|доступен) (?:частичн[а-яё]+ )?возврат|(?:possible|eligible for a) (?:partial )?refund)/i;
+const REWARD = /(?:^|[\s.;,!?])(?:баллы|бонусы|к[еэ]шб[еэ]к[а]?|cashback|reward points|(?:начислени[ея]|зачислени[ея]) (?:баллов|бонусов|к[еэ]шб[еэ]ка))(?![а-яёa-z])/i;
+const OPTIONAL_REFUND = /(?:^|[\s.;,!?])(?:(?:возможен|возможный|возможность|можно оформить|доступен) (?:частичн[а-яё]+ )?возврат|(?:possible|eligible for a) (?:partial )?refund)/i;
+const EVENT = /плат[её]ж|списан|операци|перевод|оплат|покупк|возврат|payment|purchase|transfer|refund/i;
+const PENDING = /обрабатыва(?:ется|ются|ем|ют|ет|ю)|(?:в|на) обработк[еу]|в процессе|ид[её]т обработка|проверяется|в ожидании|на рассмотрении|на проверке|на исполнении|в очеред[ьи]|в работе|выполняется|исполняется|рассматривается|(?:принят|передан|отправлен|направлен|поставлен|взят)[аоы]? (?:банком |в банк )?(?:в работу|к (?:исполнению|обработке|рассмотрению|проверке|выполнению)|на (?:исполнение|обработку|рассмотрение|проверку|выполнение|подтверждение|согласование|модерацию))|приостановлен|зарезервир|отложен|ожидани[ея]|ожидает|запланир|не (?:был[аио]? )?(?:подтвержд|обработан|принят)|\b(?:processing|being processed|pending|queued|in progress|under review|on hold|authorization hold|not completed|not processed)\b/i;
 const FUTURE = /(?:^|[^а-яё])(?:послезавтра|завтра|предстоящ[а-яё]*|спишем|спишется|спишутся|будет автоплат[её]ж)(?![а-яё])|\btomorrow\b/i;
 const ERROR = /(?:^|[^а-яё])(?:ошибк[аиу]|сбой|неуспех)(?![а-яё])|\b(?:error|failure)\b/i;
-// Статус платежа банк может дописать даже после блока про бонусы.
-// Отдельный срок зачисления баллов не меняет дату самой покупки.
-export function pendingBankOperation(text: string): boolean {
-  const pending = /обрабатыва(?:ется|ются|ем|ют|ет)|(?:в|на) обработк[еу]|в процессе|ид[её]т обработка|проверяется|в ожидании|на рассмотрении|на проверке|приостановлен|зарезервир|отложен|ожидание|не (?:был[аио]? )?(?:подтвержд|обработан|принят)|\b(?:processing|being processed|pending|in progress|under review|on hold|authorization hold|not completed|not processed)\b/i;
-  const principal = principalText(text);
-  if (pending.test(principal)) return true;
-  // Only ignore status words attached to a reward. A separate payment or
-  // refund can follow without punctuation, even on the same line.
-  return text.slice(principal.length).split(/[.;!?]+/).some(clause => {
-    if (!pending.test(clause)) return false;
-    const reward = /(?:^|[\s,])(?:баллы|бонусы)(?![а-яё])/i.exec(clause);
-    if (!reward || pending.test(clause.slice(0, reward.index))) return true;
-    const tail = clause.slice(reward.index + reward[0].length);
-    return /плат[её]ж|списан|операци|перевод|оплат|покупк|возврат|payment|purchase|transfer|refund/i.test(tail);
-  });
-}
+// Extract the operation before looking up its amount or direction. A cashback
+// credited by itself is an income, not a trailing reward on a purchase.
 function principalText(text: string) {
-  const suffix = text.search(ANCILLARY);
+  const reward = text.search(REWARD);
+  const refund = text.search(OPTIONAL_REFUND);
+  const suffix = reward < 0 ? refund : refund < 0 ? reward : Math.min(reward, refund);
   if (suffix < 0) return text;
   const first = text.slice(0, suffix).trim();
   return new RegExp(MONEY, "i").test(first) && EXPENSE.test(first) ? first : text;
+}
+
+// A reward can have its own timing and status. Reopen the operation context
+// for any new financial event, even without punctuation. "За покупку" is a
+// reference to the original purchase rather than a new event.
+function operationStatus(text: string, principal: string) {
+  if (text === principal) return principal;
+  const clauses = text.slice(principal.length).split(/[;!?]+|[.,](?!\d)/);
+  const events = clauses.map(clause => {
+    const reward = REWARD.exec(clause);
+    if (!reward) return clause;
+    const tail = clause.slice(reward.index + reward[0].length)
+      .replace(/(?:за|по) (?:эту |этой )?(?:покупк[уе]|оплат[уе]|плат[её]ж[у]?|операци[юи]|перевод[у]?)(?![а-яё])|for (?:the )?(?:purchase|payment)/gi, " ");
+    // With no separator a status can precede the event ("обрабатываем
+    // платёж"). If both appear, do not assume the status belongs to points.
+    return clause.slice(0, reward.index) + (EVENT.test(tail) ? " " + tail : "");
+  });
+  return [principal, ...events].join(" ");
+}
+
+export function pendingBankOperation(text: string): boolean {
+  return PENDING.test(operationStatus(text, principalText(text)));
 }
 
 export function parseBankNotification(item: BankNotification, onUnknown?: () => void): BankSuggestion | null {
@@ -217,10 +230,9 @@ export function parseBankNotification(item: BankNotification, onUnknown?: () => 
   const original = parts.join(" ");
   const combined = principalText(original);
   const ancillary = original !== combined;
-  if (bankSecret(original) || ERROR.test(original) || FUTURE.test(combined) || pendingBankOperation(original) ||
-      (ancillary && original.slice(combined.length).split(/[.;!?]\s+|[;!]/).some(clause =>
-        /плат[её]ж|списан|операци|перевод|оплат|покупк|payment|purchase|transfer/i.test(clause) &&
-        (FUTURE.test(clause) || NOT_SETTLED.test(clause) || UNCONFIRMED.test(clause)))) ||
+  const status = operationStatus(original, combined);
+  if (bankSecret(original) || ERROR.test(original) || FUTURE.test(status) || PENDING.test(status) ||
+      (ancillary && (NOT_SETTLED.test(status) || UNCONFIRMED.test(status))) ||
       /аннулиров|подтвердить|\b(?:reversed|voided)\b/i.test(original) ||
       (ancillary && /не (?:был[аио]? )?(?:списан|заверш|оплачен|провед|одобр|исполн)|холд(?![а-яё])|не удалось (?:списать|оплатить|провести)|not (?:completed|approved|processed)/i.test(original)) ||
       (!ancillary && /(?:возможен|доступен|возможный) (?:частичн[а-яё]+ )?возврат|possible (?:partial )?refund/i.test(combined))) return null;
@@ -323,7 +335,7 @@ export function parseBankNotification(item: BankNotification, onUnknown?: () => 
     at: item.at,
     app: item.app,
     source: safe.slice(0, 300),
-    parserVersion: 20,
+    parserVersion: 21,
     review
   };
 }
