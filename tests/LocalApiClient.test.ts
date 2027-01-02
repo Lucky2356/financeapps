@@ -724,7 +724,9 @@ describe("LocalApiClient", () => {
   it("restores compatible v1 local backups through the state migration", async () => {
     const client = createClient();
     const backup = await client.get("/backup");
-    const legacyBackup = { ...backup, schemaVersion: 1 };
+    // Real v1 exports predate the versioned archive envelope.
+    const legacyBackup = { ...backup, schemaVersion: 1, archiveVersion: undefined, appVersion: undefined };
+    await expect(client.post("/backup", { backup: { ...backup, schemaVersion: 1 } })).rejects.toThrow();
 
     await expect(client.post("/backup", { backup: legacyBackup })).resolves.toEqual({
       restored: true
