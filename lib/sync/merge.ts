@@ -33,6 +33,7 @@ import { isSupportedCurrency } from "@/lib/currency";
 import { combinePurchases } from "@/lib/sync/portfolio-merge";
 import { checkUnbasedSales, reconcileSales } from "@/lib/sync/reconcile-sales";
 import { reconcileBalances } from "@/lib/sync/reconcile-balances";
+import { consistentTransfer } from "@/lib/transactions/fx";
 import { transferKeyOf } from "@/lib/transactions/transfers";
 import {
   DELETIONS_FIELD,
@@ -286,8 +287,11 @@ function validTransfer(a: Row, b: Row, currencies: Map<string, unknown> | null) 
       !Number.isFinite(a.amount) || !Number.isFinite(b.amount) || a.amount <= 0 || b.amount <= 0) return false;
   if (!currencies) return true;
   if (!currencies.has(left) || !currencies.has(right)) return false;
-  const currency = currencies.get(left);
-  return !currency || currency !== currencies.get(right) || Math.abs(a.amount - b.amount) < 0.005;
+  const from = currencies.get(left), to = currencies.get(right);
+  if (typeof from !== "string" || typeof to !== "string") return a.transferRate === undefined && a.amount === b.amount;
+  return a.type === "EXPENSE"
+    ? consistentTransfer(a.amount, b.amount, from, to, a.transferRate, b.transferRate)
+    : consistentTransfer(b.amount, a.amount, to, from, b.transferRate, a.transferRate);
 }
 
 // A conflict picker operates on a single row. Never hand it a decision that

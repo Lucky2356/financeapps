@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { strToU8, zipSync } from "fflate";
-import { readSheet } from "read-excel-file/browser";
 import { previewWorkbook } from "@/lib/sheet/workbook-preview";
 import { bitmapOptions } from "@/lib/photos/compress";
 import { serializeBook } from "@/lib/storage/EncryptingStorageAdapter";
@@ -22,13 +21,15 @@ describe("large inputs", () => {
     const bytes = zipSync({
       "xl/workbook.xml": strToU8('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="B" sheetId="2" r:id="rId2"/></sheets></workbook>'),
       "xl/_rels/workbook.xml.rels": strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>'),
-      "xl/worksheets/sheet1.xml": sheet(10), "xl/worksheets/sheet2.xml": sheet(42),
+      // Loading every worksheet would fail on the unrelated first sheet.
+      "xl/worksheets/sheet1.xml": strToU8("<invalid"), "xl/worksheets/sheet2.xml": sheet(42),
       "xl/media/test.png": new Uint8Array(1024 * 1024)
     }, {level: 0});
-    const preview = previewWorkbook(bytes, "large")!;
+    const preview = previewWorkbook(Uint8Array.from(bytes).buffer)!;
     expect(preview.names).toEqual(["A", "B"]);
+    expect(() => preview.select(-1)).toThrow("unsupported");
     const selected = preview.select(1);
-    expect(selected.byteLength).toBeLessThan(4000);
-    expect(await readSheet(selected, 2)).toEqual([[42]]);
+    expect(selected).toHaveLength(1);
+    expect(selected[0].grid).toEqual([["42"]]);
   });
 });

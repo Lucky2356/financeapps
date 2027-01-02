@@ -45,7 +45,10 @@ export async function getActiveProfileId(ctx: StoreContext): Promise<string> {
 
 export async function profileList(ctx: StoreContext): Promise<ProfileList> {
   const stored = await ctx.storage.getItem<ProfileList>(PROFILE_LIST_KEY);
-  if (stored && Array.isArray(stored.profiles) && stored.profiles.length > 0) return stored;
+  if (stored && Array.isArray(stored.profiles) && stored.profiles.length > 0 &&
+      stored.profiles.every(p => p && typeof p.id === "string" && p.id && typeof p.name === "string") &&
+      new Set(stored.profiles.map(p => p.id)).size === stored.profiles.length &&
+      stored.profiles.some(p => p.id === stored.activeProfileId)) return stored;
 
   // Migration: check for legacy state
   const legacy = await ctx.storage.getItem<unknown>(LEGACY_STATE_KEY);
@@ -57,7 +60,33 @@ export async function profileList(ctx: StoreContext): Promise<ProfileList> {
   };
   const list: ProfileList = { profiles: [defaultProfile], activeProfileId: defaultProfile.id };
 
-  if (legacy) {
+  // A damaged index does not mean a new installation. Only book keys count,
+  // never :base, :trash or backup sidecars. Do not revive deleted blank books.
+  const prefix = profileStateKey("");
+  const keys = await ctx.storage.keys();
+  const recovered: UserProfile[] = [];
+  const tombstone = JSON.stringify(createBlankState([]));
+  for (const key of keys.sort()) {
+    if (!key.startsWith(prefix)) continue;
+    const id = key.slice(prefix.length);
+    if (!id || id.includes(":")) continue;
+    const book = await ctx.storage.getItem<unknown>(key);
+    if (JSON.stringify(book) === tombstone) continue;
+    const previous = Array.isArray(stored?.profiles) && stored.profiles.find(p =>
+      p?.id === id && typeof p.name === "string" && typeof p.color === "string");
+    const profile = previous || (id === defaultProfile.id ? defaultProfile : {
+      ...defaultProfile, id, name: dataText("data.profile.recovered") + " " + (recovered.length + 1)
+    });
+    if (id === defaultProfile.id) recovered.unshift(profile);
+    else recovered.push(profile);
+  }
+  if (recovered.length) {
+    if (legacy && !recovered.some(p => p.id === defaultProfile.id)) recovered.unshift(defaultProfile);
+    list.profiles = recovered;
+    list.activeProfileId = recovered.find(p => p.id === stored?.activeProfileId)?.id ?? recovered[0].id;
+  }
+
+  if (legacy && !keys.includes(profileStateKey(defaultProfile.id))) {
     const parsed = localStateSchema.safeParse(legacy);
     await ctx.storage.setItem(
       profileStateKey(defaultProfile.id),
@@ -69,7 +98,7 @@ export async function profileList(ctx: StoreContext): Promise<ProfileList> {
 
   // Only a genuinely new installation may create the first empty book.
   // Existing profiles must never silently become empty after losing a key.
-  if (!legacy && !(await ctx.storage.keys()).includes(profileStateKey(defaultProfile.id))) {
+  if (!legacy && !recovered.length && !keys.includes(profileStateKey(defaultProfile.id))) {
     await ctx.storage.setItem(profileStateKey(defaultProfile.id), createInitialState());
   }
   await ctx.storage.setItem(PROFILE_LIST_KEY, list);

@@ -193,8 +193,15 @@ export class LocalApiClient implements ApiClient {
     // then does with it — over half the time of a page load went into copying
     // data nobody was going to change. Read handlers build new objects and must
     // never touch this one; `tests/read-paths.test.ts` holds them to it.
-    const state = await this.state(false);
     const { pathname, searchParams } = normalizePath(path);
+    // The recovery directory and snapshots are independent of the active book.
+    // Still finish any interrupted restore before consulting them.
+    if (pathname === "/profiles" || pathname === "/backup/before-upgrade" ||
+        pathname === "/backup/local-copies" || pathname === "/backup/before-clear") {
+      await this.ensureRecovered();
+      return (await this.storeReads[pathname]()) as ReadResponses[P];
+    }
+    const state = await this.state(false);
     const handler =
       routeOf(STATE_READS, pathname) ??
       routeOf(MARKET_READS, pathname) ??
@@ -379,6 +386,7 @@ export class LocalApiClient implements ApiClient {
     const state = await this.state().catch(error => {
       // Permit explicit repair and profile switching. Never write a placeholder.
       if (error instanceof MissingBookError && (pathname === "/backup" ||
+          (pathname === "/backup/local-copies" && (body as { action?: unknown } | null)?.action === "restore") ||
           pathname === "/profiles/switch" || pathname === "/backup/before-clear")) return createInitialState();
       throw error;
     });
@@ -432,12 +440,16 @@ export class LocalApiClient implements ApiClient {
    * keeps a big ledger quick.
    */
   private recovery: Promise<void> | null = null;
-  private async state(mutable = true, retryKey?: string): Promise<LocalState> {
+  private async ensureRecovered() {
     this.recovery ??= recoverInterruptedRestore(this.ctx).catch(error => {
       this.recovery = null;
       throw error;
     });
     await this.recovery;
+  }
+
+  private async state(mutable = true, retryKey?: string): Promise<LocalState> {
+    await this.ensureRecovered();
     const profileId = await getActiveProfileId(this.ctx);
     const key = profileStateKey(profileId);
     if (retryKey && retryKey !== key) throw new Error(apiText("api.edit.stale"));

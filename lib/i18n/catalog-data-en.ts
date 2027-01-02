@@ -33,6 +33,7 @@ export const en: Messages = {
   "data.tx.sale": "Sale of {ticker}",
   // Профили, люди и устройства.
   "data.profile.main": "Main",
+  "data.profile.recovered": "Recovered profile",
   "data.profile.sample": "Example",
   "data.profile.new": "New profile",
   "data.profile.default": "Profile",

@@ -71,3 +71,22 @@ it.each([
 ] as const)("reads %s without changing its magnitude", (input, expected) => {
   expect(parseImportedAmount(input)).toBe(expected);
 });
+
+it("validates the historical quote for merged transfers in either order", () => {
+  const book = {
+    accounts: [{ id: "a", balance: 500, currency: "RUB" }, { id: "b", balance: 5, currency: "USD" }],
+    transactions: [
+      { id: "1", transferId: "t", account: { id: "a" }, type: "EXPENSE", amount: 500, transferRate: 100 },
+      { id: "2", transferId: "t", account: { id: "b" }, type: "INCOME", amount: 5, transferRate: 100 }
+    ]
+  };
+  expect(() => mergeBooks(book, book, book)).not.toThrow();
+  book.transactions[1].amount = 50;
+  expect(() => mergeBooks(book, book, book)).toThrow(MergeBlockedError);
+  book.transactions.reverse();
+  expect(() => mergeBooks(book, book, book)).toThrow(MergeBlockedError);
+});
+
+it.each(["12,34,56", "1,50 млн ₽", "1.5 million USD", "12,34.56", "1..000", "10 тыс. руб."])("rejects ambiguous amount %s", value => {
+  expect(parseImportedAmount(value)).toBeNull();
+});

@@ -5,7 +5,7 @@
 // старше двух недель и сверх лимита — забываются: это подсказка «только что
 // заплатили», а не архив банка.
 
-import { bankSecret, type BankSuggestion } from "@/lib/bank/notification-parse";
+import { bankSecret, pendingBankOperation, type BankSuggestion } from "@/lib/bank/notification-parse";
 import { matchRule, type CategorizationRule } from "@/lib/categorization-rules";
 import { suggestCategoryId, type CategorySuggester } from "@/lib/category-suggest";
 import { LOLI_PREFIX, loliCategory } from "@/lib/loli/inbox";
@@ -36,8 +36,9 @@ export function parseStored(raw: string | null): BankSuggestion[] {
     ).map(item => {
       // Older versions missed cancellations, short dates and non-cash refunds.
       // Keep user edits, but prevent a one-tap save for ambiguous source text.
-      if ((item.parserVersion ?? 0) < 18 && typeof item.source === "string" &&
+      if ((item.parserVersion ?? 0) < 19 && typeof item.source === "string" &&
           !item.id.startsWith(LOLI_PREFIX) && (
+          pendingBankOperation(item.source) ||
           ((item.parserVersion ?? 0) < 15 && /(?:₽|руб|RUB).*\d+\s*(?:₽|руб|RUB)/i.test(item.source)) ||
           /перевод|UTC|GMT|МСК|\d{1,2}:\d\d[:.,+−-]|возврат|подтверд|подтвержд|аннулиров|через |запланир|\d{2}[./]\d{2} |завтра|ошибк|сбой|спиш|предстоящ|бонус|баллы|tomorrow|error|failure|refund|reversed|voided|scheduled|confirmation required/i.test(item.source))) {
         return { ...item, review: true };

@@ -18,20 +18,19 @@ import { translate } from "@/lib/i18n/catalog";
 import { getClientLocale } from "@/lib/i18n/client-locale";
 import {
   askNotifications,
-  cancelReminders,
   scheduleReminders,
   updateWidget
 } from "@/lib/platform/android-notify";
 import { isAndroidShell } from "@/lib/platform/device";
 import {
-  currentPhoneUpdate, nextPhoneUpdate, protectPhone, resumePhoneUpdates, writePhoneUpdate
+  clearPhoneSchedule, currentPhoneUpdate, nextPhoneUpdate, protectPhone, resumePhoneUpdates, writePhoneUpdate
 } from "@/lib/platform/phone-privacy";
 import { areAmountsHidden, PREFERENCES_CHANGED } from "@/lib/preferences";
 import { planReminders } from "@/lib/reminders/plan";
-import { readMine, writeMine } from "@/lib/storage/mine";
+import { readReminderTimes, rememberSchedule } from "@/lib/reminders/once";
+import { readMine } from "@/lib/storage/mine";
 
 export const EVENING_REMINDER_KEY = "reminder-evening";
-const ONCE_KEY = "reminders-once";
 
 /** Вечернее напоминание включено, пока человек его не выключил. */
 export function eveningReminderOn(): boolean {
@@ -86,16 +85,10 @@ export async function refreshPhoneReminders(): Promise<void> {
 
   if (!settings || !currentPhoneUpdate(ticket) || (payments && (!forecast || !budgets || !accounts)) || (evening && !todays)) return;
   if (!payments && !evening) {
-    await writePhoneUpdate(ticket, cancelReminders);
+    await writePhoneUpdate(ticket, clearPhoneSchedule);
     return;
   }
 
-  let once: Record<string, number> = {};
-  try {
-    once = JSON.parse(readMine(ONCE_KEY) ?? "{}") as Record<string, number>;
-  } catch {
-    once = {};
-  }
   const items = planReminders({
     now: new Date(),
     daysAhead: 30,
@@ -127,12 +120,12 @@ export async function refreshPhoneReminders(): Promise<void> {
     evening,
     loggedToday: (todays?.pagination.total ?? 0) > 0,
     weekly: payments,
-    once,
+    once: readReminderTimes(),
     money,
     t
   });
   if (items.length === 0) {
-    await writePhoneUpdate(ticket, cancelReminders);
+    await writePhoneUpdate(ticket, clearPhoneSchedule);
     return;
   }
   const neutral = areAmountsHidden() || readMine("reminder-details") !== "1";
@@ -142,10 +135,15 @@ export async function refreshPhoneReminders(): Promise<void> {
   })) : items;
   const granted = await askNotifications();
   if (!currentPhoneUpdate(ticket)) return;
-  const scheduled = granted && await writePhoneUpdate(ticket, () => scheduleReminders(safe));
+  const scheduled = granted && await writePhoneUpdate(ticket, async () => {
+    const now = new Date();
+    const ok = await scheduleReminders(safe);
+    if (ok) rememberSchedule(safe, now);
+    return ok;
+  });
   if (!currentPhoneUpdate(ticket)) return;
   if (!scheduled) {
-    await writePhoneUpdate(ticket, cancelReminders);
+    await writePhoneUpdate(ticket, clearPhoneSchedule);
     if (!currentPhoneUpdate(ticket)) return;
     if (!warned) toast.warning(locale === "en" ? "Reminders unavailable. Check notification settings." : "Напоминания недоступны. Проверьте разрешение и канал уведомлений.");
     warned = true;
@@ -153,12 +151,6 @@ export async function refreshPhoneReminders(): Promise<void> {
   }
   warned = false;
 
-  // «Один раз» — запомнить, когда назначено; прошлые месяцы забыть.
-  const month = day.slice(0, 7);
-  const next: Record<string, number> = {};
-  for (const [key, at] of Object.entries(once)) if (key.includes(month) || (key.startsWith("pay:") && key.slice(-10) >= day)) next[key] = at;
-  for (const item of items) if (item.key.startsWith("limit:") || item.key.startsWith("pay:")) next[item.key] = item.at;
-  writeMine(ONCE_KEY, JSON.stringify(next));
 }
 
 export function PhoneReminders() {

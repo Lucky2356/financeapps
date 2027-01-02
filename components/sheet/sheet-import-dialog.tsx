@@ -40,7 +40,6 @@ import type { ImportPageData } from "@/lib/data";
 import {
   buildPayload,
   checkTotals,
-  gridFromCells,
   gridFromText,
   planImport,
   type Grid,
@@ -71,7 +70,7 @@ export function SheetImportDialog({
   const { words, format, locale, count } = useSheetText();
   const { t } = useI18n();
   const [text, setText] = useState("");
-  const [sheets, setSheets] = useState<Array<{ name: string; grid: Grid }>>([]);
+  const [sheets, setSheets] = useState<ReturnType<typeof import("@/lib/sheet/workbook-preview").readBudgetWorkbook>>([]);
   const [sheetIndex, setSheetIndex] = useState(0);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,6 +94,22 @@ export function SheetImportDialog({
   const [preview, setPreview] = useState<ReturnType<typeof import("@/lib/sheet/workbook-preview").previewWorkbook>>(null);
   const sourceRevision = useRef(0);
 
+  function showWorkbook(list: typeof sheets) {
+    setSkipped(new Set());
+    setSheets(list);
+    setSheetIndex(0);
+    fromGrid(list[0].amounts);
+    setPreview(null);
+  }
+
+  function workbookError(cause: unknown) {
+    const message = cause instanceof Error ? cause.message : "";
+    const cell = /^unsupported:([A-Z]+\d+)$/.exec(message)?.[1];
+    if (cell) return t("wb.unsupported", { cell });
+    if (message.startsWith("cycle:")) return (locale === "en" ? "Circular references in " : "Циклические ссылки на листе ") + message.slice(6);
+    return t(message === "limit" ? "wb.limit" : "wb.notSupported");
+  }
+
   function closeImport() {
     if (busy) return;
     sourceRevision.current++;
@@ -116,23 +131,12 @@ export function SheetImportDialog({
     try {
       if (file.size > 16 * 1024 * 1024) throw new Error(locale === "en" ? "Select a file up to 16 MiB" : "Выберите файл до 16 МиБ");
       if (/\.xlsx$/i.test(file.name)) {
-        const { previewWorkbook } = await import("@/lib/sheet/workbook-preview");
+        const { previewWorkbook, readBudgetWorkbook } = await import("@/lib/sheet/workbook-preview");
         const bytes = await file.arrayBuffer();
         if (revision !== sourceRevision.current) return;
-        const info = previewWorkbook(new Uint8Array(bytes), locale === "en"
-          ? "Select a smaller worksheet (64 MiB uncompressed)" : "Выберите лист поменьше (до 64 МиБ после распаковки)");
+        const info = previewWorkbook(bytes);
         if (info) { setPreview(info); return; }
-        const { default: readXlsxFile } = await import("read-excel-file/browser");
-        if (revision !== sourceRevision.current) return;
-        const read = await readXlsxFile(bytes);
-        if (revision !== sourceRevision.current) return;
-        const list = read.map((sheet) => ({
-          name: sheet.sheet,
-          grid: gridFromCells(sheet.data as unknown[][])
-        }));
-        setSheets(list);
-        setSheetIndex(0);
-        if (list[0]) fromGrid(list[0].grid);
+        showWorkbook(readBudgetWorkbook(bytes));
       } else {
         // Не текстом файла: он читается только как UTF-8, и CSV из Excel в cp1251
         // превращался в «����» — ни шапки, ни месяцев. Как у импорта выписок.
@@ -144,40 +148,28 @@ export function SheetImportDialog({
       }
     } catch (cause) {
       if (revision !== sourceRevision.current) return;
-      toast.error(format(words.importBadFile, { error: (cause as Error).message }));
+      toast.error(/\.xlsx$/i.test(file.name) ? workbookError(cause) : format(words.importBadFile, { error: (cause as Error).message }));
     }
   }
 
-  async function loadSelected(index: number) {
+  function loadSelected(index: number) {
     if (!preview) return;
-    const revision = ++sourceRevision.current;
+    sourceRevision.current++;
     try {
-      const { default: readAll, readSheet } = await import("read-excel-file/browser");
-      if (revision !== sourceRevision.current) return;
-      const input = preview.select(index);
-      const result = index < 0 ? await readAll(input)
-        : [{ sheet: preview.names[index], data: await readSheet(input, index + 1) }];
-      if (revision !== sourceRevision.current) return;
-      const list = result.map(item => ({ name: item.sheet, grid: gridFromCells(item.data as unknown[][]) }));
-      setSkipped(new Set());
-      setSheets(list);
-      setSheetIndex(0);
-      if (list[0]) fromGrid(list[0].grid);
-      setPreview(null);
+      showWorkbook(preview.select(index));
     } catch (error) {
-      if (revision === sourceRevision.current) toast.error(format(words.importBadFile, { error: (error as Error).message }));
+      toast.error(workbookError(error));
     }
   }
 
   const payload = plan && plan.rows.length > 0 ? buildPayload(plan) : null;
 
-  // Весь файл разом: лист, в котором нашлись месяцы, — бюджет; остальные —
-  // свободные листы как есть.
+  // Формулы привязаны к координатам и требуют свободного листа даже при наличии месяцев.
   const wholeBook = useMemo(
     () =>
       sheets.map((sheet) => {
-        const found = planImport(sheet.grid, refs);
-        return found.rows.length > 0
+        const found = planImport(sheet.amounts, refs);
+        return !sheet.formulas && found.rows.length > 0
           ? {
               name: sheet.name,
               kind: "budget" as const,
@@ -200,6 +192,7 @@ export function SheetImportDialog({
     [sheets, refs]
   );
 
+  const onlyFree = sheets.length === 1 && wholeBook[0]?.kind === "free" && !plan?.rows.length;
 
   async function runWholeBook() {
     setBusy(true);
@@ -278,7 +271,7 @@ export function SheetImportDialog({
             placeholder={t("ui.sheetImport.pastePlaceholder")}
             onChange={(event) => {
               sourceRevision.current++;
-    setPreview(null);
+              setPreview(null);
               setText(event.target.value);
               setSheets([]);
               fromGrid(gridFromText(event.target.value));
@@ -320,7 +313,7 @@ export function SheetImportDialog({
                 onValueChange={(value) => {
                   const index = Number(value);
                   setSheetIndex(index);
-                  fromGrid(sheets[index].grid);
+                  fromGrid(sheets[index].amounts);
                 }}
               >
                 <SelectTrigger className="w-48" aria-label={words.importSheetPick}>
@@ -344,6 +337,13 @@ export function SheetImportDialog({
               {t("wb.importAllTitle", { count: sheets.length })}
             </p>
             <p className="text-xs text-muted-foreground">{t("wb.importAllLead")}</p>
+            {sheets.some((sheet, i) => sheet.differences && !skipped.has(i)) && (
+              <p className="text-sm text-warning" role="status">
+                {locale === "en"
+                  ? "Some formulas differ from the saved Excel results. The app will use recalculated values."
+                  : "Результаты некоторых формул отличаются от сохранённых в Excel. Приложение использует пересчитанные значения."}
+              </p>
+            )}
             <ul className="space-y-1 text-sm">
               {wholeBook.map((item, index) => (
                 <li key={`${item.name}-${index}`} className="flex items-center gap-2">
@@ -382,10 +382,17 @@ export function SheetImportDialog({
           </div>
         ) : null}
 
-        {wholeBook.length === 1 && wholeBook[0].kind === "free" ? null : !plan ? (
+        {onlyFree ? null : !plan ? (
           <p className="text-sm text-muted-foreground">{words.importNothing}</p>
         ) : (
           <div className="space-y-3">
+            {sheets[sheetIndex]?.formulas > 0 && plan.rows.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {locale === "en"
+                  ? "To copy amounts only, use the budget settings below. To keep formulas, import the workbook above."
+                  : "В бюджет ниже переносятся только суммы. Чтобы сохранить формулы, перенесите файл кнопкой выше."}
+              </p>
+            )}
             {plan.warnings.map((warning) => (
               <p key={warning} className="text-sm text-warning">
                 {warning}
@@ -563,7 +570,7 @@ export function SheetImportDialog({
           <Button type="button" variant="outline" onClick={closeImport}>
             {words.cancel}
           </Button>
-          {!(wholeBook.length === 1 && wholeBook[0].kind === "free") && <Button type="button" disabled={!payload || busy} onClick={() => void run()}>
+          {!onlyFree && <Button type="button" disabled={!payload || busy} onClick={() => void run()}>
             {words.importGo}
           </Button>}
         </DialogFooter>

@@ -79,3 +79,33 @@ test("import a single non-budget sheet from the budget dialog", async ({page}) =
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("sheet-tab").filter({hasText: "Single"})).toHaveCount(1);
 });
+
+test("budget import keeps monthly formulas without cached values and omits hidden tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await seedExampleData(page);
+  await openSettled(page, "/sheet");
+  const files = unzipSync(buildXlsx([
+    { name: "Private", rows: [[500]] },
+    { name: "Monthly", rows: [["Month", "Income", "Total"], ["01.04.2026", 10, 20]] }
+  ]));
+  const book = "xl/workbook.xml";
+  files[book] = strToU8(strFromU8(files[book]).replace('name="Private"', 'name="Private" state="veryHidden"'));
+  const sheet = "xl/worksheets/sheet2.xml";
+  files[sheet] = strToU8(strFromU8(files[sheet]).replace("<v>20</v>", "<f>B2*2</f>"));
+  await page.getByRole("button", { name: "Перенести суммы в бюджет" }).click();
+  const dialog = page.getByTestId("sheet-import");
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "budget.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from(zipSync(files))
+  });
+  const whole = dialog.getByTestId("workbook-import");
+  await expect(whole).toContainText("Monthly");
+  await expect(whole).not.toContainText("Private");
+  await whole.getByTestId("workbook-import-run").click();
+  await expect(dialog).toBeHidden();
+  await page.getByTestId("sheet-tab").filter({ hasText: "Monthly" }).click();
+  const total = page.locator('td[data-cell="C2"]');
+  await expect(total).toHaveText("20");
+  await total.click();
+  await expect(page.getByTestId("free-formula-bar")).toHaveValue("=B2*2");
+});

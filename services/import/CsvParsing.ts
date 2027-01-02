@@ -26,6 +26,7 @@ export function parseImportedAmount(raw: unknown) {
   // The dot in a leading currency abbreviation is punctuation, not the
   // decimal point in a fractional amount such as "(.50)".
   const text = source.replace(/^([\s(+‐-―−-]*)(?:руб|р)\.\s*/iu, "$1");
+  if (/(?:^|[^\p{L}])(?:тыс(?:яч[аи]?)?|млн|миллион(?:а|ов)?|млрд|миллиард(?:а|ов)?|трлн|thousand|million|billion|mn|bn|[kкmм])(?=$|[^\p{L}])/iu.test(text)) return null;
   const mantissa = text.replace(/(\d)[eE][+-]?\d+(?=\D*$)/, "$1");
   if (/\d[\s.,]*[^\d\s.,][\s\S]*\d/.test(mantissa)) return null;
   const parenthesised = /\([^()]*\d[^()]*\)/.test(text);
@@ -61,6 +62,10 @@ export function parseImportedAmount(raw: unknown) {
   // последней, за ней ноль цифр, и «1 234,56 руб.» читалось как 123 456.
   const fractionOnly = /^[^\d.,]*[.,]\d/.test(text);
   const digits = cleaned.replace(/-/g, "").replace(/^[.,]+/, fractionOnly ? "0." : "").replace(/[.,]+$/, "");
+  // Repeated separators must form complete thousands groups.
+  if ((digits.match(/[.,]/g)?.length ?? 0) > 1 &&
+      !/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(digits) &&
+      !/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(digits)) return null;
   const value = Number(normalizeSeparators(digits));
   if (!Number.isFinite(value)) return null;
   return negative ? -value : value;

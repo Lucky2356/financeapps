@@ -9,6 +9,7 @@ export type ExcelGrid = {
   name: string;
   kind: "free";
   grid: string[][];
+  budgetValues?: string[][];
   formulas: number;
   differences: number;
   compared: number;
@@ -86,12 +87,13 @@ export function excelDirectory(buffer: ArrayBuffer) {
   return sheets;
 }
 
-export function readExcelGrid(buffer: ArrayBuffer, selected?: number): ExcelGrid[] {
+export function readExcelGrid(buffer: ArrayBuffer, selected?: number, includeBudgetValues = false): ExcelGrid[] {
   const directory = excelDirectory(buffer);
   if (selected !== undefined && !directory[selected]) unsupported();
   const wanted = new Set((selected === undefined ? directory : [directory[selected]]).map(s => s.path));
   if (buffer.byteLength > MAX_BYTES) limit();
-  let remaining = MAX_BYTES;
+  // Keep the budget importer's 64 MiB expanded worksheet limit.
+  let remaining = includeBudgetValues ? 64 * 1024 * 1024 : MAX_BYTES;
   const files = unzipSync(new Uint8Array(buffer), {
     filter(entry) {
       if (
@@ -265,6 +267,13 @@ export function readExcelGrid(buffer: ArrayBuffer, selected?: number): ExcelGrid
       name: attr(sheet, "name"),
       kind: "free",
       grid,
+      // Only the explicit "transfer amounts" action may use this projection.
+      // The workbook import keeps physical coordinates and live formulas.
+      ...(includeBudgetValues ? {
+        budgetValues: grid.map((row, r) => Array.from(row, (input, c) =>
+          input?.startsWith("=") ? String(values.get(r + "|" + c)!.value)
+            : (input ?? "").replace(/^'/, "").trim()))
+      } : {}),
       formulas,
       differences: mismatches.length,
       compared: cached.size,

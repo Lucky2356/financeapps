@@ -2513,7 +2513,7 @@ export const en: Messages = {
   "wb.formulaError": "This formula could not be calculated",
   "wb.importAllTitle": "Sheets in the file: {count}",
   "wb.importAllLead":
-    "You can bring the whole file at once: a sheet with months becomes a budget table, the rest become free sheets as they are.",
+    "Import selected visible sheets. Sheets with formulas stay free sheets. Monthly sheets without formulas become budgets.",
   "wb.importAsBudget": "budget · months: {months}",
   "wb.importAsFree": "free · {rows}×{cols}",
   "wb.importAll": "Bring the whole file (sheets: {count})",

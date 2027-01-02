@@ -23,7 +23,7 @@ import { localStateSchema } from "@/lib/api/local/schemas";
 import { quotedRate, type Conversion, type MergeApproval } from "@/lib/backup/merge-currency";
 import { ARCHIVE_ARRAYS, backupDocument, rebaseAmounts } from "@/lib/api/local/settings";
 import { transferKeyOf } from "@/lib/transactions/transfers";
-import { exchange } from "@/lib/transactions/fx";
+import { consistentTransfer } from "@/lib/transactions/fx";
 import { type LocalState, migrateLocalState } from "@/lib/api/local/state";
 import type { StoreContext } from "@/lib/api/local/store-context";
 import { apiText } from "@/lib/i18n/api-text";
@@ -498,6 +498,10 @@ export function readableState(raw: unknown) {
   // turn a missing ledger into an intentional empty one.
   if (!raw || typeof raw !== "object") return null;
   const source = raw as Record<string, unknown>;
+  // Versioned archives were introduced at schema 19. A damaged header
+  // must not route a modern export through permissive legacy defaults.
+  if (source.archiveVersion !== undefined && source.archiveVersion !== 1) return null;
+  if (exportedSince(source, 18) && source.schemaVersion !== LATEST_LOCAL_STATE_VERSION) return null;
   if (!["transactions", "accounts", "categories"].every(key => Array.isArray(source[key]))) return null;
   if (source.schemaVersion === LATEST_LOCAL_STATE_VERSION) {
     const investments = source.investments as Record<string, unknown> | undefined;
@@ -560,21 +564,7 @@ export function readableState(raw: unknown) {
     const [debit, credit] = pair[0].type === "EXPENSE" ? pair : [pair[1], pair[0]];
     const from = accounts.get(debit.account.id)!;
     const to = accounts.get(credit.account.id)!;
-    if (from === to) {
-      if (debit.amount !== credit.amount) return null;
-      continue;
-    }
-    // Old currency transfers lack a recorded rate. Today's quote must never
-    // invalidate a historical booking. Either leg may have been edited last.
-    const rate = debit.transferRate;
-    if (rate !== credit.transferRate) return null;
-    if (rate === undefined) continue;
-    const reverse = from === "RUB" || to === "RUB" ? rate : 1 / rate;
-    if (exchange(debit.amount, from, to, rate) === credit.amount ||
-        exchange(credit.amount, to, from, reverse) === debit.amount) continue;
-    // A user-specified target rounds the amount to send UP to the next cent.
-    const needed = to === "RUB" ? credit.amount / rate : credit.amount * reverse;
-    if (Math.ceil(needed * 100 - 1e-6) / 100 !== debit.amount) return null;
+    if (!consistentTransfer(debit.amount, credit.amount, from, to, debit.transferRate, credit.transferRate)) return null;
   }
   return state;
 }

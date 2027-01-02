@@ -327,7 +327,10 @@ export async function takeLocalCopy(
   ctx: StoreContext,
   reason: LocalCopy["reason"]
 ): Promise<LocalCopy> {
-  const list = await profileList(ctx);
+  return saveSnapshot(ctx, reason, await profileList(ctx));
+}
+
+async function saveSnapshot(ctx: StoreContext, reason: LocalCopy["reason"], list: ProfileList): Promise<LocalCopy> {
   const ids = new Set([...list.profiles.map((profile) => profile.id), DEFAULT_PROFILE.id]);
   const states: Record<string, unknown> = {};
   let operations = 0;
@@ -388,7 +391,16 @@ export async function restoreLocalCopy(ctx: StoreContext, id: string): Promise<v
   const stored = await ctx.storage.getItem<LocalCopyStored>(localCopyKey(id));
   if (!stored?.states) throw new Error(apiText("api.backup.noSuchCopy"));
   const profiles = prepareProfiles(stored);
-  await takeLocalCopy(ctx, "before-restore");
+  // A missing book cannot be snapshotted. Preserve every surviving profile
+  // without publishing an empty book or weakening daily/manual copy checks.
+  const current = await profileList(ctx);
+  const keys = new Set(await ctx.storage.keys());
+  const surviving = current.profiles.filter(p => keys.has(profileStateKey(p.id)));
+  if (surviving.length) {
+    const activeProfileId = surviving.some(p => p.id === current.activeProfileId)
+      ? current.activeProfileId : surviving[0].id;
+    await saveSnapshot(ctx, "before-restore", { ...current, profiles: surviving, activeProfileId });
+  }
   await applyProfiles(ctx, stored.list, profiles, false);
 }
 

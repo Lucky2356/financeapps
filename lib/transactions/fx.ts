@@ -19,3 +19,20 @@ export function exchange(amount: number, from: string, to: string, rate: number)
   if (from === to || !Number.isFinite(rate) || rate <= 0) return NaN;
   return roundMoney(from === "RUB" ? amount / rate : amount * rate);
 }
+
+// Historical transfers may lack a quote. Never substitute today's exchange rate.
+// Either leg can be edited last, and target-based payments round the debit up.
+export function consistentTransfer(
+  debit: number, credit: number, from: string, to: string, rate: unknown, otherRate: unknown
+) {
+  if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit <= 0 || credit <= 0 ||
+      rate !== otherRate) return false;
+  if (rate !== undefined && (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0)) return false;
+  if (from === to) return debit === credit;
+  if (rate === undefined) return true;
+  const reverse = from === "RUB" || to === "RUB" ? rate : 1 / rate;
+  if (exchange(debit, from, to, rate) === credit || exchange(credit, to, from, reverse) === debit)
+    return true;
+  const needed = to === "RUB" ? credit / rate : credit * reverse;
+  return Math.ceil(needed * 100 - 1e-6) / 100 === debit;
+}

@@ -1,5 +1,34 @@
 [
   {
+    "version": "2.19.19",
+    "date": "2027-01-02",
+    "summary": "Pre-release for testing recovery, imports and Android reminders.",
+    "kind": "fixes",
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          {
+            "lead": "Recovery.",
+            "text": "Recover profiles when the list is missing and open local copies if the active book is unavailable. Reject inconsistent archive versions."
+          },
+          {
+            "lead": "Transfers.",
+            "text": "Sync and restore check amounts against the recorded exchange rate."
+          },
+          {
+            "lead": "Imports.",
+            "text": "Skip hidden Excel sheets, preserve supported formulas on free sheets and reject ambiguous CSV amounts."
+          },
+          {
+            "lead": "Android.",
+            "text": "Filter pending bank payments and reschedule cancelled reminders when enabled again."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.19.18",
     "date": "2027-01-02",
     "summary": "Pre-release for testing synchronization, recovery and imports.",
@@ -380,48 +409,6 @@
           {
             "lead": "Amounts.",
             "text": "Corrected budget carryovers, recurring transaction currencies and comparisons when a month lacks data."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "version": "2.19.5",
-    "date": "2026-12-27",
-    "summary": "Desktop filters and financial accuracy.",
-    "kind": "features",
-    "sections": [
-      {
-        "title": "Changed",
-        "items": [
-          {
-            "lead": "Accounts and planning.",
-            "text": "Balance history identifies savings in goals. Secondary account actions share a mobile menu. A quiet forecast opens with a summary, and a stable forecast no longer counts as a risk."
-          },
-          {
-            "lead": "Interface.",
-            "text": "Long mobile navigation strips swipe in groups of complete labels. Category rules fit under the shorter desktop list. A portfolio without quotes uses less space."
-          },
-          {
-            "lead": "Desktop ledger.",
-            "text": "Dates, categories, accounts, transaction type, search and the gear share one row. On narrow windows the gear holds any fields that do not fit, period presets, amounts, tags, page size and saved filters."
-          }
-        ]
-      },
-      {
-        "title": "Fixed",
-        "items": [
-          {
-            "lead": "Updates.",
-            "text": "Removed a dependency flagged by RustSec. The fallback on desktop can only open the project’s latest stable release page."
-          },
-          {
-            "lead": "Currency payments.",
-            "text": "Editing a payment now reflects changes to the amount in the debt currency even when the account debit stays the same. The future transaction notice values balance changes at current rates."
-          },
-          {
-            "lead": "Totals and search.",
-            "text": "Prevented rounding drift in large ledgers, balance histories, budgets and analytics. Search now respects the exact boundaries of amounts entered in fractional thousands."
           }
         ]
       }

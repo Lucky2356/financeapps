@@ -6,6 +6,16 @@ its release notes from here. The Russian CHANGELOG.md is the source of truth:
 every release is written there first, then translated here with the same
 version, date and sections.
 
+## [2.19.19] — 2027-01-02
+
+Pre-release for testing recovery, imports and Android reminders.
+
+### Fixed
+- **Recovery.** Recover profiles when the list is missing and open local copies if the active book is unavailable. Reject inconsistent archive versions.
+- **Transfers.** Sync and restore check amounts against the recorded exchange rate.
+- **Imports.** Skip hidden Excel sheets, preserve supported formulas on free sheets and reject ambiguous CSV amounts.
+- **Android.** Filter pending bank payments and reschedule cancelled reminders when enabled again.
+
 ## [2.19.18] — 2027-01-02
 
 Pre-release for testing synchronization, recovery and imports.

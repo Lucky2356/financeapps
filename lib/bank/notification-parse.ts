@@ -188,6 +188,11 @@ function operationDate(text: string, at: number) {
 const ANCILLARY = /(?:^|[\s.;,])(?:баллы(?![а-яё])|бонусы(?![а-яё])|(?:возможен|возможный|возможность|можно оформить|доступен) (?:частичн[а-яё]+ )?возврат|(?:possible|eligible for a) (?:partial )?refund)/i;
 const FUTURE = /(?:^|[^а-яё])(?:послезавтра|завтра|предстоящ[а-яё]*|спишем|спишется|спишутся|будет автоплат[её]ж)(?![а-яё])|\btomorrow\b/i;
 const ERROR = /(?:^|[^а-яё])(?:ошибк[аиу]|сбой|неуспех)(?![а-яё])|\b(?:error|failure)\b/i;
+// Статус платежа банк может дописать даже после блока про бонусы.
+// Отдельный срок зачисления баллов не меняет дату самой покупки.
+export function pendingBankOperation(text: string): boolean {
+  return /обрабатыва(?:ется|ются)|(?:в|на) обработк[еу]|ид[её]т обработка|проверяется|в ожидании|на рассмотрении|на проверке|приостановлен|зарезервир|отложен|ожидание|не (?:был[аио]? )?(?:подтвержд|обработан|принят)|\b(?:processing|being processed|pending|under review|on hold|authorization hold|not completed|not processed)\b/i.test(text);
+}
 function principalText(text: string) {
   const suffix = text.search(ANCILLARY);
   if (suffix < 0) return text;
@@ -201,12 +206,15 @@ export function parseBankNotification(item: BankNotification, onUnknown?: () => 
   const original = parts.join(" ");
   const combined = principalText(original);
   const ancillary = original !== combined;
-  if (bankSecret(original) || ERROR.test(original) || FUTURE.test(combined) ||
+  if (bankSecret(original) || ERROR.test(original) || FUTURE.test(combined) || pendingBankOperation(original) ||
+      (ancillary && original.slice(combined.length).split(/[.;!?]\s+|[;!]/).some(clause =>
+        /плат[её]ж|списан|операци|перевод|оплат|покупк|payment|purchase|transfer/i.test(clause) &&
+        (FUTURE.test(clause) || NOT_SETTLED.test(clause) || UNCONFIRMED.test(clause)))) ||
       /аннулиров|подтвердить|\b(?:reversed|voided)\b/i.test(original) ||
       (ancillary && /не (?:был[аио]? )?(?:списан|заверш|оплачен|провед|одобр|исполн)|холд(?![а-яё])|не удалось (?:списать|оплатить|провести)|not (?:completed|approved|processed)/i.test(original)) ||
       (!ancillary && /(?:возможен|доступен|возможный) (?:частичн[а-яё]+ )?возврат|possible (?:partial )?refund/i.test(combined))) return null;
   if (/(?:требуется|нужно|необходимо) подтверждение|через (?:\d+ )?(?:недел|месяц|день|дня|дней|час|минут)|\b(?:scheduled|confirmation required)\b/i.test(combined)) return null;
-  if (/не (?:был[оаи]? )?(?:одобр|исполн|произвед|принят|разреш)|запрошен|в ожидании|на рассмотрении|на проверке|холд(?![а-яё])|зарезервир|напоминаем об? |поступят|поступит|оформлен[ао]? возврат|возврат.{0,50}оформлен|отложен|ожидание|authorization hold|on hold|not completed|not processed/i.test(combined)) return null;
+  if (/не (?:был[оаи]? )?(?:одобр|исполн|произвед|разреш)|запрошен|холд(?![а-яё])|напоминаем об? |поступят|поступит|оформлен[ао]? возврат|возврат.{0,50}оформлен/i.test(combined)) return null;
   if (!source || !Number.isFinite(new Date(item.at).getTime()) ||
       SKIP.test(source.replace(EXTRA_FAILURE, "").replace(/если (?:вы )?не совершали/gi, "")) || NOT_SETTLED.test(combined) ||
       UNCONFIRMED.test(combined) || OFFER.test(combined)) return null;
@@ -304,7 +312,7 @@ export function parseBankNotification(item: BankNotification, onUnknown?: () => 
     at: item.at,
     app: item.app,
     source: safe.slice(0, 300),
-    parserVersion: 18,
+    parserVersion: 19,
     review
   };
 }
